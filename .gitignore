@@ -65,7 +65,9 @@ DEPLOYMENT.md
 build_log*.txt
 
 # Local Dev & Test Runner Scripts
+.vscode/
 dev.ps1
+run.ps1
 scripts/dev.js
 scripts/verify.js
 scripts/test*.js
