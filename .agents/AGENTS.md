@@ -9,6 +9,35 @@
   - Never repeat mistakes related to dependencies, frameworks, Next.js, or frontend rendering environments.
 
 ## Git & Version Control
-- **Commit Granularity**: Make a commit (and push) after each distinct type of change or logical feature. Do not stack too many changes together in a single commit.After any type of change in the code, the commit should be made to the repository. 
-- **Commit Messages**: Write concise, descriptive, and proper commit messages that clearly explain the *why* and *what* of the change (e.g., `feat: redesign sticky features component for better scroll tracking`).
-- **Local Dev/Test Scripts**: NEVER commit local testing or running scripts (e.g. `dev.ps1`, `scripts/dev.js`, `scripts/verify.js`, or custom runner scripts) to GitHub. Keep them strictly in `.gitignore` and preserve them for local developer use only.
+- **Commit Granularity**: Make a commit (and push) after each distinct type of change or logical feature. Do not stack too many changes together in a single commit. After any type of change in the code, the commit should be made to the repository.
+- **Commit Tagline (40–60 Characters)**: The top commit subject line MUST be **40 to 60 characters** (never over 60), crisp, precise, and in Conventional Commits format (e.g., `feat: redesign sticky features for scroll tracking`). Avoid vague or unclear phrasing.
+- **Commit Details Template**: Every commit should include a structured multi-line body under the 40–60 character tagline:
+  ```text
+  <type>(<scope>): <crisp 40-60 character summary>
+
+  Summary:
+  <Concise explanation of why and what changed>
+
+  Changes:
+  - <Specific change 1>
+  - <Specific change 2>
+
+  Verification:
+  - <Checks/tests run and their result>
+
+  Closes #<issue_number>
+  ```
+- **GitHub Issues Workflow & Format**:
+  - Always ask the user before creating any new GitHub issue.
+  - Only create genuinely useful, actionable issues (never vague `chore: clean up...` issues).
+  - New issues should be placed in **To Do** (not Backlog) on the GitHub Project board when project permissions are available.
+  - Format issue bodies cleanly via `--body-file -` (heredoc) so markdown and newlines never break into literal escape symbols, keeping the structure simple and straightforward:
+    ```markdown
+    ### Problem
+    - <Clear bullet describing the bug or gap>
+
+    ### Tasks
+    - [ ] <Actionable step 1>
+    - [ ] <Actionable step 2>
+    ```
+- **Local Dev/Test Scripts**: NEVER commit local testing or running scripts (e.g. `run.ps1`, `dev.ps1`, `scripts/dev.js`, `scripts/verify.js`, or custom runner scripts) to GitHub. Keep them strictly in `.gitignore` and preserve them for local developer use only.
