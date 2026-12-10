@@ -140,7 +140,7 @@ export function HeroSection() {
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.65, delay: 0.1 }}
-              className="flex flex-col items-center justify-center max-w-5xl text-4xl sm:text-5xl md:text-6xl lg:text-[5rem] font-extrabold tracking-tighter font-headline leading-[1.04]"
+              className="flex flex-col items-center justify-center max-w-5xl text-4xl sm:text-5xl md:text-6xl lg:text-[5rem] font-semibold tracking-tighter font-headline leading-[1.04]"
             >
               <span className="inline-flex items-center flex-wrap justify-center md:flex-nowrap">
                 The <ECommerceIcon /> e-commerce brain <BrainIcon />
