@@ -1,122 +1,126 @@
-# 🛒 CommerceCast: The Ultimate E-Commerce Analytics Platform
+# CommerceCast
 
-**CommerceCast** is an intelligent, end-to-end analytics suite designed to transform raw e-commerce data into actionable insights. By leveraging **AI** and **Advanced Statistical Models**, it empowers businesses to predict trends, optimize inventory, and simulate growth strategies with precision.
+**CommerceCast** is an end-to-end e-commerce analytics and demand forecasting platform. By combining statistical time-series models, gradient boosting, and AI-assisted insights, it helps businesses predict demand, manage inventory, and simulate promotion strategies.
 
 ---
 
-## 🚀 Key Features Showcase
+## Table of Contents
+
+1. [Key Features](#key-features)
+2. [Technology Stack](#technology-stack)
+3. [Quick Start](#quick-start)
+4. [Security Policy](#security-policy)
+5. [License](#license)
+
+---
+
+## Key Features
 
 ### 1. Executive Dashboard
 
-Get a pulse on your business in real-time. The dashboard aggregates data from multiple sources to track vital KPIs like Revenue, Gross Margin, and Customer Lifetime Value (CLV).
-
-**Key Metrics Tracked:**
-
-* **Total Revenue & Net Profit**: Real-time financial health monitoring.
-* **Customer Lifetime Value (CLV)**: Predictive analytics to identify high-value customer segments.
-* **Churn Rate Analysis**: Early warning system for customer attrition.
-* **Inventory Velocity**: Tracking how fast stock moves to optimize capital.
+Track core store metrics in real time across Revenue, Net Profit, Customer Lifetime Value (CLV), Churn Rate, and Inventory Velocity.
 
 ![Executive Dashboard Overview](screenshots/dashboard.png)
-*Figure 1: The main command center displaying real-time financial health and activity.*
+*Figure 1: Executive command center displaying real-time financial health and activity.*
 
-### 2. Advanced AI Forecasting
+### 2. AI Demand Forecasting
 
-Stop guessing the future. Our hybrid ensemble engine uses a weighted model of three advanced algorithms:
+Forecast 30 to 90 days out using a multi-model engine:
 
-* **Prophet**: Handles seasonality (weekly/yearly cycles) and holiday effects.
-* **XGBoost**: Captures complex, non-linear trends and feature interactions (e.g., price vs. volume).
-* **ARIMA**: Models linear dependencies and short-term trends.
-* **Ensemble Logic**: Dynamically weights predictions based on historical accuracy (MAPE) for maximum precision 30-90 days out.
+- **Prophet:** Captures weekly/yearly seasonality and holiday effects.
+- **XGBoost:** Models non-linear trends and lag/rolling feature interactions.
+- **ARIMA:** Captures linear autocorrelation and short-term dynamics.
+- **Ensemble:** Combines model outputs with historical accuracy metrics (MAE, RMSE, WMAPE).
 
 ![Sales Forecasting Engine](screenshots/forecasting.png)
-*Figure 2: AI-driven sales projections distinguishing between organic trend and seasonal spikes.*
+*Figure 2: Sales projections distinguishing organic trends from seasonal spikes.*
 
 ### 3. Inventory Intelligence
 
-Never run out of stock or hold dead inventory again. CommerceCast uses automated tiered classification:
-
-* **ABC Analysis**: Automatically segments products into A (High Value), B (Medium), and C (Low Value) tiers based on the Pareto Principle.
-* **Smart Reorder Points**: dynamic thresholds calculated using Lead Time Demand + Safety Stock.
-* **Stock Status**: Real-time classification into "Overstock", "Healthy", and "Low Stock" with specific action recommendations (e.g., "Run Promotion" for Overstock).
+- **ABC Analysis:** Segments SKUs into A, B, and C tiers using revenue contribution.
+- **Smart Reorder Points:** Calculates thresholds from lead time demand and safety stock.
+- **Stock Status:** Classifies inventory into Overstock, Healthy, and Low Stock with action cues.
 
 ![Inventory Management](screenshots/inventory.png)
-*Figure 3: Smart inventory table highlighting low-stock items and overstocked goods.*
+*Figure 3: Inventory table highlighting low-stock and overstocked items.*
 
 ### 4. Promotion Simulator
 
-Don't launch promotions blindly. Our simulator allows you to A/B test strategies before they go live.
-
-* **Elasticity Modeling**: Uses Price Elasticity of Demand ($E=1.5$) to predict volume lift.
-* **ROI Calculator**: Accurately forecasts Revenue Impact, Margin/Profit changes, and Net ROI.
-* **Scenario Planning**: Compare a 10% discount vs. a 20% discount side-by-side.
+- **Elasticity Modeling:** Uses Price Elasticity of Demand to estimate volume lift.
+- **ROI Calculator:** Forecasts revenue impact, margin changes, and net ROI before launch.
+- **Scenario Planning:** Compares discount tiers side-by-side.
 
 ![Promotion Simulator](screenshots/promotion.png)
-*Figure 4: A/B testing a promotion to maximize profitability before launch.*
+*Figure 4: Promotion A/B simulation before campaign launch.*
 
 ### 5. Sales Comparison
 
-Analyze performance across periods or benchmarks with precision.
-
-* **Time Travel Analysis**: Compare any two date ranges (e.g., "This Month vs. Last Month") to spot growth trends.
-* **Competitor Benchmarking**: Upload external CSV data to compare your sales against competitor benchmarks or industry standards.
-* **Metric Delta**: Automatic calculation of percentage change for Revenue, Units Sold, and Average Order Value (AOV).
+- **Time Travel Analysis:** Compare any two date ranges side-by-side.
+- **Competitor Benchmarking:** Upload external CSV benchmarks to compare against store performance.
+- **Metric Deltas:** Tracks percentage change across Revenue, Units Sold, and Average Order Value (AOV).
 
 ![Sales Comparison Dashboard](screenshots/comparison.png)
-*Figure 5: Side-by-side performance analysis with granular breakdowns by product and region.*
+*Figure 5: Side-by-side performance comparison by product and region.*
 
-### 6. Seamless Data Integration
+### 6. Data Integration
 
-* **NoDatabase™ Architecture**: Leverages browser `localStorage` for zero-latency UI updates.
-* **Google Sheets Sync**: Built-in OAuth2 integration allowing you to use a simple Google Sheet as your backend CMS.
-* **CSV Support**: Drag-and-drop import for large historical datasets.
+- **Local-First Storage:** Fast browser-based persistence for uploaded datasets.
+- **Google Sheets Sync:** OAuth2 integration for syncing spreadsheet data.
+- **CSV Import:** Drag-and-drop upload for historical sales records.
 
 ![Data Source Configuration](screenshots/datasources.png)
-*Figure 6: One-click connection to Google Sheets and CSV uploads.*
+*Figure 6: Google Sheets and CSV data source configuration.*
 
 ---
 
-## 🏗 Technology Stack
+## Technology Stack
 
-We use a modern, performance-first stack:
-
-* **Frontend**: [Next.js 15](https://nextjs.org/) (App Router)
-* **UI System**: [Shadcn UI](https://ui.shadcn.com/) + [Tailwind CSS](https://tailwindcss.com/)
-* **Backend Computing**: [Python FastAPI](https://fastapi.tiangolo.com/) + Pandas/NumPy
-* **Machine Learning**: Facebook Prophet, XGBoost, Statsmodels
-* **AI Orchestration**: [Google Genkit](https://firebase.google.com/docs/genkit) + Gemini 1.5 Pro
-* **Deployment**: Vercel (Frontend) + Render (Backend)
+- **Frontend:** Next.js 16 (App Router), React 19, TypeScript
+- **UI & Styling:** Shadcn UI, Tailwind CSS v4, Recharts v3, Framer Motion
+- **Backend API:** Python FastAPI, Pandas, NumPy
+- **Machine Learning:** Prophet, XGBoost, Statsmodels, scikit-learn
+- **AI Orchestration:** Google Genkit, Gemini 2.5 Flash
+- **Authentication & Rules:** Firebase Authentication, Firestore Security Rules
 
 ---
 
-## 🛠 Quick Start Guide
+## Quick Start
 
-### 1. Installation
+### 1. Install Dependencies
 
 ```powershell
-# 1. Install Frontend Dependencies
+# Frontend
 npm install
 
-# 2. Setup Python Backend
+# Backend
 cd backend
 python -m venv venv
-.\venv\Scripts\Activate
+.\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
-### 2. Running Locally
+### 2. Configure Environment
+
+Create `.env.local` with your Firebase Web App keys (`NEXT_PUBLIC_FIREBASE_*`) and `.env` with `GEMINI_API_KEY`.
+
+### 3. Run Locally
 
 ```powershell
-# Terminal 1: Frontend
+# Terminal 1: Frontend (http://localhost:9002)
 npm run dev
 
-# Terminal 2: Backend
-cd backend
-python main.py
+# Terminal 2: Backend (http://127.0.0.1:8000)
+backend\venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
 ```
-
-Access the dashboard at `http://localhost:9002`.
 
 ---
 
-*Built with ❤️ by the CommerceCast Team.*
+## Security Policy
+
+Please review [SECURITY.md](SECURITY.md) for instructions on reporting vulnerabilities and our security practices.
+
+---
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
