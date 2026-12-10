@@ -16,6 +16,7 @@ import {
 } from '@/firebase/non-blocking-login';
 import { useAuthRedirect } from '@/hooks/use-redirect';
 import { useToast } from '@/hooks/use-toast';
+import { getFirebaseAuthErrorMessage } from '@/lib/firebase-auth-errors';
 import { Logo } from '@/components/ui/Logo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -190,21 +191,12 @@ function SignupForm() {
     try {
       setIsLoading(true);
       await initiateEmailSignUp(auth, email.trim(), password);
-    } catch (error: any) {
+    } catch (error: unknown) {
       setIsLoading(false);
-      let errorMessage = 'An unexpected error occurred. Please try again.';
-      if (error.code === 'auth/email-already-in-use') {
-        errorMessage = 'An account with this email already exists. Please sign in instead.';
-      } else if (error.code === 'auth/invalid-email') {
-        errorMessage = 'Please enter a valid work email address.';
-      } else if (error.code === 'auth/weak-password') {
-        errorMessage = 'Password does not meet security requirements.';
-      }
-
       toast({
         variant: 'destructive',
         title: 'Registration Failed',
-        description: errorMessage,
+        description: getFirebaseAuthErrorMessage(error, 'signup'),
       });
     }
   };
