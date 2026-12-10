@@ -380,7 +380,7 @@ export function HowItWorks() {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ duration: 0.55, delay: i * 0.18, ease: [0.22, 1, 0.36, 1] }}
-                  className={`group relative flex flex-col rounded-2xl border ${station.borderColor} bg-card/80 backdrop-blur-xl p-6 hover:-translate-y-1.5 transition-all duration-300 hover:shadow-xl ${station.glowColor} overflow-hidden`}
+                  className={`group relative flex flex-col rounded-lg border ${station.borderColor} bg-card/80 backdrop-blur-xl p-6 hover:-translate-y-1.5 transition-all duration-300 hover:shadow-xl ${station.glowColor} overflow-hidden`}
                 >
                   {/* SVG Border Overlays for complex routing flow */}
                   <svg className="absolute inset-0 w-full h-full pointer-events-none hidden md:block" viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -475,7 +475,7 @@ export function HowItWorks() {
                         Step {station.step}
                       </span>
                     </div>
-                    <div className={`p-2 rounded-xl ${station.iconBg} ${station.iconColor} group-hover:scale-110 transition-transform`}>
+                    <div className={`p-2 rounded-md ${station.iconBg} ${station.iconColor} group-hover:scale-110 transition-transform`}>
                       <Icon className="w-4 h-4" />
                     </div>
                   </div>

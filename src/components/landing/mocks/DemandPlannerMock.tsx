@@ -48,7 +48,7 @@ export function DemandPlannerMock() {
       <div className="flex gap-4 flex-1 min-h-0">
         
         {/* SKU Table */}
-        <div className="flex-[2] rounded-xl border border-border/50 bg-background/50 overflow-hidden flex flex-col shadow-sm">
+        <div className="flex-[2] rounded-md border border-border/50 bg-background/50 overflow-hidden flex flex-col shadow-sm">
           <div className="grid grid-cols-12 gap-4 p-4 border-b border-border/50 bg-muted/20 text-xs font-bold text-muted-foreground uppercase tracking-wider">
             <div className="col-span-4">Product / SKU</div>
             <div className="col-span-2 text-right">Current Stock</div>
@@ -108,7 +108,7 @@ export function DemandPlannerMock() {
         </div>
 
         {/* Details Sidebar */}
-        <div className="flex-[1] hidden lg:flex rounded-xl border border-border/50 bg-background/50 p-5 shadow-sm flex-col gap-6 shrink-0 h-full">
+        <div className="flex-[1] hidden lg:flex rounded-md border border-border/50 bg-background/50 p-5 shadow-sm flex-col gap-6 shrink-0 h-full">
           <div className="flex flex-col gap-1">
             <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Selected Item</span>
             <span className="text-base font-bold text-foreground">Wireless Earbuds Pro</span>

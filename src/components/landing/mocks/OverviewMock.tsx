@@ -136,7 +136,7 @@ export function OverviewMock({ activeKpi, dateActive, extractHovered, showToolti
             exit={{ opacity: 0, height: 0, scale: 0.95 }}
             className="overflow-hidden shrink-0"
           >
-            <div className={`p-4 rounded-xl border flex items-center justify-between shadow-sm transition-colors duration-500 ${alertResolved ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-amber-500/10 border-amber-500/30'}`}>
+            <div className={`p-4 rounded-md border flex items-center justify-between shadow-sm transition-colors duration-500 ${alertResolved ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-amber-500/10 border-amber-500/30'}`}>
               <div className="flex items-center gap-3">
                 <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${alertResolved ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/20 text-amber-600 dark:text-amber-400'}`}>
                   {alertResolved ? (
@@ -179,7 +179,7 @@ export function OverviewMock({ activeKpi, dateActive, extractHovered, showToolti
                 boxShadow: isActive ? '0 10px 25px -5px rgba(99, 102, 241, 0.1)' : '0 1px 2px 0 rgba(0,0,0,0.05)'
               }}
               transition={{ duration: 0.4 }}
-              className={`p-3 xl:p-4 rounded-xl border flex flex-col gap-2 cursor-pointer ${!isActive && 'bg-background/50 hover:bg-background/80'}`}
+              className={`p-3 xl:p-4 rounded-md border flex flex-col gap-2 cursor-pointer ${!isActive && 'bg-background/50 hover:bg-background/80'}`}
             >
               <div className="flex justify-between items-center">
                 <span className={`text-xs xl:text-sm font-semibold ${isActive ? 'text-indigo-500' : 'text-foreground'}`}>
@@ -203,7 +203,7 @@ export function OverviewMock({ activeKpi, dateActive, extractHovered, showToolti
       {/* Charts Row */}
       <div className="flex gap-4 flex-1 min-h-0">
         {/* Main Line Chart */}
-        <div className="flex-[2] rounded-xl border border-border/50 bg-background/50 p-4 xl:p-5 shadow-sm flex flex-col gap-4 relative overflow-hidden h-full">
+        <div className="flex-[2] rounded-md border border-border/50 bg-background/50 p-4 xl:p-5 shadow-sm flex flex-col gap-4 relative overflow-hidden h-full">
           <div className="flex justify-between items-start z-10 shrink-0">
             <div className="flex flex-col items-start gap-1">
               <span className="text-base font-bold text-foreground capitalize">{activeKpi} Forecast</span>
@@ -302,7 +302,7 @@ export function OverviewMock({ activeKpi, dateActive, extractHovered, showToolti
         </div>
         
         {/* Secondary Sidebar Chart */}
-        <div className="flex-[1] hidden md:flex rounded-xl border border-border/50 bg-background/50 p-4 xl:p-5 shadow-sm flex-col gap-3 shrink-0 h-full">
+        <div className="flex-[1] hidden md:flex rounded-md border border-border/50 bg-background/50 p-4 xl:p-5 shadow-sm flex-col gap-3 shrink-0 h-full">
           <span className="text-sm xl:text-base font-bold text-foreground shrink-0">Top Drivers</span>
           <div className="flex flex-col gap-3 xl:gap-4 mt-1 overflow-hidden flex-1 justify-around">
             {activeCategories.map((item) => (

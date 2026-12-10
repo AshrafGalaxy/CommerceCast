@@ -253,7 +253,7 @@ export default function ReportsPage() {
         </div>
 
         {/* Live Preview (Scaled Down) */}
-        <div className="lg:col-span-2 bg-slate-100 p-8 rounded-xl overflow-auto max-h-[800px] border shadow-inner">
+        <div className="lg:col-span-2 bg-slate-100 p-8 rounded-md overflow-auto max-h-[800px] border shadow-inner">
           <div className="mb-4 flex justify-between items-center">
             <h3 className="font-semibold text-slate-500">Live Preview (A4 Layout)</h3>
             <span className="text-xs text-slate-400">This is exactly how your PDF will look</span>

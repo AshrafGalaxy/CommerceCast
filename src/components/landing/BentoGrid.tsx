@@ -382,12 +382,12 @@ function BentoCard({ card, index }: { card: (typeof cards)[number], index: numbe
         hover: { y: -3, transition: { duration: 0.2 } }
       }}
       className={cn(
-        `group relative flex flex-col justify-start p-8 rounded-2xl border border-border/80 bg-card text-card-foreground overflow-hidden cursor-default transition-shadow hover:shadow-lg hover:border-border`
+        `group relative flex flex-col justify-start p-8 rounded-lg border border-border/80 bg-card text-card-foreground overflow-hidden cursor-default transition-shadow hover:shadow-lg hover:border-border`
       )}
     >
       {/* 1. Mouse Spotlight Glow */}
       <div 
-        className="pointer-events-none absolute -inset-px rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-10"
+        className="pointer-events-none absolute -inset-px rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-10"
         style={{
           background: `radial-gradient(400px circle at ${mousePosition.x}px ${mousePosition.y}px, rgba(255,255,255,0.04), transparent 40%)`
         }}
@@ -403,7 +403,7 @@ function BentoCard({ card, index }: { card: (typeof cards)[number], index: numbe
 
       {/* 4. Content (Top Left aligned, limited width to not overlap SVGs) */}
       <div className="relative z-20 pointer-events-none max-w-[60%]">
-        <div className={`w-10 h-10 rounded-xl flex items-center justify-center bg-background border border-border/40 mb-4 group-hover:scale-110 group-hover:bg-muted/50 transition-all duration-300 shadow-sm`}>
+        <div className={`w-10 h-10 rounded-md flex items-center justify-center bg-background border border-border/40 mb-4 group-hover:scale-110 group-hover:bg-muted/50 transition-all duration-300 shadow-sm`}>
           <card.icon className={`w-5 h-5 ${card.iconColor} drop-shadow-sm`} />
         </div>
         <h3 className="text-lg font-bold font-headline mb-2 text-foreground transition-colors drop-shadow-sm">{card.title}</h3>

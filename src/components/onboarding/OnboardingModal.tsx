@@ -232,7 +232,7 @@ export function OnboardingModal() {
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && setIsOpen(false)}>
-      <DialogContent className="sm:max-w-[580px] p-0 overflow-hidden rounded-3xl border border-border/80 bg-background/95 backdrop-blur-2xl shadow-2xl">
+      <DialogContent className="sm:max-w-[580px] p-0 overflow-hidden rounded-lg border border-border/80 bg-background/95 backdrop-blur-2xl shadow-2xl">
         {/* Top Progress Tracker */}
         <DialogHeader className="bg-muted/40 border-b border-border/60 p-5 flex flex-row items-center justify-between space-y-0 text-left">
           <div className="flex items-center gap-3">
@@ -304,7 +304,7 @@ export function OnboardingModal() {
                       placeholder="e.g. Apex Apparel, Lumina Goods"
                       value={storeName}
                       onChange={(e) => setStoreName(e.target.value)}
-                      className="h-10 text-sm rounded-xl"
+                      className="h-10 text-sm rounded-md"
                       autoFocus
                     />
                   </div>
@@ -317,7 +317,7 @@ export function OnboardingModal() {
                         <div
                           key={p.id}
                           onClick={() => setPlatform(p.id)}
-                          className={`p-3 rounded-2xl border cursor-pointer transition-all flex flex-col justify-between ${
+                          className={`p-3 rounded-lg border cursor-pointer transition-all flex flex-col justify-between ${
                             platform === p.id
                               ? 'border-primary bg-primary/5 shadow-sm ring-1 ring-primary/20'
                               : 'border-border/60 hover:bg-muted/40'
@@ -349,7 +349,7 @@ export function OnboardingModal() {
                           key={c.code}
                           type="button"
                           onClick={() => setCurrency(c.code)}
-                          className={`h-9 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1 ${
+                          className={`h-9 rounded-md border text-xs font-bold transition-all flex items-center justify-center gap-1 ${
                             currency === c.code
                               ? 'border-primary bg-primary text-primary-foreground shadow-sm'
                               : 'border-border/60 text-muted-foreground hover:bg-muted/40'
@@ -388,13 +388,13 @@ export function OnboardingModal() {
                   {/* Option 1: Demo Dataset */}
                   <div
                     onClick={() => setDataChoice('demo')}
-                    className={`p-4 rounded-2xl border cursor-pointer transition-all flex items-start gap-3.5 relative overflow-hidden ${
+                    className={`p-4 rounded-lg border cursor-pointer transition-all flex items-start gap-3.5 relative overflow-hidden ${
                       dataChoice === 'demo'
                         ? 'border-blue-500 bg-blue-500/5 shadow-md ring-1 ring-blue-500/20'
                         : 'border-border/60 hover:bg-muted/40'
                     }`}
                   >
-                    <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0 mt-0.5">
+                    <div className="w-9 h-9 rounded-md bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0 mt-0.5">
                       <BespokeDataPackIcon className="w-4 h-4" />
                     </div>
                     <div className="space-y-1 flex-1">
@@ -420,13 +420,13 @@ export function OnboardingModal() {
                   {/* Option 2: Upload Own Data */}
                   <div
                     onClick={() => setDataChoice('custom')}
-                    className={`p-4 rounded-2xl border cursor-pointer transition-all flex items-start gap-3.5 ${
+                    className={`p-4 rounded-lg border cursor-pointer transition-all flex items-start gap-3.5 ${
                       dataChoice === 'custom'
                         ? 'border-primary bg-primary/5 shadow-md ring-1 ring-primary/20'
                         : 'border-border/60 hover:bg-muted/40'
                     }`}
                   >
-                    <div className="w-9 h-9 rounded-xl bg-muted text-muted-foreground flex items-center justify-center shrink-0 mt-0.5">
+                    <div className="w-9 h-9 rounded-md bg-muted text-muted-foreground flex items-center justify-center shrink-0 mt-0.5">
                       <FileSpreadsheet className="w-4 h-4" />
                     </div>
                     <div className="space-y-1 flex-1">
@@ -474,13 +474,13 @@ export function OnboardingModal() {
                       <div
                         key={g.id}
                         onClick={() => setSelectedGoal(g.id)}
-                        className={`p-3.5 rounded-2xl border cursor-pointer transition-all flex items-start gap-3 ${
+                        className={`p-3.5 rounded-lg border cursor-pointer transition-all flex items-start gap-3 ${
                           isSelected
                             ? 'border-primary bg-primary/5 shadow-md ring-1 ring-primary/20'
                             : 'border-border/60 hover:bg-muted/40'
                         }`}
                       >
-                        <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${g.color}`}>
+                        <div className={`w-8 h-8 rounded-md flex items-center justify-center shrink-0 mt-0.5 ${g.color}`}>
                           <Icon className="w-4 h-4" />
                         </div>
                         <div className="space-y-0.5 flex-1">
@@ -521,7 +521,7 @@ export function OnboardingModal() {
               type="button"
               size="sm"
               onClick={handleNext}
-              className="text-xs font-bold px-5 h-9 rounded-xl flex items-center gap-1.5 shadow-md shadow-primary/20"
+              className="text-xs font-bold px-5 h-9 rounded-md flex items-center gap-1.5 shadow-md shadow-primary/20"
             >
               <span>Continue</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -532,7 +532,7 @@ export function OnboardingModal() {
               size="sm"
               disabled={isSubmitting}
               onClick={handleFinish}
-              className="text-xs font-bold px-6 h-9 rounded-xl flex items-center gap-1.5 shadow-md shadow-primary/20 hover:shadow-lg transition-all"
+              className="text-xs font-bold px-6 h-9 rounded-md flex items-center gap-1.5 shadow-md shadow-primary/20 hover:shadow-lg transition-all"
             >
               <BespokeRocketIcon className="w-3.5 h-3.5" />
               <span>Launch Dashboard</span>

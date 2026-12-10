@@ -58,7 +58,7 @@ const VisualForecasting = () => {
   const areaPath = `${linePath} L ${W} ${H} L 0 ${H} Z`;
 
   return (
-    <div className="w-full h-full flex flex-col p-4 sm:p-6 bg-card border border-border/80 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.12)] overflow-hidden relative">
+    <div className="w-full h-full flex flex-col p-4 sm:p-6 bg-card border border-border/80 rounded-lg shadow-[0_8px_32px_rgba(0,0,0,0.12)] overflow-hidden relative">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6">
         <div className="flex items-center gap-2">
           <Activity className="w-5 h-5 text-blue-500" />
@@ -74,7 +74,7 @@ const VisualForecasting = () => {
           </span>
         </div>
       </div>
-      <div className="relative flex-1 mb-6 border border-border/40 rounded-xl bg-muted/10 p-2 sm:p-4 overflow-hidden">
+      <div className="relative flex-1 mb-6 border border-border/40 rounded-md bg-muted/10 p-2 sm:p-4 overflow-hidden">
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-full overflow-visible">
           <defs>
             <linearGradient id="fg-area" x1="0" y1="0" x2="0" y2="1">
@@ -123,7 +123,7 @@ const VisualForecasting = () => {
           { label: 'Lost Sales Prevented', value: '$42.5k', delta: '+12%', color: 'text-emerald-500' },
         ].map((kpi, i) => (
           <motion.div key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 + i * 0.1 }}
-            className="rounded-xl border border-border/50 bg-muted/30 px-3 sm:px-4 py-2 sm:py-3 hover:bg-muted/50 transition-colors">
+            className="rounded-md border border-border/50 bg-muted/30 px-3 sm:px-4 py-2 sm:py-3 hover:bg-muted/50 transition-colors">
             <div className="text-[10px] sm:text-xs font-medium text-muted-foreground mb-1">{kpi.label}</div>
             <div className="flex items-baseline gap-1.5">
               <div className={`text-sm sm:text-base font-extrabold ${kpi.color}`}>{kpi.value}</div>
@@ -145,7 +145,7 @@ const VisualInventory = () => {
     { name: 'Beanie — Navy', stock: 950, max: 1000, status: 'Overstock', dos: '120+ Days', barClass: 'from-blue-500 to-cyan-400', dotClass: 'bg-blue-500', textClass: 'text-blue-500 bg-blue-500/10 border-blue-500/20' },
   ];
   return (
-    <div className="w-full h-full flex flex-col p-4 sm:p-6 bg-card border border-border/80 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.12)] overflow-hidden relative">
+    <div className="w-full h-full flex flex-col p-4 sm:p-6 bg-card border border-border/80 rounded-lg shadow-[0_8px_32px_rgba(0,0,0,0.12)] overflow-hidden relative">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5">
         <div className="flex items-center gap-2">
           <Box className="w-5 h-5 text-emerald-500" />
@@ -170,7 +170,7 @@ const VisualInventory = () => {
       <div className="space-y-2.5 flex-1 overflow-y-auto pr-1">
         {skus.map((sku, i) => (
           <motion.div key={i} initial={{ opacity: 0, x: -15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.1 + 0.1, type: 'spring' }}
-            className="grid grid-cols-12 gap-2 px-3 sm:px-4 py-2.5 rounded-xl border border-border/40 bg-muted/20 hover:bg-muted/40 transition-colors items-center">
+            className="grid grid-cols-12 gap-2 px-3 sm:px-4 py-2.5 rounded-md border border-border/40 bg-muted/20 hover:bg-muted/40 transition-colors items-center">
             
             {/* Product Name */}
             <div className="col-span-5 sm:col-span-4 flex items-center gap-2.5">
@@ -214,7 +214,7 @@ const VisualPromotion = () => {
     { label: 'Scenario B (Variant)', title: 'BOGO 50% Off (Select SKUs)', volLift: 68, convLift: 24, margin: 4, cac: 12, volBar: 'from-purple-500 to-pink-500', marginBar: 'from-emerald-500 to-green-400', isWinner: true },
   ];
   return (
-    <div className="w-full h-full flex flex-col p-4 sm:p-6 bg-card border border-border/80 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.12)] overflow-hidden relative">
+    <div className="w-full h-full flex flex-col p-4 sm:p-6 bg-card border border-border/80 rounded-lg shadow-[0_8px_32px_rgba(0,0,0,0.12)] overflow-hidden relative">
       <div className="flex justify-between items-center mb-5">
         <div className="flex items-center gap-2">
           <Percent className="w-5 h-5 text-purple-500" />
@@ -225,7 +225,7 @@ const VisualPromotion = () => {
       <div className="flex flex-col gap-4 flex-1">
         {scenarios.map((s, i) => (
           <motion.div key={i} initial={{ opacity: 0, scale: 0.95, y: 15 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ delay: i * 0.15 + 0.15, type: 'spring' }}
-            className={`flex-1 rounded-xl border p-4 sm:p-5 relative flex flex-col justify-center transition-all ${s.isWinner ? 'border-purple-500/50 bg-purple-500/5 shadow-[inset_0_0_20px_rgba(168,85,247,0.05)]' : 'border-border/50 bg-muted/20'}`}>
+            className={`flex-1 rounded-md border p-4 sm:p-5 relative flex flex-col justify-center transition-all ${s.isWinner ? 'border-purple-500/50 bg-purple-500/5 shadow-[inset_0_0_20px_rgba(168,85,247,0.05)]' : 'border-border/50 bg-muted/20'}`}>
             
             {s.isWinner && (
               <div className="absolute top-0 right-4 bg-gradient-to-b from-purple-500 to-pink-500 text-white text-[9px] sm:text-[10px] font-bold px-3 py-1 rounded-b-md shadow-lg flex items-center gap-1">
@@ -280,7 +280,7 @@ const VisualPromotion = () => {
         ))}
       </div>
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.0 }}
-        className="mt-4 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 sm:px-5 py-3 sm:py-4 flex justify-between items-center">
+        className="mt-4 rounded-md border border-emerald-500/20 bg-emerald-500/10 px-4 sm:px-5 py-3 sm:py-4 flex justify-between items-center">
         <span className="text-xs sm:text-sm font-bold text-emerald-600 dark:text-emerald-400">Net Revenue Delta (Est. 30 Days)</span>
         <span className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400">+$24,850</span>
       </motion.div>
@@ -358,7 +358,7 @@ export function StickyFeatures() {
                 <div className="text-[10px] sm:text-xs font-bold text-muted-foreground/60 uppercase tracking-[0.2em] mb-4 sm:mb-6">
                   {String(activeIndex + 1).padStart(2, '0')} / {String(features.length).padStart(2, '0')}
                 </div>
-                <div className={`w-12 h-12 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl flex items-center justify-center mb-6 sm:mb-8 border border-border/50 bg-gradient-to-br ${feat.accentFrom} ${feat.accentTo} shadow-xl`}>
+                <div className={`w-12 h-12 sm:w-16 sm:h-16 rounded-md sm:rounded-lg flex items-center justify-center mb-6 sm:mb-8 border border-border/50 bg-gradient-to-br ${feat.accentFrom} ${feat.accentTo} shadow-xl`}>
                   <feat.icon className={`h-6 w-6 sm:h-8 sm:w-8 ${feat.iconColor}`} />
                 </div>
                 <h3 className="text-3xl sm:text-4xl lg:text-5xl font-black font-headline mb-4 sm:mb-6 tracking-tight leading-[1.1] whitespace-pre-line">

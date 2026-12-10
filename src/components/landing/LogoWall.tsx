@@ -12,7 +12,7 @@ const logosRow2 = [
 
 function Logo({ name }: { name: string }) {
   return (
-    <div className="flex-shrink-0 flex items-center justify-center w-40 h-16 rounded-xl border border-border/40 bg-muted/20 text-muted-foreground/50 font-headline font-bold text-lg tracking-wide uppercase mx-4">
+    <div className="flex-shrink-0 flex items-center justify-center w-40 h-16 rounded-md border border-border/40 bg-muted/20 text-muted-foreground/50 font-headline font-bold text-lg tracking-wide uppercase mx-4">
       {name}
     </div>
   );

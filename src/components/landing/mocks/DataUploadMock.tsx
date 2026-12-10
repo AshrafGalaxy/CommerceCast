@@ -19,10 +19,10 @@ export function DataUploadMock({ phase, uploadHovered, uploadProgress, processSt
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 1.05, filter: 'blur(10px)' }}
             transition={{ duration: 0.5 }}
-            className="w-full max-w-md bg-background border rounded-2xl shadow-2xl p-8 flex flex-col items-center justify-center relative overflow-hidden"
+            className="w-full max-w-md bg-background border rounded-lg shadow-2xl p-8 flex flex-col items-center justify-center relative overflow-hidden"
           >
             {/* Dropzone */}
-            <div className={`w-full border-2 border-dashed rounded-xl p-10 flex flex-col items-center justify-center transition-colors duration-300 ${uploadHovered ? 'border-indigo-500 bg-indigo-500/5' : 'border-border bg-muted/30'}`}>
+            <div className={`w-full border-2 border-dashed rounded-md p-10 flex flex-col items-center justify-center transition-colors duration-300 ${uploadHovered ? 'border-indigo-500 bg-indigo-500/5' : 'border-border bg-muted/30'}`}>
               <UploadCloud className={`w-12 h-12 mb-4 transition-colors duration-300 ${uploadHovered ? 'text-indigo-500' : 'text-muted-foreground'}`} />
               <h3 className="text-lg font-bold text-foreground mb-1">Select Data Source</h3>
               <p className="text-sm text-muted-foreground text-center mb-6">Connect your Shopify, WooCommerce, or upload CSV directly.</p>
@@ -55,7 +55,7 @@ export function DataUploadMock({ phase, uploadHovered, uploadProgress, processSt
             animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
             exit={{ opacity: 0, scale: 1.1 }}
             transition={{ duration: 0.5 }}
-            className="w-full max-w-lg bg-background border rounded-2xl shadow-2xl p-8 flex flex-col relative overflow-hidden"
+            className="w-full max-w-lg bg-background border rounded-lg shadow-2xl p-8 flex flex-col relative overflow-hidden"
           >
             <div className="flex items-center gap-4 mb-8">
               <div className="w-12 h-12 rounded-full bg-indigo-500/20 flex items-center justify-center">

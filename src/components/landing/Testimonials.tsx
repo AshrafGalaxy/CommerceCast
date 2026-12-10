@@ -81,7 +81,7 @@ function Stars({ count }: { count: number }) {
 
 function TestimonialCard({ t }: { t: typeof testimonialsRow1[0] }) {
   return (
-    <div className="w-[380px] shrink-0 group flex flex-col gap-5 p-6 rounded-2xl bg-background border border-border/50 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5 transition-all duration-300 mx-3 cursor-default">
+    <div className="w-[380px] shrink-0 group flex flex-col gap-5 p-6 rounded-lg bg-background border border-border/50 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5 transition-all duration-300 mx-3 cursor-default">
       {/* Stars + Highlight */}
       <div className="flex flex-col gap-3">
         <Stars count={t.stars} />

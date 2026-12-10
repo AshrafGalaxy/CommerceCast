@@ -65,7 +65,7 @@ export function PricingSection() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
-            className="flex flex-col p-7 rounded-2xl border border-border/50 bg-muted/10 hover:border-border transition-all duration-300"
+            className="flex flex-col p-7 rounded-lg border border-border/50 bg-muted/10 hover:border-border transition-all duration-300"
           >
             <div className="mb-6">
               <div className="flex items-center gap-2 mb-1">
@@ -104,7 +104,7 @@ export function PricingSection() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5, delay: 0.1 }}
-            className="relative flex flex-col p-7 rounded-2xl border border-primary/30 bg-primary/[0.03] shadow-[0_0_48px_rgba(59,130,246,0.07)] overflow-hidden"
+            className="relative flex flex-col p-7 rounded-lg border border-primary/30 bg-primary/[0.03] shadow-[0_0_48px_rgba(59,130,246,0.07)] overflow-hidden"
           >
             {/* Coming soon ribbon */}
             <div className="absolute top-0 right-0">

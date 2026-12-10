@@ -104,7 +104,7 @@ export function ComparisonSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.55 }}
-          className="max-w-5xl mx-auto overflow-x-auto rounded-2xl border border-border/50"
+          className="max-w-5xl mx-auto overflow-x-auto rounded-lg border border-border/50"
         >
           <table className="w-full min-w-[700px] text-sm border-collapse">
             {/* Column headers */}

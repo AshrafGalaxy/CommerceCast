@@ -105,7 +105,7 @@ export function PainSection() {
               initial={{ opacity: 0, y: 24 }}
               animate={inView ? { opacity: 1, y: 0 } : {}}
               transition={{ duration: 0.55, delay: i * 0.12 }}
-              className={`relative rounded-2xl border border-border/50 bg-gradient-to-br ${stat.bg} p-8 flex flex-col gap-4 overflow-hidden bg-background shadow-sm`}
+              className={`relative rounded-lg border border-border/50 bg-gradient-to-br ${stat.bg} p-8 flex flex-col gap-4 overflow-hidden bg-background shadow-sm`}
             >
               {/* Corner glow */}
               <div className="absolute -top-8 -right-8 w-32 h-32 rounded-full bg-foreground/[0.02] blur-2xl" />

@@ -37,7 +37,7 @@ export function InventorySimulatorMock() {
       <div className="flex flex-col lg:flex-row gap-6 flex-1 min-h-0">
         
         {/* Controls Sidebar */}
-        <div className="flex-[1] rounded-xl border border-border/50 bg-background/50 p-6 flex flex-col gap-6 shadow-sm overflow-hidden">
+        <div className="flex-[1] rounded-md border border-border/50 bg-background/50 p-6 flex flex-col gap-6 shadow-sm overflow-hidden">
           <div className="flex items-center gap-2 pb-4 border-b border-border/50">
             <Target className="w-5 h-5 text-indigo-500" />
             <span className="font-bold text-foreground">Scenario Parameters</span>
@@ -96,19 +96,19 @@ export function InventorySimulatorMock() {
         <div className="flex-[2] flex flex-col gap-4 min-h-0">
           
           <div className="flex gap-4">
-            <div className="flex-1 p-4 rounded-xl border border-border/50 bg-background/50 flex flex-col gap-1">
+            <div className="flex-1 p-4 rounded-md border border-border/50 bg-background/50 flex flex-col gap-1">
               <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Projected Revenue</span>
               <span className="text-2xl font-extrabold text-emerald-500">₹32.4M</span>
               <span className="text-xs font-medium text-emerald-600 bg-emerald-500/10 self-start px-2 py-0.5 rounded-full mt-1">+24% vs Baseline</span>
             </div>
-            <div className="flex-1 p-4 rounded-xl border border-border/50 bg-background/50 flex flex-col gap-1">
+            <div className="flex-1 p-4 rounded-md border border-border/50 bg-background/50 flex flex-col gap-1">
               <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Projected Stockouts</span>
               <span className="text-2xl font-extrabold text-rose-500">14 SKUs</span>
               <span className="text-xs font-medium text-rose-600 bg-rose-500/10 self-start px-2 py-0.5 rounded-full mt-1">Critical Warning</span>
             </div>
           </div>
 
-          <div className="flex-1 rounded-xl border border-border/50 bg-background/50 p-6 shadow-sm flex flex-col gap-4 relative overflow-hidden">
+          <div className="flex-1 rounded-md border border-border/50 bg-background/50 p-6 shadow-sm flex flex-col gap-4 relative overflow-hidden">
              <div className="flex justify-between items-center z-10">
                 <span className="text-base font-bold text-foreground">Inventory Depletion Trajectory</span>
                 <div className="flex items-center gap-4 text-xs font-semibold">
