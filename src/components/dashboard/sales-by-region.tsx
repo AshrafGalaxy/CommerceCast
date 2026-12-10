@@ -156,7 +156,7 @@ export function SalesByRegion({ title, description, icon, data }: SalesByRegionP
           <DialogHeader>
             <DialogTitle>Other Categories</DialogTitle>
             <DialogDescription>
-              Detailed breakdown of the "Others" slice.
+              Detailed breakdown of the &quot;Others&quot; slice.
             </DialogDescription>
           </DialogHeader>
           <ScrollArea className="h-[300px] w-full rounded-md border p-4">

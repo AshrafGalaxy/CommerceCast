@@ -127,14 +127,14 @@ export default function GuidePage() {
                                         <h3>How to use:</h3>
                                         <ol className="list-decimal pl-6 space-y-2">
                                             <li>Navigate to <strong>Forecasting</strong> from the sidebar.</li>
-                                            <li><strong>Upload Data:</strong> Click "Upload CSV" if you have historical sales data (Date, Revenue, Units).</li>
-                                            <li><strong>Run Forecast:</strong> Click "Generate Forecast". The AI will process your data.</li>
+                                            <li><strong>Upload Data:</strong> Click &quot;Upload CSV&quot; if you have historical sales data (Date, Revenue, Units).</li>
+                                            <li><strong>Run Forecast:</strong> Click &quot;Generate Forecast&quot;. The AI will process your data.</li>
                                             <li><strong>Analyze:</strong> View the chart to see the predicted trend line (solid) vs. historical data (dotted).</li>
                                         </ol>
                                         <div className="bg-muted p-4 rounded-md mt-4">
                                             <h4 className="font-semibold flex items-center gap-2"><Brain className="h-4 w-4" /> AI Tip</h4>
                                             <p className="text-sm mt-1">
-                                                Look for "Seasonal Spikes" in the forecast. These are perfect times to plan inventory stock-ups!
+                                                Look for &quot;Seasonal Spikes&quot; in the forecast. These are perfect times to plan inventory stock-ups!
                                             </p>
                                         </div>
                                     </div>
@@ -192,7 +192,7 @@ export default function GuidePage() {
                                 </CardHeader>
                                 <CardContent className="space-y-4">
                                     <p>
-                                        Don't discount blindly. Use the simulator to see if a 20% off sale will actually increase your total profit or just hurt your margins.
+                                        Don&apos;t discount blindly. Use the simulator to see if a 20% off sale will actually increase your total profit or just hurt your margins.
                                     </p>
                                     <h3>Steps:</h3>
                                     <ul className="list-disc pl-6 space-y-2 text-muted-foreground">
@@ -223,7 +223,7 @@ export default function GuidePage() {
                                 </CardHeader>
                                 <CardContent className="space-y-4">
                                     <p>
-                                        Use the "Time Travel" feature to compare <strong>This Month</strong> vs. <strong>Last Month</strong> or <strong>This Year</strong> vs. <strong>Last Year</strong>.
+                                        Use the &quot;Time Travel&quot; feature to compare <strong>This Month</strong> vs. <strong>Last Month</strong> or <strong>This Year</strong> vs. <strong>Last Year</strong>.
                                     </p>
                                     <p>
                                         You can also upload competitor data (CSV) to benchmark your sales against industry standards.

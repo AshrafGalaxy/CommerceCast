@@ -211,7 +211,7 @@ export default function PromotionsPage() {
 
       const record: any = {};
       headers.forEach((h, i) => {
-        let val = finalValues[i]?.trim().replace(/^"|"$/g, '').replace(/""/g, '"'); // Remove surrounding quotes
+        const val = finalValues[i]?.trim().replace(/^"|"$/g, '').replace(/""/g, '"'); // Remove surrounding quotes
 
         // Map common column names
         if (h === 'product category' || h === 'category') record['product_category'] = val;
@@ -492,11 +492,11 @@ export default function PromotionsPage() {
           </div>
           <div className="space-y-2">
             <h3 className="font-medium text-foreground">2. Check Recommendations</h3>
-            <p>Look at the "Smart Recommendations" cards. These are AI-generated opportunities based on your inventory health (Overstock vs. Healthy).</p>
+            <p>Look at the &quot;Smart Recommendations&quot; cards. These are AI-generated opportunities based on your inventory health (Overstock vs. Healthy).</p>
           </div>
           <div className="space-y-2">
             <h3 className="font-medium text-foreground">3. Build & Simulate</h3>
-            <p>Click "Create Promotion" or use the Builder. Select products, set a discount, and watch the "Projected Impact" simulator predict your ROI in real-time.</p>
+            <p>Click &quot;Create Promotion&quot; or use the Builder. Select products, set a discount, and watch the &quot;Projected Impact&quot; simulator predict your ROI in real-time.</p>
           </div>
         </div>
       </div>

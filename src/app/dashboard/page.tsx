@@ -1210,7 +1210,7 @@ export default function DashboardPage() {
               <AccordionTrigger>Main KPIs</AccordionTrigger>
               <AccordionContent>
                 <ul className='list-disc space-y-2 pl-4 text-muted-foreground'>
-                  <li><strong>Total Revenue:</strong> The sum of all values in the `revenue` column. If not present, it's calculated by multiplying `sales`/`quantity` by `unit_price`.</li>
+                  <li><strong>Total Revenue:</strong> The sum of all values in the `revenue` column. If not present, it&apos;s calculated by multiplying `sales`/`quantity` by `unit_price`.</li>
                   <li><strong>Total Sales:</strong> The sum of all values in the `sales` or `quantity` column.</li>
                   <li><strong>New Customers:</strong> A count of unique `customer_id` values found in your data.</li>
                   <li><strong>Avg. Sale Value:</strong> Calculated as `Total Revenue` divided by the total number of sales records (transactions).</li>
@@ -1225,7 +1225,7 @@ export default function DashboardPage() {
                   <li><strong>Lifetime Value (CLV):</strong> Total Revenue divided by the total number of unique customers. Represents the average revenue generated per customer.</li>
                   <li><strong>Repeat Rate:</strong> The percentage of customers who have made more than one purchase. Calculated as (Customers with &gt; 1 transaction / Total Customers) * 100.</li>
                   <li><strong>Order Frequency:</strong> The average number of orders per customer. Calculated as Total Transactions / Total Customers.</li>
-                  <li><strong>Churn Rate (30d):</strong> The percentage of customers who haven't made a purchase in the last 30 days.</li>
+                  <li><strong>Churn Rate (30d):</strong> The percentage of customers who haven&apos;t made a purchase in the last 30 days.</li>
                   <li><strong>Acquisition Cost (CAC):</strong> Marketing Spend (input by you) divided by the number of New Customers.</li>
                 </ul>
               </AccordionContent>

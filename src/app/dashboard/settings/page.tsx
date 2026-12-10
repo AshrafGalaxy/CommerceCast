@@ -161,7 +161,7 @@ export default function SettingsPage() {
                     <CardTitle>Change Password</CardTitle>
                     <CardDescription>
                         For your security, we recommend using a strong password that you
-                        don't use anywhere else.
+                        don&apos;t use anywhere else.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>

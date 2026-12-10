@@ -93,7 +93,7 @@ function TestimonialCard({ t }: { t: typeof testimonialsRow1[0] }) {
 
       {/* Quote */}
       <p className="text-[15px] text-foreground/80 leading-relaxed flex-1 font-medium">
-        "{t.content}"
+        &ldquo;{t.content}&rdquo;
       </p>
 
       {/* Author */}

@@ -183,7 +183,7 @@ export default function InventoryPage() {
     }, [salesStorage]);
 
     const filteredItems = useMemo(() => {
-        let items = inventoryData.filter(item => {
+        const items = inventoryData.filter(item => {
             const matchesSearch = item.product_id.toLowerCase().includes(searchTerm.toLowerCase()) ||
                 item.category.toLowerCase().includes(searchTerm.toLowerCase());
 

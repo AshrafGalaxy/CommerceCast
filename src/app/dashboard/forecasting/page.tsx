@@ -399,8 +399,8 @@ export default function ForecastingPage() {
       const aggregationLevel = aggregationPeriod === 1 ? 'daily' : `${aggregationPeriod}-day`;
 
       let response;
-      let isPythonModel = model.endsWith('-python') || model === 'ensemble';
-      let backendModelName = model.replace('-python', '');
+      const isPythonModel = model.endsWith('-python') || model === 'ensemble';
+      const backendModelName = model.replace('-python', '');
 
       if (isPythonModel) {
         try {
@@ -930,7 +930,7 @@ export default function ForecastingPage() {
                   <div>
                     <h4 className="font-semibold text-foreground mb-1">AI-Assisted Models (Cloud)</h4>
                     <ul className="list-disc pl-4 space-y-1">
-                      <li><strong>Dynamic Ensemble (AI):</strong> Our most advanced option. It uses a Large Language Model (LLM) to analyze your data's context and combines multiple statistical approaches to generate a balanced forecast.</li>
+                      <li><strong>Dynamic Ensemble (AI):</strong> Our most advanced option. It uses a Large Language Model (LLM) to analyze your data&apos;s context and combines multiple statistical approaches to generate a balanced forecast.</li>
                       <li><strong>ARIMA (AI-Assisted):</strong> Auto-Regressive Integrated Moving Average. Best for data with trends but no clear seasonality. The AI tunes the parameters for you.</li>
                       <li><strong>Prophet (AI-Assisted):</strong> Developed by Meta. Excellent for data with strong seasonal patterns (daily, weekly, yearly) and holiday effects.</li>
                       <li><strong>XGBoost (AI-Assisted):</strong> Extreme Gradient Boosting. A powerful machine learning model that captures complex, non-linear relationships in your data.</li>
@@ -949,7 +949,7 @@ export default function ForecastingPage() {
                     <h4 className="font-semibold text-foreground mb-1">Statistical Models (Browser)</h4>
                     <ul className="list-disc pl-4 space-y-1">
                       <li><strong>Simple Exponential Smoothing (SES):</strong> Best for data with no clear trend or seasonality. It gives more weight to recent observations.</li>
-                      <li><strong>Double Exponential Smoothing (DES):</strong> Also known as Holt's Linear Trend method. Best for data with a trend but no seasonality.</li>
+                      <li><strong>Double Exponential Smoothing (DES):</strong> Also known as Holt&apos;s Linear Trend method. Best for data with a trend but no seasonality.</li>
                     </ul>
                   </div>
                 </div>
@@ -959,7 +959,7 @@ export default function ForecastingPage() {
               <AccordionTrigger>Accuracy Metrics Explained</AccordionTrigger>
               <AccordionContent>
                 <div className="space-y-4 text-sm text-muted-foreground">
-                  <p>We use "Backtesting" to calculate accuracy. We hide the last portion of your data (the test set), train the model on the rest, and then compare the model's predictions to the actual hidden values.</p>
+                  <p>We use &quot;Backtesting&quot; to calculate accuracy. We hide the last portion of your data (the test set), train the model on the rest, and then compare the model&apos;s predictions to the actual hidden values.</p>
                   <ul className="list-disc pl-4 space-y-2">
                     <li><strong>MAE (Mean Absolute Error):</strong> The average absolute difference between predicted and actual values. <em>Lower is better.</em> If MAE is 10, the model is off by 10 units on average.</li>
                     <li><strong>RMSE (Root Mean Squared Error):</strong> Similar to MAE but penalizes large errors more heavily. <em>Lower is better.</em> Useful if you want to avoid big surprises.</li>

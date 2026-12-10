@@ -10,7 +10,6 @@ export function TourGuide() {
         if (shouldStartTour === 'true') {
             const startDriver = async () => {
                 const { driver } = await import('driver.js');
-                // @ts-ignore
                 await import('driver.js/dist/driver.css');
 
                 const driverObj = driver({

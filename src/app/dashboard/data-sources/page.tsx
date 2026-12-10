@@ -453,16 +453,16 @@ export default function DataSourcesPage() {
               <h3 className="font-semibold mb-2">Required & Recommended Fields</h3>
               <p className="text-muted-foreground mb-3">Your data file (CSV, Excel, or Google Sheet) should contain the following columns:</p>
               <ul className="list-disc list-inside space-y-2 text-muted-foreground">
-                <li><code className="font-mono p-1 bg-muted rounded-sm">Company Name</code>: (Required) The name of your company in the very first row of the CSV (e.g., "Company Name: Acme Corp").</li>
+                <li><code className="font-mono p-1 bg-muted rounded-sm">Company Name</code>: (Required) The name of your company in the very first row of the CSV (e.g., &quot;Company Name: Acme Corp&quot;).</li>
                 <li><code className="font-mono p-1 bg-muted rounded-sm">date</code>: (Required) The date of the sales record (e.g., YYYY-MM-DD).</li>
                 <li><code className="font-mono p-1 bg-muted rounded-sm">sales</code> or <code className="font-mono p-1 bg-muted rounded-sm">quantity</code>: (Required) The number of units sold.</li>
                 <li><code className="font-mono p-1 bg-muted rounded-sm">product_id</code>: (Required) A unique identifier for the product.</li>
                 <li><code className="font-mono p-1 bg-muted rounded-sm">revenue</code>: (Recommended) The revenue for that sales record.</li>
-                <li><code className="font-mono p-1 bg-muted rounded-sm">product_category</code>: (Recommended) The category of the product (e.g., "Electronics").</li>
-                <li><code className="font-mono p-1 bg-muted rounded-sm">product_subcategory</code>: (Recommended) A more granular category (e.g., "Smartphones").</li>
+                <li><code className="font-mono p-1 bg-muted rounded-sm">product_category</code>: (Recommended) The category of the product (e.g., &quot;Electronics&quot;).</li>
+                <li><code className="font-mono p-1 bg-muted rounded-sm">product_subcategory</code>: (Recommended) A more granular category (e.g., &quot;Smartphones&quot;).</li>
                 <li><code className="font-mono p-1 bg-muted rounded-sm">customer_id</code>: (Recommended) A unique identifier for the customer.</li>
-                <li><code className="font-mono p-1 bg-muted rounded-sm">region</code>: (Recommended) The geographical state or large area of the sale (e.g., "Maharashtra").</li>
-                <li><code className="font-mono p-1 bg-muted rounded-sm">sub_region</code>: (Recommended) The geographical city or smaller area of the sale (e.g., "Mumbai").</li>
+                <li><code className="font-mono p-1 bg-muted rounded-sm">region</code>: (Recommended) The geographical state or large area of the sale (e.g., &quot;Maharashtra&quot;).</li>
+                <li><code className="font-mono p-1 bg-muted rounded-sm">sub_region</code>: (Recommended) The geographical city or smaller area of the sale (e.g., &quot;Mumbai&quot;).</li>
                 <li><code className="font-mono p-1 bg-muted rounded-sm">unit_cost</code>: (Recommended) The cost of a single unit to calculate profitability.</li>
               </ul>
             </div>
@@ -473,7 +473,7 @@ export default function DataSourcesPage() {
                 <li><code className="font-mono p-1 bg-muted rounded-sm">promotion_id</code>: An identifier for any promotion applied to the sale.</li>
                 <li><code className="font-mono p-1 bg-muted rounded-sm">customer_age</code>: The age of the customer.</li>
                 <li><code className="font-mono p-1 bg-muted rounded-sm">customer_gender</code>: The gender of the customer.</li>
-                <li><code className="font-mono p-1 bg-muted rounded-sm">payment_method</code>: The method used for payment (e.g., "Credit Card", "UPI").</li>
+                <li><code className="font-mono p-1 bg-muted rounded-sm">payment_method</code>: The method used for payment (e.g., &quot;Credit Card&quot;, &quot;UPI&quot;).</li>
               </ul>
             </div>
             <div>
@@ -487,7 +487,7 @@ export default function DataSourcesPage() {
             <div>
               <h3 className="font-semibold text-base mt-4 mb-2">AI Models Used</h3>
               <p className="text-muted-foreground">
-                Our features leverage Google's state-of-the-art Gemini family of models for a sophisticated technique called Dynamic Ensemble Forecasting. Instead of relying on a single traditional model like XGBoost or ARIMA, our AI analyzes your unique data patterns to apply a custom blend of forecasting methods, ensuring high accuracy and relevant insights. All AI-powered features use the <code className="font-mono p-1 bg-muted rounded-sm">gemini-2.5-flash</code> model for fast and intelligent results.
+                Our features leverage Google&apos;s state-of-the-art Gemini family of models for a sophisticated technique called Dynamic Ensemble Forecasting. Instead of relying on a single traditional model like XGBoost or ARIMA, our AI analyzes your unique data patterns to apply a custom blend of forecasting methods, ensuring high accuracy and relevant insights. All AI-powered features use the <code className="font-mono p-1 bg-muted rounded-sm">gemini-2.5-flash</code> model for fast and intelligent results.
               </p>
             </div>
           </CardContent>
