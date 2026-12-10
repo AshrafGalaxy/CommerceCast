@@ -10,7 +10,7 @@
 
 ## Git & Version Control
 - **Commit Granularity**: Make a commit (and push) after each distinct type of change or logical feature. Do not stack too many changes together in a single commit. After any type of change in the code, the commit should be made to the repository.
-- **Commit Tagline (40–60 Characters)**: The top commit subject line MUST be **40 to 60 characters** (never over 60), crisp, precise, and in Conventional Commits format (e.g., `feat: redesign sticky features for scroll tracking`). Avoid vague or unclear phrasing.
+- **Commit Tagline (40–60 Characters)**: The top commit subject line MUST be **40 to 60 characters** (never over 60), crisp, generalized, and in Conventional Commits format (e.g., `feat: redesign sticky features for scroll tracking`). NEVER put specific file names, font names, dependency version numbers, issue numbers, or process jargon in the top tagline—put all specific details inside the commit body. Avoid vague or unclear phrasing.
 - **Commit Details Template**: Every commit should include a structured multi-line body under the 40–60 character tagline:
   ```text
   <type>(<scope>): <crisp 40-60 character summary>
