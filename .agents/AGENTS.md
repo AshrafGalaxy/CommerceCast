@@ -28,8 +28,10 @@
   Closes #<issue_number>
   ```
 - **GitHub Issues Workflow & Format**:
+  - Follow the full SDLC cycle for every change: **Propose & Approve → Create Issue (with labels) → Implement & Verify → Commit & Push → Closing Comment → Close Issue**.
   - Always ask the user before creating any new GitHub issue.
   - Only create genuinely useful, actionable issues (never vague `chore: clean up...` issues).
+  - Always attach appropriate **labels/tags** when creating an issue (e.g., `bug`, `enhancement`, `documentation`).
   - New issues should be placed in **To Do** (not Backlog) on the GitHub Project board when project permissions are available.
   - Format issue bodies cleanly via `--body-file -` (heredoc) so markdown and newlines never break into literal escape symbols, keeping the structure simple and straightforward:
     ```markdown
@@ -40,4 +42,5 @@
     - [ ] <Actionable step 1>
     - [ ] <Actionable step 2>
     ```
+  - **Closing Comments**: Whenever closing an issue, post a structured closing comment (`gh issue comment <id> --body-file -`) documenting what was implemented, which files changed, verification results, and the commit hash(es) for project history.
 - **Local Dev/Test Scripts**: NEVER commit local testing or running scripts (e.g. `run.ps1`, `dev.ps1`, `scripts/dev.js`, `scripts/verify.js`, or custom runner scripts) to GitHub. Keep them strictly in `.gitignore` and preserve them for local developer use only.
