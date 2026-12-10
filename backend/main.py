@@ -5,17 +5,14 @@ from typing import List, Optional
 import pandas as pd
 import numpy as np
 from prophet import Prophet
-# from statsmodels.tsa.arima.model import ARIMA
+from statsmodels.tsa.arima.model import ARIMA
 import xgboost as xgb
-# from sklearn.metrics import mean_absolute_error, mean_squared_error
-# from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error, mean_squared_error
+from sklearn.linear_model import LinearRegression
 import math
 import itertools
 import warnings
 import gc
-import math
-import itertools
-import warnings
 
 # Suppress warnings for cleaner logs
 warnings.filterwarnings("ignore")
@@ -290,19 +287,114 @@ def train_predict_naive(df, periods):
     
     return inverse_transform(preds_log), future_dates
 
+def prepare_dataframe(data: List[SalesData]) -> pd.DataFrame:
+    if not data or len(data) < 2:
+        raise HTTPException(status_code=400, detail="At least 2 data points are required for forecasting.")
+
+    rows = [item.model_dump() for item in data]
+    df = pd.DataFrame(rows)
+    df['ds'] = pd.to_datetime(df['ds'])
+    df['y'] = pd.to_numeric(df['y'], errors='coerce').fillna(0.0).clip(lower=0.0)
+    df = df.sort_values('ds').reset_index(drop=True)
+    return preprocess_data(df)
+
+
+def run_model(model_name: str, df: pd.DataFrame, periods: int):
+    name = model_name.lower().strip()
+    last_date = df['ds'].iloc[-1]
+    default_dates = pd.date_range(start=last_date + pd.Timedelta(days=1), periods=periods)
+
+    if name == "prophet":
+        preds, dates = train_predict_prophet(df, periods)
+        return np.asarray(preds, dtype=float), pd.to_datetime(dates)
+    if name == "arima":
+        preds, _ = train_predict_arima(df['y'].reset_index(drop=True), periods)
+        return np.asarray(preds, dtype=float), default_dates
+    if name == "xgboost":
+        if len(df) < 40:
+            preds, dates = train_predict_linear_regression(df, periods)
+            return np.asarray(preds, dtype=float), pd.to_datetime(dates)
+        preds, dates = train_predict_xgboost(df, periods)
+        return np.asarray(preds, dtype=float), pd.to_datetime(dates)
+    if name == "linear_regression":
+        preds, dates = train_predict_linear_regression(df, periods)
+        return np.asarray(preds, dtype=float), pd.to_datetime(dates)
+    if name == "moving_average":
+        preds, dates = train_predict_moving_average(df, periods)
+        return np.asarray(preds, dtype=float), pd.to_datetime(dates)
+    if name == "naive":
+        preds, dates = train_predict_naive(df, periods)
+        return np.asarray(preds, dtype=float), pd.to_datetime(dates)
+    if name == "ensemble":
+        candidate_preds = []
+        for sub_model in ["prophet", "xgboost", "linear_regression"]:
+            try:
+                p, _ = run_model(sub_model, df, periods)
+                if len(p) == periods and not np.isnan(p).any():
+                    candidate_preds.append(p)
+            except Exception:
+                continue
+        if not candidate_preds:
+            preds, dates = train_predict_moving_average(df, periods)
+            return np.asarray(preds, dtype=float), pd.to_datetime(dates)
+        return np.mean(candidate_preds, axis=0), default_dates
+
+    raise HTTPException(status_code=400, detail=f"Unsupported model: {model_name}")
+
+
 @app.post("/forecast")
 async def forecast(request: ForecastRequest):
-    return [{"ds": "2024-01-01", "yhat": 100, "yhat_lower": 90, "yhat_upper": 110}]
+    df = prepare_dataframe(request.data)
+    preds, dates = run_model(request.model, df, request.periods)
+    results = []
+    for dt, val in zip(dates, preds):
+        yhat = max(0.0, float(val))
+        results.append({
+            "ds": pd.Timestamp(dt).strftime("%Y-%m-%d"),
+            "yhat": round(yhat, 2),
+            "yhat_lower": round(max(0.0, yhat * 0.88), 2),
+            "yhat_upper": round(yhat * 1.12, 2),
+        })
+    return results
+
 
 @app.post("/compare")
 async def compare_models(request: ComparisonRequest):
+    df = prepare_dataframe(request.data)
+    eval_len = min(request.periods, max(1, len(df) // 5))
+    if len(df) - eval_len < 2:
+        eval_len = 1
+
+    train_df = df.iloc[:-eval_len].copy()
+    test_df = df.iloc[-eval_len:].copy()
+    actuals = [round(float(v), 2) for v in test_df['y_orig'].values]
+    dates = [pd.Timestamp(d).strftime("%Y-%m-%d") for d in test_df['ds'].values]
+
+    models_output = {}
+    for model_name in request.models:
+        try:
+            preds, _ = run_model(model_name, train_df, eval_len)
+            preds_arr = np.maximum(0.0, np.asarray(preds, dtype=float)[:eval_len])
+            metrics = calculate_metrics(np.asarray(actuals, dtype=float), preds_arr)
+            models_output[model_name] = {
+                "metrics": {
+                    "mae": round(float(metrics["mae"]), 4),
+                    "rmse": round(float(metrics["rmse"]), 4),
+                    "mape": round(float(metrics["mape"]), 4),
+                },
+                "forecast": [round(float(v), 2) for v in preds_arr],
+            }
+        except Exception as exc:
+            models_output[model_name] = {
+                "metrics": {"mae": 0.0, "rmse": 0.0, "mape": 0.0},
+                "forecast": [],
+                "error": str(exc),
+            }
+
     return {
-        "dates": ["2024-01-01"],
-        "actuals": [100],
-        "models": {
-            "prophet": {"metrics": {"mae": 10, "rmse": 12, "mape": 0.1}, "forecast": [105]},
-            "arima": {"metrics": {"mae": 11, "rmse": 13, "mape": 0.11}, "forecast": [106]}
-        }
+        "dates": dates,
+        "actuals": actuals,
+        "models": models_output,
     }
 
 if __name__ == "__main__":
