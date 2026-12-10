@@ -38,8 +38,8 @@ export function AnimatedDashboardMock({ isExpanded }: { isExpanded?: boolean }) 
   
   const autoPlayRef = useRef(true);
   const containerRef = useRef<HTMLDivElement>(null);
-  const isInView = useInView(containerRef, { amount: 0.1 });
-  const shouldRun = isExpanded && isInView;
+  const isInView = useInView(containerRef, { once: true, amount: 0.1 });
+  const shouldRun = isExpanded !== false && isInView;
 
   useEffect(() => {
     if (!shouldRun) {
