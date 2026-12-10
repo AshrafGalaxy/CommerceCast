@@ -49,7 +49,7 @@ function NavLink({
     <Link
       href={href}
       onClick={onClick}
-      className="group relative px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors duration-200 rounded-full hover:bg-muted/50"
+      className="group relative px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors duration-200 rounded-md hover:bg-muted/50"
     >
       {children}
       <span className="absolute inset-x-3.5 bottom-1 h-[1.5px] bg-primary rounded-full origin-center scale-x-0 group-hover:scale-x-100 transition-transform duration-200 ease-out" />
@@ -82,7 +82,7 @@ function Navbar() {
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
         className={`fixed top-0 inset-x-0 z-50 h-16 flex items-center transition-all duration-300 ${
           scrolled
-            ? 'bg-background/80 backdrop-blur-xl border-b border-border/40 shadow-sm'
+            ? 'bg-background/70 backdrop-blur-md border-b border-border/40'
             : 'bg-transparent'
         }`}
       >
@@ -91,18 +91,16 @@ function Navbar() {
           {/* Left: Brand Logo */}
           <Link
             href="/"
-            className="flex items-center gap-2 shrink-0 group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-lg"
+            className="flex items-center gap-2 shrink-0 group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-md px-1.5 py-1"
           >
-            <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-border/60 bg-card/60 backdrop-blur-md shadow-sm group-hover:border-primary/40 transition-colors">
-              <Logo className="w-5 h-5 text-primary drop-shadow-sm transition-transform duration-200 group-hover:scale-105" />
-              <span className="text-[14px] font-bold font-headline tracking-tight text-foreground">
-                CommerceCast
-              </span>
-            </div>
+            <Logo className="w-5 h-5 text-primary transition-transform duration-200 group-hover:scale-105" />
+            <span className="text-[15px] font-bold font-headline tracking-tight text-foreground">
+              CommerceCast
+            </span>
           </Link>
 
-          {/* Center: Desktop Nav (Symmetrically anchored at the horizontal midpoint) */}
-          <nav className="hidden md:flex items-center gap-1 p-1.5 rounded-full border border-border/50 bg-background/70 backdrop-blur-md shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] absolute left-1/2 -translate-x-1/2">
+          {/* Center: Desktop Nav */}
+          <nav className="hidden md:flex items-center gap-1 absolute left-1/2 -translate-x-1/2">
             {NAV_LINKS.map((l) => (
               <NavLink key={l.label} href={l.href}>{l.label}</NavLink>
             ))}
@@ -115,7 +113,7 @@ function Navbar() {
             <button
               onClick={toggleTheme}
               aria-label="Toggle colour mode"
-              className="w-8 h-8 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-all duration-200"
+              className="w-8 h-8 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-all duration-200"
             >
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span
