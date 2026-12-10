@@ -4,14 +4,11 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   AreaChart,
-  Badge,
-  Bot,
   FileText,
   Gift,
   LayoutDashboard,
   Settings,
   Database,
-  Wand2,
   Scale,
   Package,
   Sun,
@@ -57,31 +54,41 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <SidebarProvider>
       <Sidebar collapsible="icon">
-        <SidebarHeader className="p-4 border-b border-sidebar-border group-data-[collapsible=icon]:p-2">
-          <Link
-            href="/dashboard"
-            className="flex items-center gap-2.5 text-sidebar-foreground hover:opacity-90 transition-opacity group-data-[collapsible=icon]:justify-center"
-          >
-            <div className="p-1 rounded-xl border border-sidebar-border bg-sidebar shadow-sm shrink-0">
-              <Logo className="h-6 w-6 text-primary" />
-            </div>
-            <div className="flex flex-col min-w-0 group-data-[collapsible=icon]:hidden">
-              <h2 className="text-sm font-bold font-headline leading-tight tracking-tight truncate">CommerceCast</h2>
-              <span className="text-[10px] text-muted-foreground font-sans font-medium">Enterprise Intelligence</span>
-            </div>
-          </Link>
+        <SidebarHeader className="h-16 px-4 border-b border-sidebar-border/70 flex flex-row items-center justify-between group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2">
+          {/* Expanded: Logo + Title on left, Trigger on right */}
+          {/* Collapsed: Centered Logo icon that reveals Trigger on hover */}
+          <div className="relative flex items-center gap-2.5 min-w-0 group/brand group-data-[collapsible=icon]:justify-center">
+            <Link
+              href="/dashboard"
+              className="flex items-center gap-2.5 text-sidebar-foreground hover:opacity-90 transition-opacity group-data-[collapsible=icon]:group-hover/brand:opacity-0"
+            >
+              <div className="p-1.5 rounded-xl border border-sidebar-border bg-sidebar shadow-sm shrink-0">
+                <Logo className="h-5 w-5 text-primary" />
+              </div>
+              <span className="text-[15px] font-bold font-headline tracking-tight truncate group-data-[collapsible=icon]:hidden">
+                CommerceCast
+              </span>
+            </Link>
+            {/* Collapsed-only hover trigger overlaid on the logo */}
+            <SidebarTrigger className="hidden group-data-[collapsible=icon]:group-hover/brand:flex absolute inset-0 m-auto h-8 w-8 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-accent-foreground shadow-sm" />
+          </div>
+
+          {/* Expanded-only trigger beside CommerceCast */}
+          <SidebarTrigger className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden" />
         </SidebarHeader>
-        <SidebarContent>
-          <SidebarMenu>
+
+        <SidebarContent className="px-3 py-4">
+          <SidebarMenu className="gap-1.5">
             {navItems.map((item) => (
               <SidebarMenuItem key={item.href}>
                 <SidebarMenuButton
                   asChild
                   isActive={pathname === item.href}
                   tooltip={{ children: item.label }}
+                  className="h-10 px-3 rounded-xl font-medium transition-colors data-[active=true]:bg-primary/10 data-[active=true]:text-primary data-[active=true]:font-semibold"
                 >
                   <Link href={item.href}>
-                    <item.icon />
+                    <item.icon className="h-4 w-4 shrink-0" />
                     <span>{item.label}</span>
                   </Link>
                 </SidebarMenuButton>
@@ -89,16 +96,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             ))}
           </SidebarMenu>
         </SidebarContent>
-        <SidebarFooter>
-          <SidebarMenu>
+
+        <SidebarFooter className="p-3 border-t border-sidebar-border/70">
+          <SidebarMenu className="gap-1">
             <SidebarMenuItem>
               <SidebarMenuButton
                 asChild
                 tooltip={{ children: 'Settings' }}
                 isActive={pathname === '/dashboard/settings'}
+                className="h-10 px-3 rounded-xl font-medium transition-colors data-[active=true]:bg-primary/10 data-[active=true]:text-primary data-[active=true]:font-semibold"
               >
                 <Link href="/dashboard/settings">
-                  <Settings />
+                  <Settings className="h-4 w-4 shrink-0" />
                   <span>Settings</span>
                 </Link>
               </SidebarMenuButton>
@@ -107,10 +116,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </SidebarFooter>
       </Sidebar>
       <SidebarInset className="bg-background text-foreground">
-        <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b border-border bg-background/80 backdrop-blur-sm px-4 lg:h-[60px] lg:px-6">
-          <SidebarTrigger />
-          <div className="w-full flex-1">
-            {/* Can add breadcrumbs or page title here */}
+        <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border/70 bg-background/85 backdrop-blur-md px-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <SidebarTrigger className="md:hidden h-8 w-8 rounded-lg" />
           </div>
           <div className="flex items-center gap-2.5">
             {/* Quick Header Theme Toggle */}
