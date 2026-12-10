@@ -56,16 +56,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <SidebarProvider>
-      <Sidebar>
-        <SidebarHeader className="p-4 border-b border-sidebar-border">
+      <Sidebar collapsible="icon">
+        <SidebarHeader className="p-4 border-b border-sidebar-border group-data-[collapsible=icon]:p-2">
           <Link
             href="/dashboard"
-            className="flex items-center gap-2.5 text-sidebar-foreground hover:opacity-90 transition-opacity"
+            className="flex items-center gap-2.5 text-sidebar-foreground hover:opacity-90 transition-opacity group-data-[collapsible=icon]:justify-center"
           >
             <div className="p-1 rounded-xl border border-sidebar-border bg-sidebar shadow-sm shrink-0">
               <Logo className="h-6 w-6 text-primary" />
             </div>
-            <div className="flex flex-col min-w-0">
+            <div className="flex flex-col min-w-0 group-data-[collapsible=icon]:hidden">
               <h2 className="text-sm font-bold font-headline leading-tight tracking-tight truncate">CommerceCast</h2>
               <span className="text-[10px] text-muted-foreground font-sans font-medium">Enterprise Intelligence</span>
             </div>
@@ -108,7 +108,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </Sidebar>
       <SidebarInset className="bg-background text-foreground">
         <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b border-border bg-background/80 backdrop-blur-sm px-4 lg:h-[60px] lg:px-6">
-          <SidebarTrigger className="md:hidden" />
+          <SidebarTrigger />
           <div className="w-full flex-1">
             {/* Can add breadcrumbs or page title here */}
           </div>
