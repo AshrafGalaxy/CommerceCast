@@ -2,8 +2,13 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from typing import List, Optional
+import logging
 import pandas as pd
 import numpy as np
+
+# Silence optional plotly import warning from prophet.plot (API returns JSON only)
+logging.getLogger("prophet.plot").disabled = True
+
 from prophet import Prophet
 from statsmodels.tsa.arima.model import ARIMA
 import xgboost as xgb
