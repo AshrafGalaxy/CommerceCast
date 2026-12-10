@@ -62,7 +62,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               href="/dashboard"
               className="flex items-center gap-2.5 text-sidebar-foreground hover:opacity-90 transition-opacity group-data-[collapsible=icon]:group-hover/brand:opacity-0"
             >
-              <div className="p-1.5 rounded-xl border border-sidebar-border bg-sidebar shadow-sm shrink-0">
+              <div className="p-1.5 rounded-md border border-sidebar-border bg-sidebar shadow-sm shrink-0">
                 <Logo className="h-5 w-5 text-primary" />
               </div>
               <span className="text-[15px] font-bold font-headline tracking-tight truncate group-data-[collapsible=icon]:hidden">
@@ -70,11 +70,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </span>
             </Link>
             {/* Collapsed-only hover trigger overlaid on the logo */}
-            <SidebarTrigger className="hidden group-data-[collapsible=icon]:group-hover/brand:flex absolute inset-0 m-auto h-8 w-8 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-accent-foreground shadow-sm" />
+            <SidebarTrigger className="hidden group-data-[collapsible=icon]:group-hover/brand:flex absolute inset-0 m-auto h-8 w-8 items-center justify-center rounded-md bg-sidebar-accent text-sidebar-accent-foreground shadow-sm" />
           </div>
 
           {/* Expanded-only trigger beside CommerceCast */}
-          <SidebarTrigger className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden" />
+          <SidebarTrigger className="h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden" />
         </SidebarHeader>
 
         <SidebarContent className="px-3 py-4 group-data-[collapsible=icon]:px-2">
@@ -85,7 +85,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   asChild
                   isActive={pathname === item.href}
                   tooltip={{ children: item.label }}
-                  className="h-10 px-3 rounded-xl font-medium transition-colors data-[active=true]:bg-primary/10 data-[active=true]:text-primary data-[active=true]:font-semibold"
+                  className="h-10 px-3 rounded-md font-medium transition-colors data-[active=true]:bg-primary/10 data-[active=true]:text-primary data-[active=true]:font-semibold"
                 >
                   <Link href={item.href}>
                     <item.icon className="h-4 w-4 shrink-0" />
@@ -104,7 +104,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 asChild
                 tooltip={{ children: 'Settings' }}
                 isActive={pathname === '/dashboard/settings'}
-                className="h-10 px-3 rounded-xl font-medium transition-colors data-[active=true]:bg-primary/10 data-[active=true]:text-primary data-[active=true]:font-semibold"
+                className="h-10 px-3 rounded-md font-medium transition-colors data-[active=true]:bg-primary/10 data-[active=true]:text-primary data-[active=true]:font-semibold"
               >
                 <Link href="/dashboard/settings">
                   <Settings className="h-4 w-4 shrink-0" />
@@ -118,7 +118,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <SidebarInset className="bg-background text-foreground">
         <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border/70 bg-background/85 backdrop-blur-md px-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <SidebarTrigger className="md:hidden h-8 w-8 rounded-lg" />
+            <SidebarTrigger className="md:hidden h-8 w-8 rounded-md" />
           </div>
           <div className="flex items-center gap-2.5">
             {/* Quick Header Theme Toggle */}
@@ -126,7 +126,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <button
                 type="button"
                 onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-                className="p-2 rounded-xl border border-border/60 hover:bg-muted/60 text-muted-foreground hover:text-foreground transition-all flex items-center justify-center"
+                className="p-2 rounded-md border border-border/60 hover:bg-muted/60 text-muted-foreground hover:text-foreground transition-all flex items-center justify-center"
                 aria-label="Toggle theme"
               >
                 {resolvedTheme === 'dark' ? (

@@ -256,7 +256,7 @@ function SignupForm() {
             {/* Brand Logo & Title */}
             <div className="space-y-2">
               <Link href="/" className="inline-flex items-center gap-2 mb-2 focus:outline-none">
-                <div className="p-2 rounded-xl border border-border/60 bg-card shadow-sm">
+                <div className="p-2 rounded-md border border-border/60 bg-card shadow-sm">
                   <Logo className="w-6 h-6 text-primary" />
                 </div>
                 <span className="text-base font-bold font-headline tracking-tight">CommerceCast</span>
@@ -275,7 +275,7 @@ function SignupForm() {
               variant="outline"
               onClick={handleGoogleSignUp}
               disabled={isGoogleLoading || isLoading}
-              className="w-full h-11 rounded-xl text-xs font-semibold flex items-center justify-center gap-2.5 border-border/80 hover:bg-muted/60 transition-all shadow-sm hover:shadow"
+              className="w-full h-11 rounded-md text-xs font-semibold flex items-center justify-center gap-2.5 border-border/80 hover:bg-muted/60 transition-all shadow-sm hover:shadow"
             >
               {isGoogleLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
@@ -307,7 +307,7 @@ function SignupForm() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="h-11 rounded-xl bg-background/50 border-border/70 focus-visible:ring-primary/30 pl-3.5 text-sm"
+                  className="h-11 rounded-md bg-background/50 border-border/70 focus-visible:ring-primary/30 pl-3.5 text-sm"
                 />
               </div>
 
@@ -321,7 +321,7 @@ function SignupForm() {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   placeholder="Create a secure password"
-                  className="h-11 rounded-xl bg-background/50 border-border/70 focus-visible:ring-primary/30 text-sm"
+                  className="h-11 rounded-md bg-background/50 border-border/70 focus-visible:ring-primary/30 text-sm"
                 />
 
                 {/* Interactive Password Strength Meter */}
@@ -392,7 +392,7 @@ function SignupForm() {
               <Button
                 type="submit"
                 disabled={isLoading || isGoogleLoading}
-                className="w-full h-11 rounded-xl text-xs font-bold tracking-wide uppercase shadow-md shadow-primary/20 hover:shadow-lg transition-all"
+                className="w-full h-11 rounded-md text-xs font-bold tracking-wide uppercase shadow-md shadow-primary/20 hover:shadow-lg transition-all"
               >
                 {isLoading ? (
                   <div className="flex items-center gap-2">
@@ -450,7 +450,7 @@ function SignupForm() {
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.6, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-            className="rounded-3xl border border-border/80 bg-card/80 backdrop-blur-2xl p-7 shadow-2xl space-y-6"
+            className="rounded-lg border border-border/80 bg-card/80 backdrop-blur-2xl p-7 shadow-2xl space-y-6"
           >
             <div className="space-y-1">
               <span className="text-[11px] font-bold tracking-wider uppercase text-blue-500 font-sans">
@@ -463,8 +463,8 @@ function SignupForm() {
 
             {/* 3 Step Pipeline Preview Cards with Bespoke SVGs */}
             <div className="space-y-3">
-              <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-background/70 border border-border/60 shadow-sm">
-                <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0">
+              <div className="flex items-center gap-3.5 p-3.5 rounded-lg bg-background/70 border border-border/60 shadow-sm">
+                <div className="w-10 h-10 rounded-md bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0">
                   <IngestPipelineIcon className="w-5 h-5" />
                 </div>
                 <div>
@@ -473,8 +473,8 @@ function SignupForm() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-background/70 border border-border/60 shadow-sm">
-                <div className="w-10 h-10 rounded-xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center shrink-0">
+              <div className="flex items-center gap-3.5 p-3.5 rounded-lg bg-background/70 border border-border/60 shadow-sm">
+                <div className="w-10 h-10 rounded-md bg-violet-500/10 border border-violet-500/20 flex items-center justify-center shrink-0">
                   <NeuralEnsembleIcon className="w-5 h-5" />
                 </div>
                 <div>
@@ -483,8 +483,8 @@ function SignupForm() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-background/70 border border-border/60 shadow-sm">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
+              <div className="flex items-center gap-3.5 p-3.5 rounded-lg bg-background/70 border border-border/60 shadow-sm">
+                <div className="w-10 h-10 rounded-md bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
                   <InventoryVelocityIcon className="w-5 h-5" />
                 </div>
                 <div>
@@ -525,7 +525,7 @@ function SignupForm() {
         </div>
 
         {/* Bottom Security Assurance */}
-        <div className="relative z-10 rounded-2xl border border-border/60 bg-background/50 backdrop-blur-md p-4 flex items-center justify-between">
+        <div className="relative z-10 rounded-lg border border-border/60 bg-background/50 backdrop-blur-md p-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
               <ShieldCheck className="w-4 h-4" />

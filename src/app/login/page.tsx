@@ -216,7 +216,7 @@ function LoginForm() {
             {/* Brand Logo & Title */}
             <div className="space-y-2">
               <Link href="/" className="inline-flex items-center gap-2 mb-2 focus:outline-none">
-                <div className="p-2 rounded-xl border border-border/60 bg-card shadow-sm">
+                <div className="p-2 rounded-md border border-border/60 bg-card shadow-sm">
                   <Logo className="w-6 h-6 text-primary" />
                 </div>
                 <span className="text-base font-bold font-headline tracking-tight">CommerceCast</span>
@@ -235,7 +235,7 @@ function LoginForm() {
               variant="outline"
               onClick={handleGoogleSignIn}
               disabled={isGoogleLoading || isLoading}
-              className="w-full h-11 rounded-xl text-xs font-semibold flex items-center justify-center gap-2.5 border-border/80 hover:bg-muted/60 transition-all shadow-sm hover:shadow"
+              className="w-full h-11 rounded-md text-xs font-semibold flex items-center justify-center gap-2.5 border-border/80 hover:bg-muted/60 transition-all shadow-sm hover:shadow"
             >
               {isGoogleLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
@@ -267,7 +267,7 @@ function LoginForm() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="h-11 rounded-xl bg-background/50 border-border/70 focus-visible:ring-primary/30 pl-3.5 text-sm"
+                  className="h-11 rounded-md bg-background/50 border-border/70 focus-visible:ring-primary/30 pl-3.5 text-sm"
                 />
               </div>
 
@@ -285,7 +285,7 @@ function LoginForm() {
                         Forgot password?
                       </button>
                     </DialogTrigger>
-                    <DialogContent className="sm:max-w-[425px] rounded-2xl p-6">
+                    <DialogContent className="sm:max-w-[425px] rounded-lg p-6">
                       <DialogHeader className="space-y-2">
                         <DialogTitle className="text-lg font-bold font-headline">Reset Password</DialogTitle>
                         <DialogDescription className="text-xs text-muted-foreground">
@@ -319,7 +319,7 @@ function LoginForm() {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   placeholder="••••••••"
-                  className="h-11 rounded-xl bg-background/50 border-border/70 focus-visible:ring-primary/30 text-sm"
+                  className="h-11 rounded-md bg-background/50 border-border/70 focus-visible:ring-primary/30 text-sm"
                 />
               </div>
 
@@ -340,7 +340,7 @@ function LoginForm() {
               <Button
                 type="submit"
                 disabled={isLoading || isGoogleLoading}
-                className="w-full h-11 rounded-xl text-xs font-bold tracking-wide uppercase shadow-md shadow-primary/20 hover:shadow-lg transition-all"
+                className="w-full h-11 rounded-md text-xs font-bold tracking-wide uppercase shadow-md shadow-primary/20 hover:shadow-lg transition-all"
               >
                 {isLoading ? (
                   <div className="flex items-center gap-2">
@@ -398,7 +398,7 @@ function LoginForm() {
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.6, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-            className="rounded-3xl border border-border/80 bg-card/80 backdrop-blur-2xl p-7 shadow-2xl space-y-6"
+            className="rounded-lg border border-border/80 bg-card/80 backdrop-blur-2xl p-7 shadow-2xl space-y-6"
           >
             {/* Card Header */}
             <div className="flex items-center justify-between border-b border-border/50 pb-4">
@@ -418,21 +418,21 @@ function LoginForm() {
 
             {/* Simulated Live Sparkline & Metrics */}
             <div className="grid grid-cols-3 gap-3">
-              <div className="p-3.5 rounded-2xl bg-background/60 border border-border/60">
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border/60">
                 <span className="text-[10px] text-muted-foreground font-medium block">Forecast Accuracy</span>
                 <span className="text-xl font-extrabold text-foreground mt-1 block">98.2%</span>
                 <span className="text-[10px] text-emerald-500 font-semibold flex items-center gap-1 mt-0.5">
                   ↑ +3.1% vs ARIMA
                 </span>
               </div>
-              <div className="p-3.5 rounded-2xl bg-background/60 border border-border/60">
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border/60">
                 <span className="text-[10px] text-muted-foreground font-medium block">Safety Stock Delta</span>
                 <span className="text-xl font-extrabold text-foreground mt-1 block">-18.5%</span>
                 <span className="text-[10px] text-blue-500 font-semibold flex items-center gap-1 mt-0.5">
                   Capital unlocked
                 </span>
               </div>
-              <div className="p-3.5 rounded-2xl bg-background/60 border border-border/60">
+              <div className="p-3.5 rounded-lg bg-background/60 border border-border/60">
                 <span className="text-[10px] text-muted-foreground font-medium block">Active SKUs</span>
                 <span className="text-xl font-extrabold text-foreground mt-1 block">1,420</span>
                 <span className="text-[10px] text-emerald-500 font-semibold flex items-center gap-1 mt-0.5">
@@ -442,7 +442,7 @@ function LoginForm() {
             </div>
 
             {/* Animated Forecast Wave Preview */}
-            <div className="rounded-2xl bg-background/40 border border-border/40 p-4 space-y-2">
+            <div className="rounded-lg bg-background/40 border border-border/40 p-4 space-y-2">
               <div className="flex justify-between text-[11px] font-semibold text-muted-foreground">
                 <span>Predicted Volume (Next 30 Days)</span>
                 <span className="text-primary font-bold">Prophet + XGBoost Hybrid</span>
@@ -471,7 +471,7 @@ function LoginForm() {
         </div>
 
         {/* Bottom Testimonial & Endorsement */}
-        <div className="relative z-10 rounded-2xl border border-border/60 bg-background/50 backdrop-blur-md p-4 flex items-center gap-4">
+        <div className="relative z-10 rounded-lg border border-border/60 bg-background/50 backdrop-blur-md p-4 flex items-center gap-4">
           <div className="flex -space-x-0.5 shrink-0">
             {[...Array(5)].map((_, i) => (
               <GoldStarIcon key={i} className="w-3.5 h-3.5" />
