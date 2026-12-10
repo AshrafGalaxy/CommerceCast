@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
-import { GeistSans } from 'geist/font/sans';
+import '@fontsource-variable/hanken-grotesk';
+import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/ibm-plex-mono/500.css';
+import '@fontsource/ibm-plex-mono/600.css';
 import './globals.css';
 import { cn } from '@/lib/utils';
 import { Toaster } from '@/components/ui/toaster';
@@ -19,9 +22,7 @@ export default function RootLayout({
   return (
     <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head />
-      <body
-        className={cn('min-h-screen bg-background font-body antialiased', GeistSans.variable)}
-      >
+      <body className="min-h-screen bg-background font-body antialiased">
         {/*
           next-themes ThemeProvider:
           - attribute="class"   → toggles .dark / .light on <html>

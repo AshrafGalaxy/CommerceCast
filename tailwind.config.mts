@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss';
+import tailwindcssAnimate from 'tailwindcss-animate';
 
 export default {
     darkMode: 'class',
@@ -17,9 +18,11 @@ export default {
         },
         extend: {
             fontFamily: {
-                body: ['var(--font-geist-sans)', 'sans-serif'],
-                headline: ['var(--font-geist-sans)', 'sans-serif'],
-                code: ['var(--font-geist-mono)', 'monospace'],
+                sans: ['"Hanken Grotesk Variable"', 'sans-serif'],
+                body: ['"Hanken Grotesk Variable"', 'sans-serif'],
+                headline: ['"Hanken Grotesk Variable"', 'sans-serif'],
+                mono: ['"IBM Plex Mono"', 'monospace'],
+                code: ['"IBM Plex Mono"', 'monospace'],
             },
             colors: {
                 background: 'hsl(var(--background))',
@@ -102,5 +105,5 @@ export default {
             },
         },
     },
-    plugins: [require('tailwindcss-animate')],
+    plugins: [tailwindcssAnimate],
 } satisfies Config;
