@@ -190,19 +190,11 @@ function LoginForm() {
         <div className="flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors group"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
           >
-            <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1" />
+            <ArrowLeft className="w-3.5 h-3.5" />
             Back to home
           </Link>
-
-          {/* Bespoke Luxury Badge */}
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-blue-500/30 bg-blue-500/10 dark:bg-blue-950/40 backdrop-blur-md shadow-[0_2px_8px_rgba(59,130,246,0.12)]">
-            <LockSecurityIcon className="w-3.5 h-3.5 shrink-0" />
-            <span className="text-[11px] font-bold tracking-wide text-blue-600 dark:text-blue-400">
-              Enterprise Portal
-            </span>
-          </div>
         </div>
 
         {/* Center Auth Form */}
@@ -216,16 +208,14 @@ function LoginForm() {
             {/* Brand Logo & Title */}
             <div className="space-y-2">
               <Link href="/" className="inline-flex items-center gap-2 mb-2 focus:outline-none">
-                <div className="p-2 rounded-md border border-border/60 bg-card shadow-sm">
-                  <Logo className="w-6 h-6 text-primary" />
-                </div>
+                <Logo className="w-6 h-6 text-primary" />
                 <span className="text-base font-bold font-headline tracking-tight">CommerceCast</span>
               </Link>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight font-headline text-foreground">
+              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight font-headline text-foreground">
                 Welcome back
               </h1>
               <p className="text-sm text-muted-foreground">
-                Enter your credentials to access your intelligence workspace.
+                Enter your credentials to access your workspace.
               </p>
             </div>
 
@@ -235,7 +225,7 @@ function LoginForm() {
               variant="outline"
               onClick={handleGoogleSignIn}
               disabled={isGoogleLoading || isLoading}
-              className="w-full h-11 rounded-md text-xs font-semibold flex items-center justify-center gap-2.5 border-border/80 hover:bg-muted/60 transition-all shadow-sm hover:shadow"
+              className="w-full h-11 rounded-md text-xs font-semibold flex items-center justify-center gap-2.5 border-border/80 shadow-none hover:translate-y-0 hover:shadow-none hover:border-border/80 hover:bg-muted/40"
             >
               {isGoogleLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
@@ -267,7 +257,7 @@ function LoginForm() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="h-11 rounded-md bg-background/50 border-border/70 focus-visible:ring-primary/30 pl-3.5 text-sm"
+                  className="h-11 rounded-md bg-background/50 border-border/70 focus-visible:ring-primary/30 pl-3.5 text-sm shadow-none hover:shadow-none hover:bg-background/50"
                 />
               </div>
 
@@ -319,7 +309,7 @@ function LoginForm() {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   placeholder="••••••••"
-                  className="h-11 rounded-md bg-background/50 border-border/70 focus-visible:ring-primary/30 text-sm"
+                  className="h-11 rounded-md bg-background/50 border-border/70 focus-visible:ring-primary/30 text-sm shadow-none hover:shadow-none hover:bg-background/50"
                 />
               </div>
 
@@ -340,7 +330,7 @@ function LoginForm() {
               <Button
                 type="submit"
                 disabled={isLoading || isGoogleLoading}
-                className="w-full h-11 rounded-md text-xs font-bold tracking-wide uppercase shadow-md shadow-primary/20 hover:shadow-lg transition-all"
+                className="w-full h-11 rounded-md text-xs font-bold tracking-wide uppercase shadow-sm hover:translate-y-0 hover:shadow-sm"
               >
                 {isLoading ? (
                   <div className="flex items-center gap-2">
@@ -367,9 +357,9 @@ function LoginForm() {
         <div className="flex items-center justify-between text-[11px] text-muted-foreground/70 border-t border-border/40 pt-4">
           <span>© 2026 CommerceCast Inc.</span>
           <div className="flex items-center gap-3">
-            <span>SOC2 Type II</span>
+            <Link href="/terms" className="hover:text-foreground transition-colors">Terms</Link>
             <span>•</span>
-            <span>256-bit Encryption</span>
+            <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
           </div>
         </div>
       </div>
