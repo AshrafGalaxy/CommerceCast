@@ -6,11 +6,15 @@
   - Be highly vigilant about unescaped quotes (e.g. `It's` instead of `"It's"`) inside TSX files, as this can cause parsing errors and crash the Turbopack / PostCSS loaders.
   - **Smooth Scrolling**: Never apply `scroll-behavior: smooth` or `@apply scroll-smooth` on the `<html>` element via CSS. Next.js App Router detects this and emits a browser warning because it conflicts with the router's own scroll restoration. Instead, always add `data-scroll-behavior="smooth"` to the `<html>` element in `layout.tsx`.
   - **Iconography & Visual Assets**: Never use simple, generic, or unstyled icons (e.g. unstyled stars, generic sparkles, or default icons). Every icon and visual element must be top-tier, luxury SaaS quality — encased in bespoke micro-containers, glassmorphic pills, or subtle gradient fills that elevate the product's perceived value and aesthetic elegance.
+  - **Global Border-Radius Design System**: Maintain one consistent Precision Sharp SaaS radius scale across the entire app:
+    - Interactive controls (buttons, inputs, sidebar items, icon toggles, icon pods): `rounded-md` (`6px`).
+    - Cards, modals, dialogs, and outer showcase panels: `rounded-lg` (`8px`).
+    - Reserve `rounded-full` strictly for micro status dots, badges, and avatars; avoid `rounded-xl`, `rounded-2xl`, and `rounded-3xl`.
   - Never repeat mistakes related to dependencies, frameworks, Next.js, or frontend rendering environments.
 
 ## Git & Version Control
 - **Commit Granularity**: Make a commit (and push) after each distinct type of change or logical feature. Do not stack too many changes together in a single commit. After any type of change in the code, the commit should be made to the repository.
-- **Commit Tagline (40–60 Characters)**: The top commit subject line MUST be **40 to 60 characters** (never over 60), crisp, generalized, and in Conventional Commits format (e.g., `feat: redesign sticky features for scroll tracking`). NEVER put specific file names, font names, dependency version numbers, issue numbers, or process jargon in the top tagline—put all specific details inside the commit body. Avoid vague or unclear phrasing.
+- **Commit Tagline (40–60 Characters)**: The top commit subject line MUST be **40 to 60 characters** (never over 60), crisp, generalized, and in Conventional Commits format (`<type>(<scope>): <summary>`). Always include a short standard scope from this list: `ui`, `auth`, `api`, `ml`, `data`, `deps`, `ci`, `cfg`, `git`, `docs` (never long page names like `dashboard` or `landing`). NEVER put specific file names, font names, dependency version numbers, issue numbers, or process jargon in the top tagline—put all specific details inside the commit body. Avoid vague or unclear phrasing.
 - **Commit Details Template**: Every commit should include a structured multi-line body under the 40–60 character tagline:
   ```text
   <type>(<scope>): <crisp 40-60 character summary>
