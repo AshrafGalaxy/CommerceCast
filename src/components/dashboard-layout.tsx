@@ -77,8 +77,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <SidebarTrigger className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden" />
         </SidebarHeader>
 
-        <SidebarContent className="px-3 py-4">
-          <SidebarMenu className="gap-1.5">
+        <SidebarContent className="px-3 py-4 group-data-[collapsible=icon]:px-2">
+          <SidebarMenu className="gap-1.5 group-data-[collapsible=icon]:items-center">
             {navItems.map((item) => (
               <SidebarMenuItem key={item.href}>
                 <SidebarMenuButton
@@ -97,8 +97,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </SidebarMenu>
         </SidebarContent>
 
-        <SidebarFooter className="p-3 border-t border-sidebar-border/70">
-          <SidebarMenu className="gap-1">
+        <SidebarFooter className="p-3 border-t border-sidebar-border/70 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:py-3">
+          <SidebarMenu className="gap-1 group-data-[collapsible=icon]:items-center">
             <SidebarMenuItem>
               <SidebarMenuButton
                 asChild
