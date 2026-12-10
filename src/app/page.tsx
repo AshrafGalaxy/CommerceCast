@@ -82,7 +82,7 @@ function Navbar() {
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
         className={`fixed top-0 inset-x-0 z-50 h-16 flex items-center transition-all duration-300 ${
           scrolled
-            ? 'bg-background/70 backdrop-blur-md border-b border-border/40'
+            ? 'bg-gradient-to-b from-background/90 via-background/45 to-transparent'
             : 'bg-transparent'
         }`}
       >
