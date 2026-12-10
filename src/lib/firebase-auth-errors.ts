@@ -27,6 +27,8 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
     'Network error while contacting Firebase. Check your connection and try again.',
   'auth/invalid-api-key':
     'Firebase API key is invalid or the Firebase project was deleted.',
+  'auth/api-key-not-valid.-please-pass-a-valid-api-key.':
+    'Firebase API key is invalid or the Firebase project was deleted.',
 };
 
 export function getFirebaseAuthErrorMessage(
