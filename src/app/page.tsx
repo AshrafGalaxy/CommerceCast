@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { Sparkles, Loader2, Sun, Moon, Menu, X, Github, Twitter, Linkedin } from 'lucide-react';
+import { Sparkles, Loader2, Sun, Moon, Menu, X } from 'lucide-react';
+import { FaGithub, FaXTwitter, FaLinkedin } from 'react-icons/fa6';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/ui/Logo';
 import { LoadingScreen } from '@/components/ui/LoadingScreen';
@@ -264,9 +265,9 @@ function Footer() {
             {/* Social icons */}
             <div className="flex items-center gap-3 mt-5">
               {[
-                { Icon: Github, href: '#', label: 'GitHub' },
-                { Icon: Twitter, href: '#', label: 'Twitter' },
-                { Icon: Linkedin, href: '#', label: 'LinkedIn' },
+                { Icon: FaGithub, href: '#', label: 'GitHub' },
+                { Icon: FaXTwitter, href: '#', label: 'Twitter' },
+                { Icon: FaLinkedin, href: '#', label: 'LinkedIn' },
               ].map(({ Icon, href, label }) => (
                 <Link
                   key={label}

@@ -110,7 +110,7 @@ export function SalesByRegion({ title, description, icon, data }: SalesByRegionP
                   <Tooltip
                     content={<ChartTooltipContent
                       formatter={(value, name) => [
-                        `${value.toLocaleString()} (${((Number(value) / totalValue) * 100).toFixed(1)}%)`,
+                        `${(value ?? 0).toLocaleString()} (${((Number(value ?? 0) / totalValue) * 100).toFixed(1)}%)`,
                         name
                       ]}
                     />}
@@ -126,11 +126,9 @@ export function SalesByRegion({ title, description, icon, data }: SalesByRegionP
                     innerRadius="50%"
                     fill="#8884d8"
                     labelLine={false}
-                    label={({ cx, cy, midAngle, innerRadius, outerRadius, percent }) => {
-                      const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
-                      const x = cx + radius * Math.cos(-midAngle * Math.PI / 180);
-                      const y = cy + radius * Math.sin(-midAngle * Math.PI / 180);
-                      return percent > 0.05 ? `${(percent * 100).toFixed(0)}%` : '';
+                    label={({ percent }) => {
+                      const pct = percent ?? 0;
+                      return pct > 0.05 ? `${(pct * 100).toFixed(0)}%` : '';
                     }}
                     paddingAngle={2}
                     onClick={handlePieClick}

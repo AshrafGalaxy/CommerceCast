@@ -360,7 +360,7 @@ export default function ComparisonPage() {
                                 />
                                 <YAxis tickFormatter={(val) => `₹${val / 1000}k`} width={60} />
                                 <Tooltip
-                                    formatter={(value: number) => formatValue(value, 'currency')}
+                                    formatter={(value) => formatValue(Number(value ?? 0), 'currency')}
                                     labelFormatter={(label) => `Day ${label}`}
                                 />
                                 <Legend />
@@ -398,7 +398,7 @@ export default function ComparisonPage() {
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                                 <XAxis dataKey="name" tick={false} />
                                 <YAxis orientation="left" stroke="#2563eb" width={60} tickFormatter={(val) => new Intl.NumberFormat('en-IN', { notation: 'compact', compactDisplay: 'short' }).format(val)} />
-                                <Tooltip shared={false} cursor={{ fill: 'transparent' }} formatter={(value: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value)} />
+                                <Tooltip shared={false} cursor={{ fill: 'transparent' }} formatter={(value) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(value ?? 0))} />
                                 <Legend />
                                 <Bar dataKey="A" name="Period A" fill="#2563eb" radius={[4, 4, 0, 0]} barSize={60} />
                                 <Bar dataKey="B" name="Period B" fill="#94a3b8" radius={[4, 4, 0, 0]} barSize={60} />
