@@ -223,9 +223,9 @@ function SignupForm() {
   }
 
   return (
-    <div className="min-h-screen w-full grid lg:grid-cols-12 bg-background">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden w-full grid lg:grid-cols-12 bg-background">
       {/* ── Left: Interactive Registration Column ── */}
-      <div className="lg:col-span-6 xl:col-span-5 flex flex-col justify-between p-6 sm:p-10 lg:p-14 relative z-10">
+      <div className="lg:col-span-6 xl:col-span-5 flex flex-col justify-between p-6 sm:p-8 lg:px-12 lg:py-6 relative z-10">
         {/* Top Header */}
         <div className="flex items-center justify-between">
           <Link
@@ -238,23 +238,23 @@ function SignupForm() {
         </div>
 
         {/* Center Auth Form */}
-        <div className="max-w-[400px] w-full mx-auto my-auto py-8">
+        <div className="max-w-[400px] w-full mx-auto my-auto py-3">
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className="space-y-6"
+            className="space-y-4"
           >
             {/* Brand Logo & Title */}
-            <div className="space-y-2">
-              <Link href="/" className="inline-flex items-center gap-2 mb-2 focus:outline-none">
-                <Logo className="w-6 h-6 text-primary" />
+            <div className="space-y-1.5">
+              <Link href="/" className="inline-flex items-center gap-2 mb-1 focus:outline-none">
+                <Logo className="w-5 h-5 text-primary" />
                 <span className="text-base font-bold font-headline tracking-tight">CommerceCast</span>
               </Link>
-              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight font-headline text-foreground">
+              <h1 className="text-2xl sm:text-[1.75rem] font-semibold tracking-tight font-headline text-foreground">
                 Create your workspace
               </h1>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-xs sm:text-sm text-muted-foreground">
                 Get started with demand forecasting and inventory intelligence.
               </p>
             </div>
@@ -265,7 +265,7 @@ function SignupForm() {
               variant="outline"
               onClick={handleGoogleSignUp}
               disabled={isGoogleLoading || isLoading}
-              className="w-full h-11 rounded-md text-xs font-semibold flex items-center justify-center gap-2.5 border-border/80 shadow-none hover:translate-y-0 hover:shadow-none hover:border-border/80 hover:bg-muted/40"
+              className="w-full h-10 rounded-md text-xs font-semibold flex items-center justify-center gap-2.5 border-border/80 shadow-none hover:translate-y-0 hover:shadow-none hover:border-border/80 hover:bg-muted/40"
             >
               {isGoogleLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
@@ -285,8 +285,8 @@ function SignupForm() {
             </div>
 
             {/* Form */}
-            <form onSubmit={handleSignUp} className="space-y-4">
-              <div className="space-y-2">
+            <form onSubmit={handleSignUp} className="space-y-3">
+              <div className="space-y-1.5">
                 <Label htmlFor="email" className="text-xs font-semibold text-foreground">
                   Work Email
                 </Label>
@@ -297,11 +297,11 @@ function SignupForm() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="h-11 rounded-md bg-background/50 border-border/70 focus-visible:ring-primary/30 pl-3.5 text-sm shadow-none hover:shadow-none hover:bg-background/50"
+                  className="h-10 rounded-md bg-background/50 border-border/70 focus-visible:ring-primary/30 pl-3.5 text-sm shadow-none hover:shadow-none hover:bg-background/50"
                 />
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="password" className="text-xs font-semibold text-foreground">
                   Password
                 </Label>
@@ -311,7 +311,7 @@ function SignupForm() {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   placeholder="Create a secure password"
-                  className="h-11 rounded-md bg-background/50 border-border/70 focus-visible:ring-primary/30 text-sm shadow-none hover:shadow-none hover:bg-background/50"
+                  className="h-10 rounded-md bg-background/50 border-border/70 focus-visible:ring-primary/30 text-sm shadow-none hover:shadow-none hover:bg-background/50"
                 />
 
                 {/* Interactive Password Strength Meter */}
@@ -382,7 +382,7 @@ function SignupForm() {
               <Button
                 type="submit"
                 disabled={isLoading || isGoogleLoading}
-                className="w-full h-11 rounded-md text-xs font-bold tracking-wide uppercase shadow-sm hover:translate-y-0 hover:shadow-sm"
+                className="w-full h-10 rounded-md text-xs font-bold tracking-wide uppercase shadow-sm hover:translate-y-0 hover:shadow-sm"
               >
                 {isLoading ? (
                   <div className="flex items-center gap-2">
@@ -417,7 +417,7 @@ function SignupForm() {
       </div>
 
       {/* ── Right: Visual Showcase Panel (Desktop) ── */}
-      <div className="hidden lg:flex lg:col-span-6 xl:col-span-7 bg-muted/20 border-l border-border/50 relative overflow-hidden flex-col justify-between p-12 lg:p-16">
+      <div className="hidden lg:flex lg:col-span-6 xl:col-span-7 bg-muted/20 border-l border-border/50 relative overflow-hidden flex-col justify-between p-8 lg:px-12 lg:py-6">
         {/* Background Decorative Mesh & Radial Glow */}
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-blue-500/10 via-transparent to-transparent pointer-events-none" />
         <div className="absolute top-1/4 -right-20 w-80 h-80 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
@@ -435,12 +435,12 @@ function SignupForm() {
         </div>
 
         {/* Center Showcase Graphic */}
-        <div className="relative z-10 my-auto py-8">
+        <div className="relative z-10 my-auto py-3">
           <motion.div
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.6, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-            className="rounded-lg border border-border/80 bg-card/80 backdrop-blur-2xl p-7 shadow-2xl space-y-6"
+            className="rounded-lg border border-border/80 bg-card/80 backdrop-blur-2xl p-5 shadow-2xl space-y-4"
           >
             <div className="space-y-1">
               <span className="text-[11px] font-bold tracking-wider uppercase text-blue-500 font-sans">
