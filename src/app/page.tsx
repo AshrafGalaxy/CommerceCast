@@ -49,10 +49,10 @@ function NavLink({
     <Link
       href={href}
       onClick={onClick}
-      className="group relative px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors duration-200 rounded-md hover:bg-muted/50"
+      className="group relative px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors duration-200 rounded-full hover:bg-muted/60"
     >
       {children}
-      <span className="absolute inset-x-3.5 bottom-1 h-[1.5px] bg-primary rounded-full origin-center scale-x-0 group-hover:scale-x-100 transition-transform duration-200 ease-out" />
+      <span className="absolute inset-x-4 bottom-1 h-[1.5px] bg-primary rounded-full origin-center scale-x-0 group-hover:scale-x-100 transition-transform duration-200 ease-out" />
     </Link>
   );
 }
@@ -99,8 +99,8 @@ function Navbar() {
             </span>
           </Link>
 
-          {/* Center: Desktop Nav */}
-          <nav className="hidden md:flex items-center gap-1 absolute left-1/2 -translate-x-1/2">
+          {/* Center: Desktop Nav Capsule (Concentric p-1 inset) */}
+          <nav className="hidden md:flex items-center gap-1 p-1 rounded-full border border-border/50 bg-background/70 backdrop-blur-md shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] absolute left-1/2 -translate-x-1/2">
             {NAV_LINKS.map((l) => (
               <NavLink key={l.label} href={l.href}>{l.label}</NavLink>
             ))}
