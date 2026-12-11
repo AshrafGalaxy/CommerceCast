@@ -304,8 +304,25 @@ export default function ComparisonPage() {
                         {comparisonMode === 'internal' ? (
                             <DateRangePicker date={periodB} setDate={setPeriodB} />
                         ) : (
-                            <div className="flex gap-2">
-                                <Input type="file" accept=".csv" onChange={handleExternalUpload} />
+                            <div className="flex items-center gap-2">
+                                <label
+                                    htmlFor="external-benchmark-file"
+                                    className="flex flex-1 items-center justify-between gap-2 h-9 px-3 rounded-md border border-dashed border-border/80 bg-muted/20 hover:bg-muted/40 cursor-pointer text-xs transition-colors"
+                                >
+                                    <span className="truncate text-muted-foreground">
+                                        {externalName ? externalName : 'Choose benchmark CSV...'}
+                                    </span>
+                                    <span className="shrink-0 px-2 py-0.5 rounded-md bg-background border border-border/60 text-[11px] font-medium text-foreground">
+                                        Browse
+                                    </span>
+                                </label>
+                                <input
+                                    id="external-benchmark-file"
+                                    type="file"
+                                    accept=".csv"
+                                    onChange={handleExternalUpload}
+                                    className="hidden"
+                                />
                                 {externalData.length > 0 && <span className="text-sm text-green-600 flex items-center">✓ Loaded</span>}
                             </div>
                         )}

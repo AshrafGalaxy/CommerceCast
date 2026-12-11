@@ -336,10 +336,27 @@ export default function DataSourcesPage() {
           <CardContent>
             <div className="grid w-full max-w-sm items-center gap-2">
               <Label htmlFor="sales-file">Select file (.csv)</Label>
-              <Input id="sales-file" type="file" accept=".csv" onChange={handleFileChange} />
+              <label
+                htmlFor="sales-file"
+                className="flex items-center justify-between gap-3 h-10 px-3 rounded-md border border-dashed border-border/80 bg-muted/20 hover:bg-muted/40 cursor-pointer text-xs transition-colors"
+              >
+                <span className="truncate text-foreground font-medium">
+                  {selectedFile ? selectedFile.name : 'Choose CSV file...'}
+                </span>
+                <span className="shrink-0 px-2 py-1 rounded-md bg-background border border-border/60 text-[11px] font-medium text-muted-foreground">
+                  Browse
+                </span>
+              </label>
+              <input
+                id="sales-file"
+                type="file"
+                accept=".csv"
+                onChange={handleFileChange}
+                className="hidden"
+              />
             </div>
             <Button className="mt-4" onClick={handleUpload} disabled={!selectedFile}>
-              <Upload className="mr-2 h-4 w-4" /> Upload File
+              <Upload className=" h-4 w-4" /> Upload File
             </Button>
           </CardContent>
         </Card>
@@ -359,7 +376,7 @@ export default function DataSourcesPage() {
               <Skeleton className="h-10 w-48" />
             ) : !isSheetConnected ? (
               <Button variant="outline" onClick={handleGoogleConnect} disabled={isConnecting}>
-                {isConnecting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                {isConnecting ? <Loader2 className=" h-4 w-4 animate-spin" /> : null}
                 Connect to Google Sheets
               </Button>
             ) : (
@@ -398,7 +415,7 @@ export default function DataSourcesPage() {
                   <Input id="sheet-name" value={sheetName} onChange={(e) => setSyncConfig(prev => ({ ...prev, sheetName: e.target.value }))} placeholder="Enter Sheet Name" />
                 </div>
                 <Button onClick={() => handleSheetSync(false)} disabled={isSyncing}>
-                  {isSyncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RotateCw className="mr-2 h-4 w-4" />}
+                  {isSyncing ? <Loader2 className=" h-4 w-4 animate-spin" /> : <RotateCw className=" h-4 w-4" />}
                   Sync Data
                 </Button>
 
@@ -515,7 +532,7 @@ export default function DataSourcesPage() {
                       </span>
                     </div>
                     <Button size="sm" variant="outline" onClick={() => handleReloadHistory(item)}>
-                      <RotateCw className="mr-2 h-4 w-4" />
+                      <RotateCw className=" h-4 w-4" />
                       Reload
                     </Button>
                   </div>
