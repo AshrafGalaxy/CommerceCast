@@ -217,27 +217,24 @@ const FOOTER_COLS = [
       { label: 'Features', href: '#features' },
       { label: 'How it works', href: '#how-it-works' },
       { label: 'Pricing', href: '#pricing' },
-      { label: 'Changelog', href: '#' },
-      { label: 'Integrations', href: '#' },
+      { label: 'FAQ', href: '#faq' },
     ],
   },
   {
     title: 'Resources',
     links: [
       { label: 'Documentation', href: '/guide' },
-      { label: 'API Reference', href: '#' },
-      { label: 'Guides', href: '#' },
-      { label: 'Status', href: '#' },
+      { label: 'Forecasting Guide', href: '/guide#forecasting' },
+      { label: 'Sign In', href: '/login' },
+      { label: 'Create Account', href: '/signup' },
     ],
   },
   {
-    title: 'Company',
+    title: 'Legal',
     links: [
-      { label: 'About', href: '#' },
-      { label: 'Blog', href: '#' },
-      { label: 'Careers', href: '#' },
-      { label: 'Privacy', href: '#' },
-      { label: 'Terms', href: '#' },
+      { label: 'Privacy Policy', href: '/privacy' },
+      { label: 'Terms of Service', href: '/terms' },
+      { label: 'GitHub', href: 'https://github.com/AshrafGalaxy/CommerceCast' },
     ],
   },
 ];
@@ -263,15 +260,17 @@ function Footer() {
             {/* Social icons */}
             <div className="flex items-center gap-3 mt-5">
               {[
-                { Icon: FaGithub, href: '#', label: 'GitHub' },
-                { Icon: FaXTwitter, href: '#', label: 'Twitter' },
-                { Icon: FaLinkedin, href: '#', label: 'LinkedIn' },
-              ].map(({ Icon, href, label }) => (
+                { Icon: FaGithub, href: 'https://github.com/AshrafGalaxy/CommerceCast', label: 'GitHub', external: true },
+                { Icon: FaXTwitter, href: '#features', label: 'Updates', external: false },
+                { Icon: FaLinkedin, href: '/guide', label: 'Guide', external: false },
+              ].map(({ Icon, href, label, external }) => (
                 <Link
                   key={label}
                   href={href}
+                  target={external ? '_blank' : undefined}
+                  rel={external ? 'noreferrer' : undefined}
                   aria-label={label}
-                  className="w-8 h-8 rounded-full border border-border/50 flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-border hover:bg-muted/60 transition-all duration-200"
+                  className="w-8 h-8 rounded-md border border-border/50 flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-border hover:bg-muted/60 transition-all duration-200"
                 >
                   <Icon className="w-3.5 h-3.5" />
                 </Link>
