@@ -737,11 +737,11 @@ export default function DashboardPage() {
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={handleExportDashboardData}>
-            <Download className='mr-2 h-4 w-4' />
+            <Download className=' h-4 w-4' />
             Export CSV
           </Button>
           <Button variant="outline" size="sm" onClick={() => refreshData(true)}>
-            <RefreshCw className='mr-2 h-4 w-4' />
+            <RefreshCw className=' h-4 w-4' />
             Refresh
           </Button>
           <AIInsights dashboardData={filteredData} />

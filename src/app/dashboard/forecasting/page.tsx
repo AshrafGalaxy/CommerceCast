@@ -684,12 +684,12 @@ export default function ForecastingPage() {
               <Button type="submit" disabled={isLoading || hasErrors}>
                 {isLoading ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    <Loader2 className=" h-4 w-4 animate-spin" />
                     Generating Forecast...
                   </>
                 ) : (
                   <>
-                    <AreaChart className="mr-2 h-4 w-4" />
+                    <AreaChart className=" h-4 w-4" />
                     Generate Forecast
                   </>
                 )}
@@ -697,12 +697,12 @@ export default function ForecastingPage() {
               <Button type="button" variant="outline" onClick={handleRecommendModel} disabled={isRecommending || isLoading || hasErrors}>
                 {isRecommending ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    <Loader2 className=" h-4 w-4 animate-spin" />
                     Analyzing...
                   </>
                 ) : (
                   <>
-                    <Wand2 className="mr-2 h-4 w-4" />
+                    <Wand2 className=" h-4 w-4" />
                     Recommend Model
                   </>
                 )}
@@ -725,7 +725,7 @@ export default function ForecastingPage() {
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Forecast Visualization</CardTitle>
               <Button variant="outline" size="sm" onClick={handleExportForecast}>
-                <Download className="mr-2 h-4 w-4" />
+                <Download className=" h-4 w-4" />
                 Export CSV
               </Button>
             </CardHeader>
@@ -813,7 +813,7 @@ export default function ForecastingPage() {
             <Button onClick={handleCompareModels} disabled={isComparing || isLoading} className="w-fit">
               {isComparing ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <Loader2 className=" h-4 w-4 animate-spin" />
                   Comparing...
                 </>
               ) : (

@@ -197,7 +197,7 @@ export default function SettingsPage() {
                             />
                         </div>
                         <Button type="submit" disabled={isChangingPassword}>
-                            {isChangingPassword && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {isChangingPassword && <Loader2 className=" h-4 w-4 animate-spin" />}
                             Change Password
                         </Button>
                     </form>

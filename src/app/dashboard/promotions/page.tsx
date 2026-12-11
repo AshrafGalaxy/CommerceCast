@@ -261,7 +261,7 @@ export default function PromotionsPage() {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={refreshData} disabled={isLoading}>
-            <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} /> Refresh Data
+            <RefreshCw className={`h-4 w-4  ${isLoading ? 'animate-spin' : ''}`} /> Refresh Data
           </Button>
         </div>
       </div>
@@ -523,7 +523,7 @@ export default function PromotionsPage() {
               <div className="border rounded-md">
                 <div className="p-2 flex justify-end border-b bg-slate-50 dark:bg-slate-900/50">
                   <Button variant="outline" size="sm" onClick={handleExportPromotions} disabled={pastPromotions.length === 0}>
-                    <Download className="mr-2 h-4 w-4" />
+                    <Download className=" h-4 w-4" />
                     Export CSV
                   </Button>
                 </div>

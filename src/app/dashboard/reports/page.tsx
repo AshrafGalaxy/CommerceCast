@@ -235,7 +235,7 @@ export default function ReportsPage() {
               </div>
 
               <Button className="w-full" onClick={handleDownloadPDF} disabled={isGenerating}>
-                {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileText className="mr-2 h-4 w-4" />}
+                {isGenerating ? <Loader2 className=" h-4 w-4 animate-spin" /> : <FileText className=" h-4 w-4" />}
                 {isGenerating ? 'Generating PDF...' : 'Download PDF Report'}
               </Button>
             </CardContent>

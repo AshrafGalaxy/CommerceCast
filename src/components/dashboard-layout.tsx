@@ -13,10 +13,17 @@ import {
   Package,
   Sun,
   Moon,
+  Bell,
+  CheckCheck,
 } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { useTheme } from '@/contexts/theme-context';
 import { useState, useEffect } from 'react';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 
 import {
   SidebarProvider,
@@ -46,6 +53,24 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname();
   const { setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
+  const [notifications, setNotifications] = useState([
+    {
+      id: '1',
+      title: 'Forecast Engine Ready',
+      desc: 'Prophet, XGBoost & ARIMA pipelines are active.',
+      time: 'Just now',
+      unread: true,
+    },
+    {
+      id: '2',
+      title: 'Inventory Monitoring Active',
+      desc: 'Reorder point alerts are enabled for uploaded SKUs.',
+      time: 'Today',
+      unread: true,
+    },
+  ]);
+
+  const unreadCount = notifications.filter((n) => n.unread).length;
 
   useEffect(() => {
     setMounted(true);
@@ -60,11 +85,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <div className="relative flex items-center gap-2.5 min-w-0 group/brand group-data-[collapsible=icon]:justify-center">
             <Link
               href="/dashboard"
-              className="flex items-center gap-2.5 text-sidebar-foreground hover:opacity-90 transition-opacity group-data-[collapsible=icon]:group-hover/brand:opacity-0"
+              className="flex items-center gap-2 text-sidebar-foreground group-data-[collapsible=icon]:group-hover/brand:opacity-0"
             >
-              <div className="p-1.5 rounded-md border border-sidebar-border bg-sidebar shadow-sm shrink-0">
-                <Logo className="h-5 w-5 text-primary" />
-              </div>
+              <Logo className="h-5 w-5 text-primary shrink-0" />
               <span className="text-[15px] font-bold font-headline tracking-tight truncate group-data-[collapsible=icon]:hidden">
                 CommerceCast
               </span>
@@ -120,13 +143,69 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <div className="flex items-center gap-3">
             <SidebarTrigger className="md:hidden h-8 w-8 rounded-md" />
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            {/* Notification Panel */}
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="relative h-8 w-8 rounded-md border border-border/60 hover:bg-muted/60 text-muted-foreground hover:text-foreground transition-colors flex items-center justify-center"
+                  aria-label="Notifications"
+                >
+                  <Bell className="h-4 w-4" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-primary" />
+                  )}
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-80 p-0 rounded-lg">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-border/60">
+                  <span className="text-xs font-semibold">Notifications</span>
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })))
+                      }
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                    >
+                      <CheckCheck className="h-3 w-3" />
+                      Mark all read
+                    </button>
+                  )}
+                </div>
+                <div className="divide-y divide-border/50 max-h-72 overflow-y-auto">
+                  {notifications.map((item) => (
+                    <div
+                      key={item.id}
+                      onClick={() =>
+                        setNotifications((prev) =>
+                          prev.map((n) => (n.id === item.id ? { ...n, unread: false } : n))
+                        )
+                      }
+                      className={`px-4 py-3 text-xs cursor-pointer transition-colors hover:bg-muted/40 ${
+                        item.unread ? 'bg-primary/[0.03]' : ''
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium text-foreground">{item.title}</span>
+                        <span className="text-[10px] text-muted-foreground shrink-0">{item.time}</span>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+                        {item.desc}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
+
             {/* Quick Header Theme Toggle */}
             {mounted && (
               <button
                 type="button"
                 onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-                className="p-2 rounded-md border border-border/60 hover:bg-muted/60 text-muted-foreground hover:text-foreground transition-all flex items-center justify-center"
+                className="h-8 w-8 rounded-md border border-border/60 hover:bg-muted/60 text-muted-foreground hover:text-foreground transition-colors flex items-center justify-center"
                 aria-label="Toggle theme"
               >
                 {resolvedTheme === 'dark' ? (

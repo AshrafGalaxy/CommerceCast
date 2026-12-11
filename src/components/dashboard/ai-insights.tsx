@@ -94,7 +94,7 @@ export function AIInsights({ dashboardData }: AIInsightsProps) {
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
         <Button>
-          <Bot className="mr-2 h-4 w-4" />
+          <Bot className=" h-4 w-4" />
           Generate AI Insights
         </Button>
       </DialogTrigger>
@@ -111,7 +111,7 @@ export function AIInsights({ dashboardData }: AIInsightsProps) {
             {!insights && !isLoading && !error && (
               <div className="text-center p-8">
                 <Button onClick={handleGenerateInsights}>
-                  <Bot className="mr-2 h-4 w-4" />
+                  <Bot className=" h-4 w-4" />
                   Analyze My Data
                 </Button>
               </div>

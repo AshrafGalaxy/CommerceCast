@@ -7,9 +7,7 @@ export function LoadingScreen({ message = 'Loading CommerceCast...' }: { message
   return (
     <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background px-6 select-none">
       <div className="flex flex-col items-center space-y-5 text-center">
-        <div className="p-3.5 rounded-lg border border-border/70 bg-card/80 shadow-sm">
-          <Logo className="w-9 h-9 text-primary" />
-        </div>
+        <Logo className="w-10 h-10 text-primary" />
 
         <div className="w-40 h-1 bg-muted rounded-full overflow-hidden">
           <motion.div
