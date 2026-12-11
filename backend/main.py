@@ -28,8 +28,8 @@ app = FastAPI()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"], # Allow all origins for now to fix connection issues
-    allow_credentials=True,
+    allow_origins=["*"],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -53,6 +53,11 @@ class ComparisonRequest(BaseModel):
 @app.get("/")
 def read_root():
     return {"status": "ok", "message": "Forecasting API is running"}
+
+
+@app.get("/health")
+def health_check():
+    return {"status": "healthy"}
 
 def calculate_metrics(actuals, preds):
     mae = mean_absolute_error(actuals, preds)

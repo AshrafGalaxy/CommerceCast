@@ -8,7 +8,7 @@ type ForecastData = {
 };
 
 export async function getPythonForecast(model: string, salesData: any[], periods: number): Promise<ForecastData[]> {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
     try {
         const response = await fetch(`${apiUrl}/forecast`, {
             method: 'POST',
@@ -58,7 +58,7 @@ export type ComparisonResult = {
 };
 
 export async function compareModels(models: string[], salesData: any[], periods: number): Promise<ComparisonResult> {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
     try {
         const response = await fetch(`${apiUrl}/compare`, {
             method: 'POST',
