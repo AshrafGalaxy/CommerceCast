@@ -10,6 +10,8 @@ import {
   type ForecastModel,
 } from '@/ai/flows/ai-powered-demand-forecasting';
 import { getPythonForecast, compareModels, type ComparisonResult } from '@/actions/forecast';
+import { doubleExponentialSmoothing } from '@/services/forecasting-service';
+import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -294,6 +296,7 @@ function Markdown({ content }: { content: string }) {
 
 
 export default function ForecastingPage() {
+  const { toast } = useToast();
   const [salesStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
   const [, setForecastStorage] = useLocalStorage<ForecastDataStorage>('forecast-data', { forecastData: '' });
   const [allData, setAllData] = useState<SalesRecord[]>([]);
@@ -417,12 +420,29 @@ export default function ForecastingPage() {
             recommendations: `### Forecast generated using ${backendModelName.toUpperCase()} (Python)\n\nThis forecast was generated using a dedicated Python backend running the ${backendModelName} algorithm.`,
             reasoning: "User selected Python model."
           };
-        } catch (pyError: any) {
-          console.error("Python forecast failed", pyError);
-          setError(`Failed to connect to backend for ${backendModelName}. Ensure 'python main.py' is running in the 'backend' folder.`);
-          // Fallback or just return
-          setIsLoading(false);
-          return;
+        } catch (pyError: unknown) {
+          console.warn('Python forecast unavailable, falling back to Holt DES:', pyError);
+          const series = dataForApi.map((d) => Number(d.sales ?? d.quantity ?? 0));
+          const preds = doubleExponentialSmoothing(series, forecastHorizon);
+          const lastDate = new Date(dataForApi[dataForApi.length - 1]?.date || Date.now());
+          const fallbackRows = preds.map((yhat, idx) => {
+            const dt = new Date(lastDate);
+            dt.setDate(lastDate.getDate() + (idx + 1) * aggregationPeriod);
+            return {
+              date: dt.toISOString().slice(0, 10),
+              predicted_sales: Math.max(0, Math.round(yhat)),
+            };
+          });
+
+          response = {
+            forecastData: JSON.stringify(fallbackRows),
+            recommendations: `### Fallback Forecast (In-Browser Holt's DES)\n\nThe Python ML service was unreachable for **${backendModelName.toUpperCase()}**, so CommerceCast automatically computed a trend-adjusted Double Exponential Smoothing forecast in your browser.`,
+            reasoning: 'Python ML service unavailable; used in-browser DES fallback.',
+          };
+          toast({
+            title: 'Using In-Browser Forecast Fallback',
+            description: `Python ML service was unreachable for ${backendModelName}; generated Holt's DES forecast locally.`,
+          });
         }
       } else {
         response = await forecastDemand({
