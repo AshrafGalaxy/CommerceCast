@@ -1,7 +1,7 @@
 
 'use client';
 
-import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { useState, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,6 +25,20 @@ export function UserNav() {
   const auth = useAuth();
   const { user } = useUser();
   const { toast } = useToast();
+  const [localAvatar, setLocalAvatar] = useState<string | null>(null);
+
+  useEffect(() => {
+    const syncAvatar = () => {
+      if (user && typeof window !== 'undefined') {
+        setLocalAvatar(window.localStorage.getItem(`commercecast_avatar_${user.uid}`));
+      } else {
+        setLocalAvatar(null);
+      }
+    };
+    syncAvatar();
+    window.addEventListener('commercecast:profile-updated', syncAvatar);
+    return () => window.removeEventListener('commercecast:profile-updated', syncAvatar);
+  }, [user]);
 
   const handleSignOut = async () => {
     if (auth) {
@@ -56,7 +70,7 @@ export function UserNav() {
         <Button variant="ghost" className="relative h-8 w-8 rounded-full">
           <Avatar className="h-9 w-9">
             <AvatarImage
-              src={user?.photoURL || ''}
+              src={localAvatar || user?.photoURL || ''}
               alt="User Avatar"
             />
             <AvatarFallback>{getAvatarFallback(user?.displayName)}</AvatarFallback>

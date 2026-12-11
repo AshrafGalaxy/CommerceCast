@@ -1,17 +1,15 @@
 'use client';
 
-import { useEffect, useState, useCallback, Suspense } from 'react';
+import { useEffect, useState, useCallback, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useUser, useAuth } from '@/firebase';
 import { updateProfile } from 'firebase/auth';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -25,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Upload } from 'lucide-react';
 
 function ProfileContent() {
   const { toast } = useToast();
@@ -36,12 +34,38 @@ function ProfileContent() {
 
   const [displayName, setDisplayName] = useState('');
   const [avatarUrl, setAvatarUrl] = useState<string | null | undefined>('');
+  const [companyName, setCompanyName] = useState('');
+  const [companyWebsite, setCompanyWebsite] = useState('');
+  const [industry, setIndustry] = useState('');
+  const [country, setCountry] = useState('');
+  const [vatGst, setVatGst] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
   const syncStateFromUser = useCallback(() => {
     if (user) {
       setDisplayName(user.displayName || '');
-      setAvatarUrl(user.photoURL);
+      const savedAvatar =
+        typeof window !== 'undefined'
+          ? window.localStorage.getItem(`commercecast_avatar_${user.uid}`)
+          : null;
+      setAvatarUrl(savedAvatar || user.photoURL);
+
+      if (typeof window !== 'undefined') {
+        const raw = window.localStorage.getItem(`commercecast_profile_${user.uid}`);
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            setCompanyName(parsed.companyName || '');
+            setCompanyWebsite(parsed.companyWebsite || '');
+            setIndustry(parsed.industry || '');
+            setCountry(parsed.country || '');
+            setVatGst(parsed.vatGst || '');
+          } catch {
+            // ignore malformed saved profile
+          }
+        }
+      }
     } else if (!isUserLoading) {
       setDisplayName('');
       setAvatarUrl(null);
@@ -51,6 +75,37 @@ function ProfileContent() {
   useEffect(() => {
     syncStateFromUser();
   }, [syncStateFromUser]);
+
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const size = 160;
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        setAvatarUrl(dataUrl);
+        window.localStorage.setItem(`commercecast_avatar_${user.uid}`, dataUrl);
+        window.dispatchEvent(new Event('commercecast:profile-updated'));
+        toast({
+          title: 'Avatar Updated',
+          description: 'Your profile picture has been updated.',
+        });
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleProfileUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,13 +121,34 @@ function ProfileContent() {
     setIsUpdating(true);
     try {
       await updateProfile(auth.currentUser, {
-        displayName: displayName,
+        displayName: displayName.trim(),
       });
+
+      if (typeof window !== 'undefined') {
+        const payload = {
+          companyName: companyName.trim(),
+          companyWebsite: companyWebsite.trim(),
+          industry,
+          country: country.trim(),
+          vatGst: vatGst.trim(),
+        };
+        window.localStorage.setItem(`commercecast_profile_${user.uid}`, JSON.stringify(payload));
+        if (payload.companyName) {
+          window.localStorage.setItem('companyName', payload.companyName);
+        }
+        window.dispatchEvent(new Event('commercecast:profile-updated'));
+      }
 
       toast({
         title: 'Profile Updated',
-        description: 'Your profile information has been successfully updated.',
+        description: 'Your personal and company details have been saved.',
       });
+
+      const isOnboarding = searchParams.get('onboarding') === 'true';
+      if (isOnboarding) {
+        window.localStorage?.setItem('start-tour', 'true');
+        router.push('/dashboard');
+      }
     } catch (error) {
       console.error('Profile update error:', error);
       toast({
@@ -82,14 +158,6 @@ function ProfileContent() {
       });
     } finally {
       setIsUpdating(false);
-
-      const isOnboarding = searchParams.get('onboarding') === 'true';
-
-      if (isOnboarding && window.localStorage) {
-        window.localStorage.setItem('start-tour', 'true');
-      }
-      // Redirect to dashboard
-      router.push('/dashboard');
     }
   };
 
@@ -98,7 +166,9 @@ function ProfileContent() {
     setIsUpdating(true);
     try {
       await updateProfile(auth.currentUser, { photoURL: '' });
+      window.localStorage.removeItem(`commercecast_avatar_${user.uid}`);
       setAvatarUrl(null);
+      window.dispatchEvent(new Event('commercecast:profile-updated'));
       toast({
         title: 'Avatar Removed',
         description: 'Your profile picture has been removed.',
@@ -136,7 +206,7 @@ function ProfileContent() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Business Profile</CardTitle>
+          <CardTitle>Account &amp; Organization Details</CardTitle>
           <CardDescription>
             Manage your business information and personal details.
           </CardDescription>
@@ -151,7 +221,20 @@ function ProfileContent() {
                 />
                 <AvatarFallback>{getAvatarFallback(displayName)}</AvatarFallback>
               </Avatar>
-              <Button variant="outline" type="button">
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleAvatarChange}
+                className="hidden"
+              />
+              <Button
+                variant="outline"
+                type="button"
+                onClick={() => avatarInputRef.current?.click()}
+                disabled={isUpdating}
+              >
+                <Upload className="h-4 w-4" />
                 Change Avatar
               </Button>
               <Button variant="ghost" type="button" onClick={handleRemoveAvatar} disabled={isUpdating}>
@@ -179,18 +262,25 @@ function ProfileContent() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="company-name">Company Name</Label>
-                <Input id="company-name" placeholder="e.g., Acme Innovations" />
+                <Input
+                  id="company-name"
+                  value={companyName}
+                  onChange={(e) => setCompanyName(e.target.value)}
+                  placeholder="e.g., Acme Innovations"
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="company-website">Company Website</Label>
                 <Input
                   id="company-website"
+                  value={companyWebsite}
+                  onChange={(e) => setCompanyWebsite(e.target.value)}
                   placeholder="e.g., https://acme.com"
                 />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="business-industry">Business Industry</Label>
-                <Select>
+                <Select value={industry} onValueChange={setIndustry}>
                   <SelectTrigger id="business-industry">
                     <SelectValue placeholder="Select an industry" />
                   </SelectTrigger>
@@ -204,15 +294,25 @@ function ProfileContent() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="country">Country</Label>
-                <Input id="country" placeholder="e.g., India" />
+                <Input
+                  id="country"
+                  value={country}
+                  onChange={(e) => setCountry(e.target.value)}
+                  placeholder="e.g., India"
+                />
               </div>
               <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="vat-gst">VAT/GST Number</Label>
-                <Input id="vat-gst" placeholder="e.g., 22AAAAA0000A1Z5" />
+                <Input
+                  id="vat-gst"
+                  value={vatGst}
+                  onChange={(e) => setVatGst(e.target.value)}
+                  placeholder="e.g., 22AAAAA0000A1Z5"
+                />
               </div>
             </div>
             <Button type="submit" disabled={isUpdating}>
-              {isUpdating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isUpdating && <Loader2 className=" h-4 w-4 animate-spin" />}
               Update Profile
             </Button>
           </form>
