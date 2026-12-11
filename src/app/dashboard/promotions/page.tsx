@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import useLocalStorage from '@/hooks/use-local-storage';
+import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -57,6 +58,7 @@ type PastPromotion = {
 };
 
 export default function PromotionsPage() {
+  const { toast } = useToast();
   const [salesStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
   const [forecastStorage, setForecastStorage] = useLocalStorage<ForecastDataStorage>('forecast-data', { forecastData: '' });
   const [pastPromotions, setPastPromotions] = useLocalStorage<PastPromotion[]>('past-promotions', []);
@@ -163,6 +165,24 @@ export default function PromotionsPage() {
     }
   }, [historicalSalesData, forecastData]);
 
+  const productPriceMap = useMemo(() => {
+    const records = parseCsv(historicalSalesData);
+    const totals = new Map<string, { rev: number; units: number }>();
+    for (const r of records) {
+      const pid = String(r.product_id || '').trim();
+      const sales = Number(r.sales) || 0;
+      const rev = Number((r as Record<string, unknown>).revenue) || 0;
+      if (!pid || sales <= 0 || rev <= 0) continue;
+      const cur = totals.get(pid) || { rev: 0, units: 0 };
+      totals.set(pid, { rev: cur.rev + rev, units: cur.units + sales });
+    }
+    const map = new Map<string, number>();
+    totals.forEach((v, k) => {
+      if (v.units > 0) map.set(k, v.rev / v.units);
+    });
+    return map;
+  }, [historicalSalesData]);
+
   // Run Simulation when inputs change
   useEffect(() => {
     if (selectedProducts.length > 0) {
@@ -170,7 +190,7 @@ export default function PromotionsPage() {
         .filter(m => selectedProducts.includes(m.product_id))
         .map(m => ({
           id: m.product_id,
-          price: 100, // Mock price
+          price: productPriceMap.get(m.product_id) ?? 100,
           baseline_daily_sales: m.daily_velocity
         }));
 
@@ -181,7 +201,7 @@ export default function PromotionsPage() {
       });
       setSimulationResult(result);
     }
-  }, [selectedProducts, discountValue, duration, promotionMetrics]);
+  }, [selectedProducts, discountValue, duration, promotionMetrics, productPriceMap]);
 
   const parseCsv = (csv: string): SalesRecord[] => {
     console.log("Parsing CSV, length:", csv.length);
@@ -227,10 +247,14 @@ export default function PromotionsPage() {
   const handleLaunch = () => {
     if (!simulationResult) return;
 
+    const projectedLiftPct = Math.round(
+      ((1 + 2.5 * (discountValue / 100)) * (1 - discountValue / 100) - 1) * 100
+    );
+
     const newPromo: PastPromotion = {
       id: Date.now().toString(),
       name: `PROMO-${new Date().toLocaleDateString()}`,
-      revenue_lift: 25, // Mock actual lift for now, or use projected
+      revenue_lift: projectedLiftPct,
       roi: simulationResult.roi,
       date: new Date().toISOString(),
       status: 'Active'
@@ -240,7 +264,10 @@ export default function PromotionsPage() {
     setBuilderStep(1);
     setPromoGoal('');
     setSelectedProducts([]);
-    alert("Promotion Launched Successfully!");
+    toast({
+      title: 'Promotion Launched',
+      description: `${newPromo.name} is now active with ${newPromo.roi.toFixed(0)}% projected ROI.`,
+    });
   };
 
   const handleCardClick = (card: PromotionCard) => {
