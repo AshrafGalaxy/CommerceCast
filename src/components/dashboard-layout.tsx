@@ -49,8 +49,21 @@ const navItems = [
   { href: '/dashboard/reports', icon: FileText, label: 'Reports' },
 ];
 
+const PAGE_TITLES: Record<string, string> = {
+  '/dashboard': 'Executive Dashboard',
+  '/dashboard/data-sources': 'Data Sources',
+  '/dashboard/forecasting': 'AI Forecasting',
+  '/dashboard/promotions': 'Promotions',
+  '/dashboard/inventory': 'Inventory',
+  '/dashboard/comparison': 'Sales Comparison',
+  '/dashboard/reports': 'Reports',
+  '/dashboard/profile': 'Business Profile',
+  '/dashboard/settings': 'Settings',
+};
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const pageTitle = PAGE_TITLES[pathname] ?? 'Dashboard';
   const { setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [notifications, setNotifications] = useState([
@@ -140,8 +153,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </Sidebar>
       <SidebarInset className="bg-background text-foreground">
         <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border/70 bg-background/85 backdrop-blur-md px-4 sm:px-6">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <SidebarTrigger className="md:hidden h-8 w-8 rounded-md" />
+            <span className="text-sm font-semibold text-foreground truncate">
+              {pageTitle}
+            </span>
           </div>
           <div className="flex items-center gap-2">
             {/* Notification Panel */}
