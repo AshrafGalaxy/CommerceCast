@@ -2,7 +2,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Upload, Sheet, FileUp, Trash2, History, RotateCw, Loader2 } from 'lucide-react';
+import { Upload, Sheet, FileUp, Trash2, History, RotateCw, Loader2, Download, Database } from 'lucide-react';
+import { generateCsvTemplate, generateDemoStoreCsv } from '@/lib/sample-dataset';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -141,6 +142,7 @@ export default function DataSourcesPage() {
           currentData: text,
           history: [newHistoryItem, ...(prev?.history || [])].slice(0, 10) // Keep last 10 uploads
         }));
+        window.dispatchEvent(new Event('commercecast:data-updated'));
 
         toast({
           title: "File Uploaded Successfully",
@@ -177,6 +179,7 @@ export default function DataSourcesPage() {
   const handleClearData = () => {
     setSalesDataStorage({ currentData: '', history: [] });
     setGoogleAuthStorage({ accessToken: null });
+    window.dispatchEvent(new Event('commercecast:data-updated'));
     toast({
       title: "Data Cleared",
       description: "The current sales data has been cleared. The dashboard will now use sample data.",
@@ -188,9 +191,46 @@ export default function DataSourcesPage() {
       ...(prev || { currentData: '', history: [] }),
       currentData: itemToReload.data,
     }));
+    window.dispatchEvent(new Event('commercecast:data-updated'));
     toast({
       title: "Data Reloaded",
       description: `${itemToReload.fileName} is now the active dataset.`,
+    });
+  };
+
+  const handleDownloadTemplate = () => {
+    const csv = generateCsvTemplate();
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'commercecast-template.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+    toast({
+      title: 'Template Downloaded',
+      description: 'commercecast-template.csv is ready to fill with your store data.',
+    });
+  };
+
+  const handleLoadDemoDataset = () => {
+    const csv = generateDemoStoreCsv();
+    const recordCount = csv.trim().split('\n').length - 2;
+    const newHistoryItem: SalesDataHistoryItem = {
+      fileName: 'demo-store-60d.csv',
+      uploadDate: new Date().toISOString(),
+      size: csv.length,
+      recordCount,
+      data: csv,
+    };
+    setSalesDataStorage((prev) => ({
+      currentData: csv,
+      history: [newHistoryItem, ...(prev?.history || [])].slice(0, 10),
+    }));
+    window.dispatchEvent(new Event('commercecast:data-updated'));
+    toast({
+      title: 'Demo Dataset Loaded',
+      description: `Loaded ${recordCount} records across 4 SKUs for instant testing.`,
     });
   };
 
@@ -355,9 +395,20 @@ export default function DataSourcesPage() {
                 className="hidden"
               />
             </div>
-            <Button className="mt-4" onClick={handleUpload} disabled={!selectedFile}>
-              <Upload className=" h-4 w-4" /> Upload File
-            </Button>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <Button onClick={handleUpload} disabled={!selectedFile}>
+                <Upload className="h-4 w-4" />
+                Upload File
+              </Button>
+              <Button variant="outline" type="button" onClick={handleLoadDemoDataset}>
+                <Database className="h-4 w-4" />
+                Load Demo Dataset
+              </Button>
+              <Button variant="ghost" type="button" onClick={handleDownloadTemplate}>
+                <Download className="h-4 w-4" />
+                CSV Template
+              </Button>
+            </div>
           </CardContent>
         </Card>
 
