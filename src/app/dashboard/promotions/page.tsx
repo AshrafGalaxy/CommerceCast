@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import useLocalStorage from '@/hooks/use-local-storage';
 import { useToast } from '@/hooks/use-toast';
+import { parseCommerceCsv } from '@/lib/csv-parser';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -204,44 +205,8 @@ export default function PromotionsPage() {
   }, [selectedProducts, discountValue, duration, promotionMetrics, productPriceMap]);
 
   const parseCsv = (csv: string): SalesRecord[] => {
-    console.log("Parsing CSV, length:", csv.length);
-    const lines = csv.trim().split('\n');
-    if (lines.length < 2) return [];
-
-    let headerIndex = 0;
-    // Skip metadata lines (simple heuristic)
-    if (lines[0].toLowerCase().includes('company') && !lines[0].includes(',')) {
-      headerIndex = 1;
-    }
-
-    if (lines.length < headerIndex + 2) return [];
-
-    const headers = lines[headerIndex].split(',').map(h => h.trim().toLowerCase().replace(/['"]+/g, ''));
-    console.log("Headers found:", headers);
-
-    return lines.slice(headerIndex + 1).map(line => {
-      if (!line.trim()) return null;
-      // Handle quoted values (basic regex split)
-      // This regex matches: "quoted, value" OR non-quoted-value
-      const values = line.match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || line.split(',');
-
-      // Fallback to simple split if regex fails to find enough columns
-      const simpleValues = line.split(',');
-      const finalValues = values.length >= headers.length ? values : simpleValues;
-
-      const record: any = {};
-      headers.forEach((h, i) => {
-        const val = finalValues[i]?.trim().replace(/^"|"$/g, '').replace(/""/g, '"'); // Remove surrounding quotes
-
-        // Map common column names
-        if (h === 'product category' || h === 'category') record['product_category'] = val;
-        else if (h === 'sub category' || h === 'subcategory' || h === 'product_subcategory') record['product_sub_category'] = val;
-        else if (h === 'product id' || h === 'product_id') record['product_id'] = val;
-        else if (h === 'stock level' || h === 'stock_level' || h === 'stock') record['stock_level'] = val;
-        else record[h] = val;
-      });
-      return record;
-    }).filter(r => r !== null) as SalesRecord[];
+    const { rows } = parseCommerceCsv(csv);
+    return rows.map((r) => ({ ...r })) as unknown as SalesRecord[];
   };
 
   const handleLaunch = () => {

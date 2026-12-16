@@ -6,6 +6,7 @@ import { AlertTriangle, Package, AlertCircle, TrendingUp, Search, ArrowUpDown, A
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { parseCommerceCsv } from '@/lib/csv-parser';
 import useLocalStorage from '@/hooks/use-local-storage';
 import { SalesDataRow } from '../page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -51,31 +52,8 @@ export default function InventoryPage() {
     useEffect(() => {
         if (!salesStorage.currentData) return;
 
-        // Parse CSV with robust regex for quotes
-        const lines = salesStorage.currentData.trim().split('\n');
-        let headerIndex = 0;
-        const firstLine = lines[0].trim();
-        if (firstLine.toLowerCase().startsWith('company') || !firstLine.includes(',')) {
-            headerIndex = 1;
-        }
-
-        if (lines.length < headerIndex + 2) return;
-
-        const headers = lines[headerIndex].split(',').map(h => h.trim().toLowerCase().replace(/['"]+/g, ''));
-
-        // Map headers to indices
-        const idx = {
-            id: headers.indexOf('product_id'),
-            cat: headers.indexOf('product_category'),
-            stock: headers.findIndex(h => h === 'stock_level' || h === 'stock'),
-            reorder: headers.indexOf('reorder_point'),
-            cost: headers.indexOf('unit_cost'),
-            date: headers.indexOf('date'),
-            sales: headers.findIndex(h => h === 'sales' || h === 'quantity'),
-            revenue: headers.indexOf('revenue')
-        };
-
-        if (idx.id === -1) return; // Need product IDs
+        const { rows } = parseCommerceCsv(salesStorage.currentData);
+        if (rows.length === 0) return;
 
         const productMap = new Map<string, {
             stock: number;
@@ -87,58 +65,36 @@ export default function InventoryPage() {
             latest_date: number;
         }>();
 
-        // 1. First pass: Find the latest date in the dataset
         let maxDate = 0;
-        lines.slice(headerIndex + 1).forEach(line => {
-            if (!line.trim()) return;
-            // Robust split
-            const vals = line.match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || line.split(',');
-            const dateStr = vals[idx.date]?.trim().replace(/^"|"$/g, '');
-            if (dateStr) {
-                const t = new Date(dateStr).getTime();
-                if (!isNaN(t) && t > maxDate) maxDate = t;
-            }
+        rows.forEach((row) => {
+            const t = new Date(row.date).getTime();
+            if (!isNaN(t) && t > maxDate) maxDate = t;
         });
 
         const latestDateObj = maxDate > 0 ? new Date(maxDate) : new Date();
         const ninetyDaysAgo = new Date(latestDateObj);
         ninetyDaysAgo.setDate(latestDateObj.getDate() - 90);
 
-        // 2. Second pass: Process data
-        lines.slice(headerIndex + 1).forEach(line => {
-            if (!line.trim()) return;
-            // Robust split
-            const vals = line.match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || line.split(',');
-
-            // Helper to clean values
-            const getVal = (i: number) => vals[i]?.trim().replace(/^"|"$/g, '').replace(/""/g, '"');
-
-            const pid = getVal(idx.id);
+        rows.forEach((row) => {
+            const pid = row.product_id;
             if (!pid) return;
 
-            const dateStr = getVal(idx.date);
-            const date = dateStr ? new Date(dateStr).getTime() : 0;
-            const sales = parseFloat(getVal(idx.sales)) || 0;
-            const revenue = parseFloat(getVal(idx.revenue)) || 0;
+            const date = new Date(row.date).getTime() || 0;
+            const sales = row.sales || 0;
+            const revenue = row.revenue || 0;
 
             const current = productMap.get(pid) || {
                 stock: 0, reorder: 0, cost: 0, cat: 'Unknown', sales_90d: 0, revenue_90d: 0, latest_date: 0
             };
 
-            const rowStock = parseFloat(getVal(idx.stock));
-            const rowReorder = parseFloat(getVal(idx.reorder));
-            const rowCost = parseFloat(getVal(idx.cost));
-            const rowCat = getVal(idx.cat);
-
             if (date >= current.latest_date) {
-                if (!isNaN(rowStock)) current.stock = rowStock;
-                if (!isNaN(rowReorder)) current.reorder = rowReorder;
-                if (!isNaN(rowCost)) current.cost = rowCost;
-                if (rowCat) current.cat = rowCat;
+                if (row.stock_level !== undefined) current.stock = row.stock_level;
+                if (row.reorder_point !== undefined) current.reorder = row.reorder_point;
+                if (row.unit_cost !== undefined) current.cost = row.unit_cost;
+                if (row.product_category) current.cat = row.product_category;
                 current.latest_date = date;
             }
 
-            // Aggregate sales for velocity calculation (Relative to dataset end)
             if (date >= ninetyDaysAgo.getTime()) {
                 current.sales_90d += sales;
                 current.revenue_90d += revenue;

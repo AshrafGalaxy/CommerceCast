@@ -12,6 +12,7 @@ import useLocalStorage from '@/hooks/use-local-storage';
 import { ReportTemplate } from '@/components/reports/ReportTemplate';
 import { ExportActions } from '@/components/reports/ExportActions';
 import { generateReportData, ReportConfig, ReportSection } from '@/utils/report-engine';
+import { parseCommerceCsv } from '@/lib/csv-parser';
 import { FileText, Download, Printer, Loader2 } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
@@ -48,40 +49,23 @@ export default function ReportsPage() {
   const reportData = useMemo(() => {
     if (!dateRange?.from || !dateRange?.to) return {};
 
-    // Parse CSV data from storage if needed
-    const parseCsv = (csv: string) => {
-      if (!csv) return [];
-      const lines = csv.trim().split('\n');
-      // Handle potential metadata lines
-      let headerIndex = 0;
-      if (lines[0].toLowerCase().startsWith('company') || !lines[0].includes(',')) {
-        headerIndex = 1;
-      }
-      if (lines.length < headerIndex + 2) return [];
-
-      const headers = lines[headerIndex].split(',').map(h => h.trim().toLowerCase().replace(/['"]+/g, ''));
-      return lines.slice(headerIndex + 1).map(line => {
-        if (!line.trim()) return null;
-        const values = line.match(/(".*?"|[^",]+)(?=\s*,|\s*$)/g) || line.split(',');
-        const row: any = {};
-        headers.forEach((h, i) => row[h] = values[i]?.trim().replace(/^"|"$/g, ''));
-        return row;
-      }).filter(Boolean);
-    };
-
-    const sales = salesStorage.currentData ? parseCsv(salesStorage.currentData).map((row: any) => ({
-      ...row,
-      revenue: parseFloat(row.revenue || '0'),
-      sales: parseFloat(row.sales || row.quantity || '0')
-    })) : [];
+    const sales = salesStorage.currentData
+      ? parseCommerceCsv(salesStorage.currentData).rows.map((row) => ({
+          ...row,
+          revenue: row.revenue ?? 0,
+          sales: row.sales ?? 0,
+        }))
+      : [];
 
     const inventory = Array.isArray(inventoryStorage) ? inventoryStorage : [];
 
     // Parse Forecast Data
-    const forecastRaw = forecastStorage.forecastData ? parseCsv(forecastStorage.forecastData) : [];
-    const forecast = forecastRaw.map((row: any) => ({
+    const forecastRaw = forecastStorage.forecastData
+      ? parseCommerceCsv(forecastStorage.forecastData).rows
+      : [];
+    const forecast = forecastRaw.map((row) => ({
       ...row,
-      yhat: parseFloat(row.yhat || row.predicted_sales || '0')
+      yhat: row.predicted_sales ?? row.sales ?? 0,
     }));
 
     // Map Promotions Data

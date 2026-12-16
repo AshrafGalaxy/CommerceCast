@@ -24,6 +24,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { parseCommerceCsv } from '@/lib/csv-parser';
 
 import {
   SidebarProvider,
@@ -90,25 +91,15 @@ function computeDatasetNotifications(): NotificationItem[] {
       ];
     }
 
-    const lines = csv.trim().split('\n').filter((l) => l.trim());
-    const headerIdx = lines[0].toLowerCase().includes('company') && !lines[0].includes(',') ? 1 : 0;
-    if (lines.length <= headerIdx + 1) return [];
-
-    const headers = lines[headerIdx].split(',').map((h) => h.trim().toLowerCase());
-    const prodIdx = headers.findIndex((h) => h === 'product_id' || h === 'product id');
-    const stockIdx = headers.findIndex((h) => h === 'stock_level' || h === 'stock level' || h === 'stock');
-    const reorderIdx = headers.findIndex((h) => h === 'reorder_point' || h === 'reorder point');
+    const { rows } = parseCommerceCsv(csv);
+    if (rows.length === 0) return [];
 
     const latestStock = new Map<string, { stock: number; reorder: number }>();
-    for (let i = headerIdx + 1; i < lines.length; i++) {
-      const cols = lines[i].split(',');
-      const pid = prodIdx >= 0 ? cols[prodIdx]?.trim() : '';
-      const stock = stockIdx >= 0 ? parseFloat(cols[stockIdx]) : NaN;
-      const reorder = reorderIdx >= 0 ? parseFloat(cols[reorderIdx]) : NaN;
-      if (pid && !Number.isNaN(stock)) {
-        latestStock.set(pid, {
-          stock,
-          reorder: Number.isNaN(reorder) ? 30 : reorder,
+    for (const row of rows) {
+      if (row.product_id && row.stock_level !== undefined) {
+        latestStock.set(row.product_id, {
+          stock: row.stock_level,
+          reorder: row.reorder_point ?? 30,
         });
       }
     }
@@ -144,7 +135,7 @@ function computeDatasetNotifications(): NotificationItem[] {
     items.push({
       id: 'dataset-ready',
       title: 'Dataset synced',
-      desc: `${lines.length - headerIdx - 1} records ready for forecasting.`,
+      desc: `${rows.length} records ready for forecasting.`,
       time: 'Live',
       href: '/dashboard/forecasting',
       unread: false,

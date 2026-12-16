@@ -66,76 +66,32 @@ const defaultSalesDataRows: SalesDataRow[] = defaultSalesData.map(d => ({
 }));
 
 
+import { parseCommerceCsv } from '@/lib/csv-parser';
+
 function parseCsv(csv: string): { data: SalesDataRow[], companyName: string | null } {
-  if (!csv) return { data: [], companyName: null };
-  const lines = csv.trim().split('\n');
-  if (lines.length < 2) return { data: [], companyName: null };
-
-  let companyName = null;
-  let headerLineIndex = 0;
-
-  // Check if first line is metadata (e.g. "Company Name: XYZ")
-  const firstLine = lines[0].trim();
-  // Simple heuristic: if it doesn't look like a header row (no commas or specific keywords)
-  // or explicitly starts with "Company"
-  if (firstLine.toLowerCase().startsWith('company') || !firstLine.includes(',')) {
-    const parts = firstLine.split(':');
-    if (parts.length > 1) {
-      companyName = parts[1].trim();
-    } else {
-      companyName = firstLine.trim();
-    }
-    headerLineIndex = 1;
-  }
-
-  if (lines.length < headerLineIndex + 2) return { data: [], companyName };
-
-  const headers = lines[headerLineIndex].split(',').map(h => h.trim().toLowerCase());
-  const requiredHeaders = ['date', 'product_id'];
-  const hasSales = headers.includes('sales') || headers.includes('quantity');
-
-  if (!requiredHeaders.every(h => headers.includes(h)) || !hasSales) {
-    console.warn("CSV headers are missing required columns (date, product_id, sales/quantity). Using default data.");
+  const { rows, companyName, missingRequired } = parseCommerceCsv(csv);
+  if (missingRequired.length > 0 && rows.length === 0) {
     return { data: [], companyName };
   }
 
-  const salesHeader = headers.includes('sales') ? 'sales' : 'quantity';
-  const unitPriceHeader = headers.find(h => h.includes('price')) || 'unit_price';
-
-
-  const parsedData = lines.slice(headerLineIndex + 1).map(line => {
-    if (!line.trim()) return null;
-    const values = line.split(',');
-    const row: any = {};
-    headers.forEach((header, index) => {
-      row[header] = values[index]?.trim() || '';
-    });
-
-    const sales = parseFloat(row[salesHeader]) || 0;
-    const revenue = parseFloat(row.revenue) || 0;
-    const unitPrice = parseFloat(row[unitPriceHeader]) || 0;
-    const stockLevel = parseFloat(row.stock_level || row.stock) || 0;
-    const reorderPoint = parseFloat(row.reorder_point) || 0;
-
-    return {
-      date: row.date,
-      sales: sales,
-      revenue: revenue > 0 ? revenue : (sales * unitPrice),
-      product_id: row.product_id,
-      product_category: row.product_category || 'N/A',
-      product_subcategory: row.product_subcategory || 'N/A',
-      customer_id: row.customer_id || 'N/A',
-      region: row.region || 'N/A',
-      sub_region: row.sub_region || 'N/A',
-      payment_method: row.payment_method || 'N/A',
-      unit_cost: parseFloat(row.unit_cost) || 0,
-      promotion_id: row.promotion_id || 'N/A',
-      customer_age: parseInt(row.customer_age) || 0,
-      customer_gender: row.customer_gender || 'N/A',
-      stock_level: stockLevel,
-      reorder_point: reorderPoint,
-    };
-  }).filter(item => item !== null && item.date && !isNaN(new Date(item.date).getTime())) as SalesDataRow[];
+  const parsedData: SalesDataRow[] = rows.map((row) => ({
+    date: row.date,
+    sales: row.sales,
+    revenue: row.revenue ?? 0,
+    product_id: row.product_id,
+    product_category: row.product_category || 'N/A',
+    product_subcategory: row.product_sub_category || 'N/A',
+    customer_id: row.customer_id || 'N/A',
+    region: row.region || 'N/A',
+    sub_region: row.sub_region || 'N/A',
+    payment_method: row.payment_method || 'N/A',
+    unit_cost: row.unit_cost ?? 0,
+    promotion_id: row.promotion_id || 'N/A',
+    customer_age: row.customer_age ?? 0,
+    customer_gender: row.customer_gender || 'N/A',
+    stock_level: row.stock_level ?? 0,
+    reorder_point: row.reorder_point ?? 0,
+  }));
 
   return { data: parsedData, companyName };
 }

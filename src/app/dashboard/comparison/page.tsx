@@ -53,35 +53,20 @@ type ComparisonMetric = {
     format: 'currency' | 'number' | 'percent';
 };
 
+import { parseCommerceCsv } from '@/lib/csv-parser';
+
 // --- Helper Functions ---
 const parseCsv = (csv: string): SalesDataRow[] => {
-    const lines = csv.trim().split('\n');
-    let headerIndex = 0;
-    if (lines[0].toLowerCase().startsWith('company') || !lines[0].includes(',')) {
-        headerIndex = 1;
-    }
-    if (lines.length < headerIndex + 2) return [];
-
-    const headers = lines[headerIndex].split(',').map(h => h.trim().toLowerCase().replace(/['"]+/g, ''));
-
-    return lines.slice(headerIndex + 1).map(line => {
-        if (!line.trim()) return null;
-        const values = line.match(/(".*?"|[^",]+)(?=\s*,|\s*$)/g) || line.split(',');
-        const getVal = (i: number) => values[i]?.trim().replace(/^"|"$/g, '').replace(/""/g, '"');
-
-        const row: any = {};
-        headers.forEach((h, i) => row[h] = getVal(i));
-
-        return {
-            date: row.date,
-            sales: parseFloat(row.sales || row.quantity || '0'),
-            revenue: parseFloat(row.revenue || '0'),
-            product_id: row.product_id || 'unknown',
-            product_category: row.product_category || row.category || 'Uncategorized',
-            region: row.region || 'Unknown',
-            unit_cost: parseFloat(row.unit_cost || '0'),
-        } as SalesDataRow;
-    }).filter(d => d !== null && !isNaN(d.sales)) as SalesDataRow[];
+    const { rows } = parseCommerceCsv(csv);
+    return rows.map((row) => ({
+        date: row.date,
+        sales: row.sales,
+        revenue: row.revenue ?? 0,
+        product_id: row.product_id || 'unknown',
+        product_category: row.product_category || 'Uncategorized',
+        region: row.region || 'Unknown',
+        unit_cost: row.unit_cost ?? 0,
+    }));
 };
 
 export default function ComparisonPage() {

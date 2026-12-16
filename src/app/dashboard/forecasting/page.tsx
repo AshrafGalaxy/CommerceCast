@@ -116,49 +116,11 @@ type ForecastDataStorage = {
 }
 
 
+import { parseCommerceCsv } from '@/lib/csv-parser';
+
 function parseCsvToJson(csv: string): SalesRecord[] {
-  if (!csv) return [];
-  const lines = csv.trim().split('\n');
-  if (lines.length < 2) return [];
-
-  let headerIndex = 0;
-  // Check for metadata row (e.g., "Company Name: ...")
-  const firstLine = lines[0].trim();
-  if (firstLine.toLowerCase().startsWith('company') || !firstLine.includes(',')) {
-    headerIndex = 1;
-  }
-
-  if (lines.length < headerIndex + 2) return [];
-
-  const headers = lines[headerIndex].split(',').map((h) => h.trim());
-
-  return lines
-    .slice(headerIndex + 1)
-    .map((line) => {
-      if (!line.trim()) return null;
-      const values = line.split(',');
-      const obj: SalesRecord = { date: '' };
-      headers.forEach((header, index) => {
-        const key = header.toLowerCase().replace(/\s+/g, '_');
-        const value = values[index]?.trim() || '';
-        if (
-          key === 'sales' ||
-          key === 'quantity' ||
-          key === 'predicted_sales' ||
-          key === 'revenue' ||
-          key === 'unit_cost' ||
-          key === 'stock_level'
-        ) {
-          const numValue = parseFloat(value);
-          if (!isNaN(numValue)) obj[key] = numValue;
-          else if (key === 'stock_level') obj[key] = 0; // Default stock to 0 if invalid
-        } else {
-          obj[key] = value;
-        }
-      });
-      return obj.date ? obj : null;
-    })
-    .filter((item): item is SalesRecord => item !== null && !!item.date);
+  const { rows } = parseCommerceCsv(csv);
+  return rows.map((r) => ({ ...r })) as SalesRecord[];
 }
 
 
