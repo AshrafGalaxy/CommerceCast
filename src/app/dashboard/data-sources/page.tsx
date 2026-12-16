@@ -95,9 +95,6 @@ export default function DataSourcesPage() {
       const text = e.target?.result as string;
 
       if (selectedFile.type === 'text/csv' || selectedFile.name.endsWith('.csv')) {
-        const rows = text.trim().split('\n');
-
-        let headerRowIndex = 0;
         const parsed = parseCommerceCsv(text);
 
         if (parsed.totalRows === 0) {
