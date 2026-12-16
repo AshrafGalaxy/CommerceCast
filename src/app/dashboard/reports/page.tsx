@@ -14,7 +14,7 @@ import { ExportActions } from '@/components/reports/ExportActions';
 import { generateReportData, ReportConfig, ReportSection } from '@/utils/report-engine';
 import { parseCommerceCsv } from '@/lib/csv-parser';
 import { FileText, Download, Printer, Loader2 } from 'lucide-react';
-import html2canvas from 'html2canvas';
+import { toPng } from 'html-to-image';
 import jsPDF from 'jspdf';
 
 import { DateRange } from 'react-day-picker';
@@ -101,22 +101,21 @@ export default function ReportsPage() {
       // Wait for render
       await new Promise(resolve => setTimeout(resolve, 500));
 
-      const canvas = await html2canvas(reportRef.current, {
-        scale: 2, // Higher scale for better quality
-        useCORS: true,
-        logging: false
+      const imgData = await toPng(reportRef.current, {
+        pixelRatio: 2,
+        cacheBust: true,
+        backgroundColor: '#ffffff',
       });
-
-      const imgData = canvas.toDataURL('image/png');
       const pdf = new jsPDF({
         orientation: 'portrait',
         unit: 'mm',
         format: 'a4'
       });
 
+      const imgProps = pdf.getImageProperties(imgData);
       const imgWidth = 210;
       const pageHeight = 297;
-      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      const imgHeight = (imgProps.height * imgWidth) / imgProps.width;
       let heightLeft = imgHeight;
       let position = 0;
 
