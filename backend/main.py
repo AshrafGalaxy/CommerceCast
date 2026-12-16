@@ -75,28 +75,40 @@ def calculate_metrics(actuals, preds):
 
 def preprocess_data(df):
     df = df.copy()
-    
-    # 0. Handle Stock Level (Censored Demand)
+
+    # 0. Handle Stock Level (Censored Demand) & Promo Flag before daily aggregation
     if 'stock_level' in df.columns:
-        # If stock was 0, sales might be 0 but demand was > 0. 
-        # We can flag these or impute. For now, let's flag them.
         df['is_stockout'] = np.where((df['stock_level'] == 0) & (df['y'] == 0), 1, 0)
-        
-    # 1. Cap Outliers (95th percentile)
-    cap = df['y'].quantile(0.95)
-    df['y'] = np.where(df['y'] > cap, cap, df['y'])
-    
-    # 2. Log Transformation
-    df['y_orig'] = df['y']
-    df['y'] = np.log1p(df['y'])
-    
-    # 3. Promo Feature
+    else:
+        df['is_stockout'] = 0
+
     if 'promotion_id' in df.columns:
         df['is_promo_active'] = np.where(df['promotion_id'].notnull() & (df['promotion_id'] != ""), 1, 0)
     else:
         df['is_promo_active'] = 0
-        
-    return df
+
+    # 1. Aggregate multi-SKU rows into daily totals and reindex continuous daily dates
+    df['ds'] = pd.to_datetime(df['ds']).dt.normalize()
+    daily = (
+        df.groupby('ds', as_index=False)
+        .agg({'y': 'sum', 'is_promo_active': 'max', 'is_stockout': 'max'})
+        .sort_values('ds')
+    )
+    full_idx = pd.date_range(start=daily['ds'].min(), end=daily['ds'].max(), freq='D')
+    daily = daily.set_index('ds').reindex(full_idx).fillna({'y': 0.0, 'is_promo_active': 0, 'is_stockout': 0})
+    daily.index.name = 'ds'
+    daily = daily.reset_index()
+
+    # 2. Cap Outliers (95th percentile) when series has variance
+    cap = daily['y'].quantile(0.95)
+    if cap > 0:
+        daily['y'] = np.where(daily['y'] > cap, cap, daily['y'])
+
+    # 3. Log Transformation
+    daily['y_orig'] = daily['y']
+    daily['y'] = np.log1p(daily['y'])
+
+    return daily
 
 def inverse_transform(values):
     return np.expm1(values)
@@ -168,9 +180,13 @@ def create_features(df, include_seasonal=True):
     df['day_of_week'] = df['ds'].dt.dayofweek
     df['day_of_month'] = df['ds'].dt.day
     df['is_weekend'] = df['day_of_week'].apply(lambda x: 1 if x >= 5 else 0)
-    
+    df['dow_sin'] = np.sin(2 * np.pi * df['day_of_week'] / 7.0)
+    df['dow_cos'] = np.cos(2 * np.pi * df['day_of_week'] / 7.0)
+
     if include_seasonal:
         df['month'] = df['ds'].dt.month
+        df['month_sin'] = np.sin(2 * np.pi * df['month'] / 12.0)
+        df['month_cos'] = np.cos(2 * np.pi * df['month'] / 12.0)
         df['day_of_year'] = df['ds'].dt.dayofyear
         df['week_of_year'] = df['ds'].dt.isocalendar().week.astype(int)
         df['quarter'] = df['ds'].dt.quarter
@@ -180,26 +196,32 @@ def train_predict_xgboost(df, periods):
     # Check data length for adaptive features
     include_seasonal = len(df) >= 365
     df_features = create_features(df, include_seasonal=include_seasonal)
-    
+
     # Lags (including Lag 1)
     for lag in [1, 7, 14, 30]:
         df_features[f'lag_{lag}'] = df_features['y'].shift(lag)
-        
-    # Rolling Features
+
+    # Rolling & EMA Features
     df_features['rolling_mean_7'] = df_features['y'].shift(1).rolling(window=7).mean()
     df_features['rolling_std_7'] = df_features['y'].shift(1).rolling(window=7).std()
     df_features['rolling_mean_30'] = df_features['y'].shift(1).rolling(window=30).mean()
-    
+    df_features['ema_7'] = df_features['y'].shift(1).ewm(span=7, adjust=False).mean()
+
     df_features = df_features.dropna()
-    
-    features = ['day_of_week', 'day_of_month', 'is_weekend', 
-                'lag_1', 'lag_7', 'lag_14', 'lag_30', 'rolling_mean_7', 'rolling_std_7', 'rolling_mean_30']
-    
+    if len(df_features) < 10:
+        return train_predict_linear_regression(df, periods)
+
+    features = [
+        'day_of_week', 'day_of_month', 'is_weekend', 'dow_sin', 'dow_cos',
+        'lag_1', 'lag_7', 'lag_14', 'lag_30',
+        'rolling_mean_7', 'rolling_std_7', 'rolling_mean_30', 'ema_7',
+    ]
+
     if 'is_promo_active' in df.columns:
         features.append('is_promo_active')
-    
+
     if include_seasonal:
-        features.extend(['month', 'day_of_year', 'week_of_year', 'quarter'])
+        features.extend(['month', 'month_sin', 'month_cos', 'day_of_year', 'week_of_year', 'quarter'])
     
     X = df_features[features]
     y = df_features['y']
@@ -238,6 +260,7 @@ def train_predict_xgboost(df, periods):
         full_df.loc[current_idx, 'rolling_mean_7'] = full_df['y'].shift(1).rolling(window=7).mean().iloc[current_idx]
         full_df.loc[current_idx, 'rolling_std_7'] = full_df['y'].shift(1).rolling(window=7).std().iloc[current_idx]
         full_df.loc[current_idx, 'rolling_mean_30'] = full_df['y'].shift(1).rolling(window=30).mean().iloc[current_idx]
+        full_df.loc[current_idx, 'ema_7'] = full_df['y'].shift(1).ewm(span=7, adjust=False).mean().iloc[current_idx]
         
         # Carry forward promo status if possible (or assume 0 for future)
         if 'is_promo_active' in full_df.columns:
