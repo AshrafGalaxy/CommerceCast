@@ -58,6 +58,11 @@ type PastPromotion = {
   status: 'Active' | 'Completed';
 };
 
+function parseCsv(csv: string): SalesRecord[] {
+  const { rows } = parseCommerceCsv(csv);
+  return rows.map((r) => ({ ...r })) as unknown as SalesRecord[];
+}
+
 export default function PromotionsPage() {
   const { toast } = useToast();
   const [salesStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
@@ -203,11 +208,6 @@ export default function PromotionsPage() {
       setSimulationResult(result);
     }
   }, [selectedProducts, discountValue, duration, promotionMetrics, productPriceMap]);
-
-  const parseCsv = (csv: string): SalesRecord[] => {
-    const { rows } = parseCommerceCsv(csv);
-    return rows.map((r) => ({ ...r })) as unknown as SalesRecord[];
-  };
 
   const handleLaunch = () => {
     if (!simulationResult) return;
