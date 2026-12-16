@@ -316,6 +316,11 @@ export default function ForecastingPage() {
       } catch (e) {
         console.error("Failed to get model recommendation:", e);
         setError("Could not get a model recommendation at this time.");
+        toast({
+          variant: 'destructive',
+          title: 'Recommendation Unavailable',
+          description: 'AI model recommendation failed. You can still select a model manually.',
+        });
       } finally {
         setIsRecommending(false);
       }
@@ -489,7 +494,13 @@ export default function ForecastingPage() {
     try {
       const dataForApi = aggregateData(filteredData, aggregationPeriod);
       if (dataForApi.length < 20) {
-        setComparisonError("Not enough data points for comparison. Need at least 20.");
+        const msg = 'Not enough data points for comparison. Need at least 20 periods.';
+        setComparisonError(msg);
+        toast({
+          variant: 'destructive',
+          title: 'Insufficient History',
+          description: msg,
+        });
         setIsComparing(false);
         return;
       }
@@ -498,7 +509,13 @@ export default function ForecastingPage() {
       setComparisonResult(result);
     } catch (err: any) {
       console.error("Comparison failed", err);
-      setComparisonError(err.message || "Failed to compare models.");
+      const msg = err.message || 'Failed to compare models. Ensure the ML backend is running.';
+      setComparisonError(msg);
+      toast({
+        variant: 'destructive',
+        title: 'Model Comparison Failed',
+        description: msg,
+      });
     } finally {
       setIsComparing(false);
     }

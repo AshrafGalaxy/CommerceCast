@@ -4,6 +4,7 @@
 import { useState, useEffect } from 'react';
 import { Upload, Sheet, FileUp, Trash2, History, RotateCw, Loader2, Download, Database } from 'lucide-react';
 import { generateCsvTemplate, generateDemoStoreCsv } from '@/lib/sample-dataset';
+import { parseCommerceCsv } from '@/lib/csv-parser';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -97,58 +98,61 @@ export default function DataSourcesPage() {
         const rows = text.trim().split('\n');
 
         let headerRowIndex = 0;
-        const firstLine = rows[0].trim();
-        // Check for metadata row (starts with "Company" or has no commas)
-        if (firstLine.toLowerCase().startsWith('company') || !firstLine.includes(',')) {
-          headerRowIndex = 1;
-        }
+        const parsed = parseCommerceCsv(text);
 
-        if (rows.length < headerRowIndex + 1) {
+        if (parsed.totalRows === 0) {
           toast({
-            variant: "destructive",
-            title: "Invalid CSV Format",
-            description: "File is empty or missing headers.",
+            variant: 'destructive',
+            title: 'Empty CSV File',
+            description: 'The uploaded file contains no data rows.',
           });
           return;
         }
 
-        const headers = rows[headerRowIndex].split(',').map(h => h.trim().toLowerCase());
-        const requiredHeaders = ['date', 'product_id'];
-        const hasSales = headers.includes('sales') || headers.includes('quantity');
-
-        const missingHeaders = requiredHeaders.filter(h => !headers.includes(h));
-        if (!hasSales) missingHeaders.push('sales OR quantity');
-
-        if (missingHeaders.length > 0) {
+        if (parsed.missingRequired.length > 0) {
           toast({
-            variant: "destructive",
-            title: "Invalid CSV Format",
-            description: `Missing required columns: ${missingHeaders.join(', ')}. Please check the Data Requirements section.`,
+            variant: 'destructive',
+            title: 'Missing Required Columns',
+            description: `Could not find: ${parsed.missingRequired.join(', ')}. Supported aliases include order_date, qty/units_sold, and sku.`,
           });
           return;
         }
 
-        const recordCount = rows.length - 1; // Exclude header
+        if (parsed.rows.length === 0) {
+          toast({
+            variant: 'destructive',
+            title: 'No Valid Rows Found',
+            description: 'Every row had an invalid or missing date. Use YYYY-MM-DD, DD/MM/YYYY, or MM/DD/YYYY.',
+          });
+          return;
+        }
 
         const newHistoryItem: SalesDataHistoryItem = {
           fileName: selectedFile.name,
           uploadDate: new Date().toISOString(),
           size: selectedFile.size,
-          recordCount: recordCount > 0 ? recordCount : 0,
+          recordCount: parsed.rows.length,
           data: text,
         };
 
-        setSalesDataStorage(prev => ({
+        setSalesDataStorage((prev) => ({
           currentData: text,
-          history: [newHistoryItem, ...(prev?.history || [])].slice(0, 10) // Keep last 10 uploads
+          history: [newHistoryItem, ...(prev?.history || [])].slice(0, 10),
         }));
         window.dispatchEvent(new Event('commercecast:data-updated'));
 
+        const aliasEntries = Object.entries(parsed.mappedColumns)
+          .slice(0, 3)
+          .map(([from, to]) => `${from} → ${to}`);
+        const details: string[] = [`Imported ${parsed.rows.length} rows from ${selectedFile.name}.`];
+        if (aliasEntries.length > 0) details.push(`Mapped: ${aliasEntries.join(', ')}.`);
+        if (parsed.skippedRows > 0) details.push(`Skipped ${parsed.skippedRows} invalid row(s).`);
+
         toast({
-          title: "File Uploaded Successfully",
-          description: `${selectedFile.name} has been processed and is now the active dataset.`,
+          title: parsed.skippedRows > 0 ? 'Uploaded with Warnings' : 'File Uploaded Successfully',
+          description: details.join(' '),
         });
-        setSelectedFile(null); // Reset file input
+        setSelectedFile(null);
 
       } else {
         toast({
