@@ -120,9 +120,29 @@ const forecastDemandFlow = ai.defineFlow(
       };
     }
 
-    // Default to AI model for other types
-    const { output } = await prompt(input);
-    return output!;
+    // Default to AI model for other types, with DES fallback if Gemini API key is missing/invalid
+    try {
+      const { output } = await prompt(input);
+      if (output) return output;
+    } catch (error) {
+      console.warn('Gemini AI forecast unavailable, falling back to DES:', error);
+    }
+
+    const fallbackValues = doubleExponentialSmoothing(salesData, input.forecastHorizon);
+    const fallbackData = fallbackValues.map((value, index) => {
+      const forecastDate = new Date(lastDate);
+      forecastDate.setDate(lastDate.getDate() + (index + 1) * aggregationDays);
+      return {
+        date: forecastDate.toISOString().split('T')[0],
+        predicted_sales: Math.round(value),
+      };
+    });
+
+    return {
+      forecastData: JSON.stringify(fallbackData),
+      recommendations:
+        '- **Note:** AI ensemble service is currently unavailable (check `GEMINI_API_KEY` configuration). Automatically fell back to **Double Exponential Smoothing (DES)**.\n- Forecast reflects detected level and trend from your historical series.',
+    };
   }
 );
 

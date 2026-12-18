@@ -77,7 +77,7 @@ export default function SettingsPage() {
         } catch (error: any) {
             console.error("Password change error:", error);
             let description = 'An unexpected error occurred.';
-            if (error.code === 'auth/wrong-password') {
+            if (error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
                 description = 'The current password you entered is incorrect. Please try again.';
             } else if (error.code === 'auth/too-many-requests') {
                 description = 'Too many attempts. Please try again later.';
@@ -100,19 +100,42 @@ export default function SettingsPage() {
 
         try {
             await deleteUser(user);
+            const keysToClear = [
+                'sales-data',
+                'forecast-data',
+                'past-promotions',
+                'google-auth-token',
+                'google-sheet-sync-config',
+                `commercecast_profile_${user.uid}`,
+                `commercecast_avatar_${user.uid}`,
+                'companyName',
+                'workspace-store-name',
+                'workspace-platform',
+                'app-currency',
+                'workspace-goal',
+                'has-completed-onboarding',
+                'login-redirect-preference',
+            ];
+            keysToClear.forEach((k) => window.localStorage.removeItem(k));
             toast({
                 title: 'Account Deleted',
                 description: 'Your account has been permanently deleted.',
             });
-        } catch (error) {
+        } catch (error: unknown) {
+            const code = (error as { code?: string })?.code;
             console.error('Account deletion error:', error);
             toast({
                 variant: 'destructive',
                 title: 'Deletion Failed',
-                description: 'There was an error deleting your account. Please log out and log back in to try again.',
+                description:
+                    code === 'auth/requires-recent-login'
+                        ? 'For security, please sign out and sign back in before deleting your account.'
+                        : 'There was an error deleting your account. Please try again.',
             });
         }
     };
+
+    const hasPasswordProvider = user?.providerData?.some((p) => p.providerId === 'password') ?? true;
 
     return (
         <div className="space-y-6">
@@ -156,6 +179,7 @@ export default function SettingsPage() {
                 </CardContent>
             </Card>
 
+            {hasPasswordProvider && (
             <Card>
                 <CardHeader>
                     <CardTitle>Change Password</CardTitle>
@@ -203,6 +227,7 @@ export default function SettingsPage() {
                     </form>
                 </CardContent>
             </Card>
+            )}
 
             <Card className="border-destructive">
                 <CardHeader>

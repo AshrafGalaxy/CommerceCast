@@ -248,7 +248,15 @@ function Markdown({ content }: { content: string }) {
     return html;
   };
 
-  let html = processLists(content);
+  const escapeHtml = (raw: string) =>
+    raw
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  let html = processLists(escapeHtml(content));
   html = html
     .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') // Bold
     .replace(/\*(.*?)\*/g, '<em>$1</em>'); // Italics

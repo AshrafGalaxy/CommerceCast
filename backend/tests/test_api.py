@@ -55,10 +55,32 @@ def test_forecast_all_supported_models():
             assert item["yhat_upper"] >= item["yhat"]
 
 
-def test_forecast_short_series_and_validation_errors():
-    # Fewer than 2 points -> 400
+def test_forecast_short_series_and_validation_errors(monkeypatch):
+    # Fewer than 2 points -> 422 (Pydantic min_length=2)
     res_one = client.post("/forecast", json={"data": [{"ds": "2025-01-01", "y": 10.0}], "periods": 5})
-    assert res_one.status_code == 400
+    assert res_one.status_code == 422
+
+    # Periods out of bounds -> 422
+    res_bad_periods = client.post(
+        "/forecast",
+        json={"data": _make_series(days=10), "periods": 500, "model": "linear_regression"},
+    )
+    assert res_bad_periods.status_code == 422
+
+    # Optional BACKEND_API_KEY enforcement
+    monkeypatch.setenv("BACKEND_API_KEY", "test-secret-key")
+    res_unauth = client.post(
+        "/forecast",
+        json={"data": _make_series(days=10), "periods": 5, "model": "linear_regression"},
+    )
+    assert res_unauth.status_code == 401
+    res_auth = client.post(
+        "/forecast",
+        headers={"X-API-Key": "test-secret-key"},
+        json={"data": _make_series(days=10), "periods": 5, "model": "linear_regression"},
+    )
+    assert res_auth.status_code == 200
+    monkeypatch.delenv("BACKEND_API_KEY", raising=False)
 
     # Unsupported model -> 400
     res_bad_model = client.post(

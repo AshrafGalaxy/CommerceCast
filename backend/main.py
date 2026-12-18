@@ -1,6 +1,8 @@
+import os
+import secrets
 import warnings
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import numpy as np
 import pandas as pd
@@ -13,13 +15,24 @@ warnings.filterwarnings("ignore")
 
 app = FastAPI(title="CommerceCast Forecasting API")
 
+_raw_origins = os.getenv("ALLOWED_ORIGINS", "http://localhost:9002,http://127.0.0.1:9002")
+_allowed_origins = [origin.strip() for origin in _raw_origins.split(",") if origin.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_allowed_origins,
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "X-API-Key"],
 )
+
+
+def verify_api_key(x_api_key: str | None = Header(default=None, alias="X-API-Key")):
+    expected = os.getenv("BACKEND_API_KEY")
+    if not expected:
+        return
+    if not x_api_key or not secrets.compare_digest(x_api_key, expected):
+        raise HTTPException(status_code=401, detail="Invalid or missing API key.")
 
 
 @app.get("/")
@@ -32,7 +45,7 @@ def health_check():
     return {"status": "healthy"}
 
 
-@app.post("/forecast")
+@app.post("/forecast", dependencies=[Depends(verify_api_key)])
 async def forecast(request: ForecastRequest):
     df = prepare_dataframe(request.data)
     preds, dates = run_model(request.model, df, request.periods)
@@ -48,7 +61,7 @@ async def forecast(request: ForecastRequest):
     return results
 
 
-@app.post("/compare")
+@app.post("/compare", dependencies=[Depends(verify_api_key)])
 async def compare_models(request: ComparisonRequest):
     df = prepare_dataframe(request.data)
     eval_len = min(request.periods, max(1, len(df) // 5))
@@ -74,11 +87,11 @@ async def compare_models(request: ComparisonRequest):
                 },
                 "forecast": [round(float(v), 2) for v in preds_arr],
             }
-        except Exception as exc:
+        except Exception:
             models_output[model_name] = {
                 "metrics": {"mae": 0.0, "rmse": 0.0, "mape": 0.0},
                 "forecast": [],
-                "error": str(exc),
+                "error": "Model evaluation failed for this series.",
             }
 
     return {

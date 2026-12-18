@@ -7,14 +7,24 @@ type ForecastData = {
     yhat_upper: number;
 };
 
+function getBackendHeaders(): Record<string, string> {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (process.env.BACKEND_API_KEY) {
+        headers['X-API-Key'] = process.env.BACKEND_API_KEY;
+    }
+    return headers;
+}
+
+function getApiUrl(): string {
+    return process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
+}
+
 export async function getPythonForecast(model: string, salesData: any[], periods: number): Promise<ForecastData[]> {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
+    const apiUrl = getApiUrl();
     try {
         const response = await fetch(`${apiUrl}/forecast`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
+            headers: getBackendHeaders(),
             body: JSON.stringify({
                 data: salesData.map(d => ({
                     ds: d.date,
@@ -58,13 +68,11 @@ export type ComparisonResult = {
 };
 
 export async function compareModels(models: string[], salesData: any[], periods: number): Promise<ComparisonResult> {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
+    const apiUrl = getApiUrl();
     try {
         const response = await fetch(`${apiUrl}/compare`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
+            headers: getBackendHeaders(),
             body: JSON.stringify({
                 data: salesData.map(d => ({
                     ds: d.date,

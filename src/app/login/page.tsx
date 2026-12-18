@@ -11,6 +11,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useAuth, useUser } from '@/firebase';
+import { setPersistence, browserLocalPersistence, browserSessionPersistence } from 'firebase/auth';
 import {
   initiateEmailSignIn,
   initiateGoogleSignIn,
@@ -128,6 +129,7 @@ function LoginForm() {
 
     try {
       setIsLoading(true);
+      await setPersistence(auth, rememberMe ? browserLocalPersistence : browserSessionPersistence);
       await initiateEmailSignIn(auth, email.trim(), password);
     } catch (error: unknown) {
       setIsLoading(false);
@@ -143,6 +145,7 @@ function LoginForm() {
     if (!auth) return;
     try {
       setIsGoogleLoading(true);
+      await setPersistence(auth, rememberMe ? browserLocalPersistence : browserSessionPersistence);
       await initiateGoogleSignIn(auth);
     } catch (error: any) {
       setIsGoogleLoading(false);
