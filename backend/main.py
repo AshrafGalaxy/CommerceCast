@@ -1,8 +1,12 @@
+from collections import OrderedDict
+import hashlib
+import json
 import os
 import secrets
+import time
 import warnings
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 import numpy as np
 import pandas as pd
@@ -27,6 +31,36 @@ app.add_middleware(
 )
 
 
+_CACHE_TTL_SECONDS = 300
+_CACHE_MAX_ENTRIES = 64
+_response_cache: OrderedDict[str, tuple[float, object]] = OrderedDict()
+
+
+def _cache_key(prefix: str, payload: object) -> str:
+    serialized = json.dumps(payload, sort_keys=True, default=str)
+    digest = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+    return f"{prefix}:{digest}"
+
+
+def _cache_get(key: str):
+    entry = _response_cache.get(key)
+    if not entry:
+        return None
+    ts, value = entry
+    if time.monotonic() - ts > _CACHE_TTL_SECONDS:
+        _response_cache.pop(key, None)
+        return None
+    _response_cache.move_to_end(key)
+    return value
+
+
+def _cache_set(key: str, value: object) -> None:
+    _response_cache[key] = (time.monotonic(), value)
+    _response_cache.move_to_end(key)
+    while len(_response_cache) > _CACHE_MAX_ENTRIES:
+        _response_cache.popitem(last=False)
+
+
 def verify_api_key(x_api_key: str | None = Header(default=None, alias="X-API-Key")):
     expected = os.getenv("BACKEND_API_KEY")
     if not expected:
@@ -46,7 +80,13 @@ def health_check():
 
 
 @app.post("/forecast", dependencies=[Depends(verify_api_key)])
-async def forecast(request: ForecastRequest):
+async def forecast(request: ForecastRequest, response: Response):
+    key = _cache_key("forecast", request.model_dump())
+    cached = _cache_get(key)
+    if cached is not None:
+        response.headers["X-Cache"] = "HIT"
+        return cached
+
     df = prepare_dataframe(request.data)
     preds, dates = run_model(request.model, df, request.periods)
     results = []
@@ -58,11 +98,19 @@ async def forecast(request: ForecastRequest):
             "yhat_lower": round(max(0.0, yhat * 0.88), 2),
             "yhat_upper": round(yhat * 1.12, 2),
         })
+    _cache_set(key, results)
+    response.headers["X-Cache"] = "MISS"
     return results
 
 
 @app.post("/compare", dependencies=[Depends(verify_api_key)])
-async def compare_models(request: ComparisonRequest):
+async def compare_models(request: ComparisonRequest, response: Response):
+    key = _cache_key("compare", request.model_dump())
+    cached = _cache_get(key)
+    if cached is not None:
+        response.headers["X-Cache"] = "HIT"
+        return cached
+
     df = prepare_dataframe(request.data)
     eval_len = min(request.periods, max(1, len(df) // 5))
     if len(df) - eval_len < 2:
@@ -94,11 +142,14 @@ async def compare_models(request: ComparisonRequest):
                 "error": "Model evaluation failed for this series.",
             }
 
-    return {
+    payload = {
         "dates": dates,
         "actuals": actuals,
         "models": models_output,
     }
+    _cache_set(key, payload)
+    response.headers["X-Cache"] = "MISS"
+    return payload
 
 
 if __name__ == "__main__":

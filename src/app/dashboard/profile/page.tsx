@@ -2,8 +2,9 @@
 
 import { useEffect, useState, useCallback, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { useUser, useAuth } from '@/firebase';
+import { useUser, useAuth, useFirestore } from '@/firebase';
 import { updateProfile } from 'firebase/auth';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,6 +29,7 @@ import { Loader2, Upload } from 'lucide-react';
 function ProfileContent() {
   const { toast } = useToast();
   const auth = useAuth();
+  const firestore = useFirestore();
   const { user, isUserLoading } = useUser();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -66,11 +68,27 @@ function ProfileContent() {
           }
         }
       }
+      if (firestore) {
+        getDoc(doc(firestore, 'users', user.uid))
+          .then((snap) => {
+            if (!snap.exists()) return;
+            const data = snap.data();
+            if (data.displayName) setDisplayName(String(data.displayName));
+            if (data.companyName) setCompanyName(String(data.companyName));
+            if (data.companyWebsite) setCompanyWebsite(String(data.companyWebsite));
+            if (data.industry) setIndustry(String(data.industry));
+            if (data.country) setCountry(String(data.country));
+            if (data.vatGst) setVatGst(String(data.vatGst));
+          })
+          .catch(() => {
+            // Firestore rules/network fallback: localStorage state remains active
+          });
+      }
     } else if (!isUserLoading) {
       setDisplayName('');
       setAvatarUrl(null);
     }
-  }, [user, isUserLoading]);
+  }, [user, isUserLoading, firestore]);
 
   useEffect(() => {
     syncStateFromUser();
@@ -137,6 +155,21 @@ function ProfileContent() {
           window.localStorage.setItem('companyName', payload.companyName);
         }
         window.dispatchEvent(new Event('commercecast:profile-updated'));
+
+        if (firestore) {
+          setDoc(
+            doc(firestore, 'users', user.uid),
+            {
+              uid: user.uid,
+              displayName: displayName.trim(),
+              ...payload,
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true }
+          ).catch(() => {
+            // Keep localStorage persistence if Firestore write is offline/unprovisioned
+          });
+        }
       }
 
       toast({

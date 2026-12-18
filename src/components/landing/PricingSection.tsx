@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
 
 const freeFeatures = [
   'Unlimited SKUs (beta)',
@@ -30,6 +32,34 @@ const proFeatures = [
 export function PricingSection() {
   const [notifyEmail, setNotifyEmail] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const firestore = useFirestore();
+
+  const handleWaitlistSubmit = async () => {
+    const email = notifyEmail.trim();
+    if (!email || !email.includes('@')) return;
+    setIsSaving(true);
+    try {
+      if (firestore) {
+        await addDoc(collection(firestore, 'waitlist'), {
+          email,
+          plan: 'pro',
+          createdAt: serverTimestamp(),
+        });
+      }
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('pro-waitlist-email', email);
+      }
+      setSubmitted(true);
+    } catch {
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('pro-waitlist-email', email);
+      }
+      setSubmitted(true);
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   return (
     <section id="pricing" className="relative w-full py-24 bg-background overflow-hidden">
@@ -156,18 +186,21 @@ export function PricingSection() {
             ) : (
               <div className="flex gap-2">
                 <input
+                  id="waitlist-email"
+                  name="email"
                   type="email"
                   placeholder="your@email.com"
                   value={notifyEmail}
                   onChange={(e) => setNotifyEmail(e.target.value)}
-                  className="flex-1 h-9 rounded-lg border border-border/50 bg-muted/40 px-2.5 text-sm placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-primary/50 transition-all"
+                  className="flex-1 h-9 rounded-md border border-border/50 bg-muted/40 px-2.5 text-sm placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-primary/50 transition-all"
                 />
                 <Button
-                  onClick={() => { if (notifyEmail) setSubmitted(true); }}
+                  onClick={handleWaitlistSubmit}
+                  disabled={isSaving}
                   size="sm"
-                  className="font-semibold shrink-0 h-9"
+                  className="font-semibold shrink-0 h-9 rounded-md"
                 >
-                  Notify me
+                  {isSaving ? 'Saving...' : 'Notify me'}
                 </Button>
               </div>
             )}

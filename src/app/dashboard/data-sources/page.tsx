@@ -13,8 +13,9 @@ import { useToast } from '@/hooks/use-toast';
 import useLocalStorage from '@/hooks/use-local-storage';
 import { format } from 'date-fns';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { useAuth } from '@/firebase';
+import { useAuth, useFirestore, useUser } from '@/firebase';
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { authorize, getGoogleSheet } from '@/ai/flows/google-sheets-flow';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -46,6 +47,8 @@ type SyncConfig = {
 export default function DataSourcesPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const { toast } = useToast();
+  const firestore = useFirestore();
+  const { user } = useUser();
   const [salesDataStorage, setSalesDataStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
   const [googleAuthStorage, setGoogleAuthStorage] = useLocalStorage<GoogleAuthStorage>('google-auth-token', { accessToken: null });
   const [syncConfig, setSyncConfig] = useLocalStorage<SyncConfig>('google-sheet-sync-config', {
@@ -137,6 +140,19 @@ export default function DataSourcesPage() {
           history: [newHistoryItem, ...(prev?.history || [])].slice(0, 10),
         }));
         window.dispatchEvent(new Event('commercecast:data-updated'));
+
+        if (firestore && user) {
+          addDoc(collection(firestore, 'users', user.uid, 'datasets'), {
+            userId: user.uid,
+            fileName: selectedFile.name,
+            size: selectedFile.size,
+            recordCount: parsed.rows.length,
+            skippedRows: parsed.skippedRows,
+            uploadedAt: serverTimestamp(),
+          }).catch(() => {
+            // Keep localStorage persistence if Firestore write is offline/unprovisioned
+          });
+        }
 
         const aliasEntries = Object.entries(parsed.mappedColumns)
           .slice(0, 3)

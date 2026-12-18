@@ -100,10 +100,16 @@ export function GoogleSheetAutoSync() {
                     description: `Background sync finished at ${new Date(newTime).toLocaleTimeString()}.`
                 });
 
-            } catch (error: any) {
+            } catch (error: unknown) {
                 console.error("Global Auto-sync error:", error);
-                // Optional: Notify user of failure, or just fail silently in background to not annoy them
-                // toast({ variant: 'destructive', title: 'Auto-Sync Failed', description: 'Could not update data from Google Sheet.' });
+                const msg = error instanceof Error ? error.message : String(error);
+                if (msg.includes('401') || msg.includes('403') || msg.toLowerCase().includes('auth') || msg.toLowerCase().includes('token')) {
+                    toast({
+                        variant: 'destructive',
+                        title: 'Google Sheet Session Expired',
+                        description: 'Please reconnect your Google account in Data Sources to resume auto-sync.',
+                    });
+                }
             }
         };
 

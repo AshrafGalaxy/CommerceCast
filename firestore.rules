@@ -1,70 +1,323 @@
 /**
- * @fileoverview Firestore Security Rules for Google Sheet Sync Configurations.
+ * @fileoverview Firestore Security Rules for CommerceCast.
  *
- * Core Philosophy:
- * This ruleset enforces a strict user-ownership model for Google Sheet sync configurations.
- * Only the authenticated user who owns a configuration can read, create, update, or delete it.
+ * ===============================================================
+ * Assumed Data Model
+ * ===============================================================
  *
- * Data Structure:
- * All Google Sheet sync configurations are nested under the `/users/{userId}/googleSheetSyncs/{googleSheetSyncId}` path.
- * The `userId` path segment must match the `userId` field within the `GoogleSheetSync` document.
+ * Collection: /users/{userId}
+ * Document ID: Firebase Auth UID ({userId})
+ * Fields:
+ *   - uid: string (optional, immutable, must match {userId})
+ *   - id: string (optional, immutable, must match {userId})
+ *   - email: string (optional, 4..254 chars)
+ *   - displayName: string (optional, 1..100 chars)
+ *   - photoURL: string (optional, 1..2048 chars)
+ *   - company: string (optional, 1..150 chars)
+ *   - currency: string (optional, 1..10 chars)
+ *   - createdAt: timestamp (optional, immutable)
+ *   - updatedAt: timestamp (optional)
  *
- * Key Security Decisions:
- * - User listing is disallowed for privacy.
- * - All write operations are protected by an ownership check.
- * - Flexible data validation is used to allow for rapid iteration.
+ * Collection: /users/{userId}/datasets/{datasetId}
+ * Document ID: Dataset ID ({datasetId})
+ * Fields:
+ *   - id: string (optional, immutable, must match {datasetId})
+ *   - userId: string (required, immutable, must match {userId})
+ *   - name: string (optional, 1..200 chars)
+ *   - fileName: string (optional, 1..255 chars)
+ *   - source: string (optional, 1..50 chars)
+ *   - recordCount: int (optional, >= 0)
+ *   - size: int (optional, >= 0)
+ *   - columns: list (optional, max 100 items)
+ *   - status: string (optional, 1..50 chars)
+ *   - uploadedAt: timestamp (optional)
+ *   - createdAt: timestamp (optional, immutable)
+ *   - updatedAt: timestamp (optional)
  *
- * Denormalization for Authorization:
- * The `GoogleSheetSync` document contains a `userId` field that is used to authorize access.
- * This denormalization avoids the need for costly `get()` calls to a separate user document.
+ * Collection: /users/{userId}/forecasts/{forecastId}
+ * Document ID: Forecast ID ({forecastId})
+ * Fields:
+ *   - id: string (optional, immutable, must match {forecastId})
+ *   - userId: string (optional, immutable, must match {userId})
+ *   - datasetId: string (optional, 1..128 chars)
+ *   - model: string (optional, 1..100 chars)
+ *   - horizonDays: int (optional, 1..3650)
+ *   - sku: string (optional, 1..128 chars)
+ *   - mape: number (optional, >= 0)
+ *   - rmse: number (optional, >= 0)
+ *   - mae: number (optional, >= 0)
+ *   - status: string (optional, 1..50 chars)
+ *   - summary: string (optional, 0..5000 chars)
+ *   - predictions: list (optional, max 500 items)
+ *   - createdAt: timestamp (optional, immutable)
+ *   - updatedAt: timestamp (optional)
+ *
+ * Collection: /users/{userId}/promotions/{promotionId}
+ * Document ID: Promotion ID ({promotionId})
+ * Fields:
+ *   - id: string (optional, immutable, must match {promotionId})
+ *   - userId: string (optional, immutable, must match {userId})
+ *   - name: string (optional, 1..200 chars)
+ *   - sku: string (optional, 1..128 chars)
+ *   - discountPercent: number (optional, 0..100)
+ *   - expectedLift: number (optional)
+ *   - projectedRevenue: number (optional)
+ *   - netMarginImpact: number (optional)
+ *   - status: string (optional, 1..50 chars)
+ *   - startDate: string (optional, 1..50 chars)
+ *   - endDate: string (optional, 1..50 chars)
+ *   - createdAt: timestamp (optional, immutable)
+ *   - updatedAt: timestamp (optional)
+ *
+ * Collection: /users/{userId}/googleSheetSyncs/{googleSheetSyncId}
+ * Document ID: Sync config ID ({googleSheetSyncId})
+ * Fields:
+ *   - id: string (required, immutable, must match {googleSheetSyncId})
+ *   - userId: string (required, immutable, must match {userId})
+ *   - sheetId: string (optional, 1..256 chars)
+ *   - sheetName: string (optional, 1..256 chars)
+ *   - syncInterval: int (optional, 0..10080)
+ *   - dataMapping: string | map (optional, <= 10000 chars or <= 100 keys)
+ *   - lastSyncedAt: timestamp (optional)
+ *   - createdAt: timestamp (optional, immutable)
+ *   - updatedAt: timestamp (optional)
+ *
+ * Collection: /waitlist/{entryId}
+ * Document ID: Auto-generated ID ({entryId})
+ * Fields:
+ *   - email: string (required, 4..254 chars)
+ *   - plan: string (optional, 1..50 chars)
+ *   - createdAt: timestamp (optional)
+ *
+ * ===============================================================
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    /**
-     * @description Protects Google Sheet sync configurations for individual users.
-     * @path /users/{userId}/googleSheetSyncs/{googleSheetSyncId}
-     * @allow (create) - User 'user123' can create a new config under their own user ID.
-     *    Request: { auth: { uid: 'user123' }, resource: { data: { userId: 'user123', sheetId: 'sheet456', sheetName: 'Sheet1', syncInterval: 60, dataMapping: '{}', id: 'config789' } } }
-     * @allow (get, update, delete) - User 'user123' can access their own config.
-     *    Request: { auth: { uid: 'user123' }, resource: { data: { userId: 'user123', sheetId: 'sheet456', sheetName: 'Sheet1', syncInterval: 60, dataMapping: '{}', id: 'config789' } } }
-     * @deny (create) - User 'user123' cannot create a config under another user's ID.
-     *    Request: { auth: { uid: 'user123' }, resource: { data: { userId: 'user456', sheetId: 'sheet456', sheetName: 'Sheet1', syncInterval: 60, dataMapping: '{}', id: 'config789' } } }
-     * @deny (get, update, delete) - User 'user123' cannot access another user's config.
-     *    Request: { auth: { uid: 'user123' }, resource: { data: { userId: 'user456', sheetId: 'sheet456', sheetName: 'Sheet1', syncInterval: 60, dataMapping: '{}', id: 'config789' } } }
-     * @principle Enforces document ownership and relational integrity.
-     */
-    match /users/{userId}/googleSheetSyncs/{googleSheetSyncId} {
-      // Helper function to check if the user is signed in
-      function isSignedIn() {
-        return request.auth != null;
-      }
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
 
-      // Helper function to check if the authenticated user is the owner of the document
-      function isOwner(userId) {
-        return isSignedIn() && request.auth.uid == userId;
-      }
+    function isAuthenticated() {
+      return request.auth != null;
+    }
 
-      // Helper function to check if the authenticated user is the owner of the existing document
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
 
-      // Read rules: get
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        (data[field] is string &&
+         data[field].size() >= minLen &&
+         data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalTimestamp(data, field) {
+      return !(field in data) || (data[field] is timestamp);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUserProfile(data, userId) {
+      return hasOnlyAllowedFields(data, [
+          'uid', 'id', 'email', 'displayName', 'photoURL',
+          'company', 'currency', 'createdAt', 'updatedAt'
+        ]) &&
+        (!('uid' in data) || (data.uid is string && data.uid == userId)) &&
+        (!('id' in data) || (data.id is string && data.id == userId)) &&
+        isValidOptionalString(data, 'email', 4, 254) &&
+        isValidOptionalString(data, 'displayName', 1, 100) &&
+        isValidOptionalString(data, 'photoURL', 1, 2048) &&
+        isValidOptionalString(data, 'company', 1, 150) &&
+        isValidOptionalString(data, 'currency', 1, 10) &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidDataset(data, userId, datasetId) {
+      return hasOnlyAllowedFields(data, [
+          'id', 'userId', 'name', 'fileName', 'source', 'recordCount',
+          'size', 'columns', 'status', 'uploadedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string &&
+        data.userId == userId &&
+        (!('id' in data) || (data.id is string && data.id == datasetId)) &&
+        isValidOptionalString(data, 'name', 1, 200) &&
+        isValidOptionalString(data, 'fileName', 1, 255) &&
+        isValidOptionalString(data, 'source', 1, 50) &&
+        (!('recordCount' in data) || (data.recordCount is int && data.recordCount >= 0)) &&
+        (!('size' in data) || (data.size is int && data.size >= 0)) &&
+        (!('columns' in data) || (data.columns is list && data.columns.size() <= 100)) &&
+        isValidOptionalString(data, 'status', 1, 50) &&
+        isValidOptionalTimestamp(data, 'uploadedAt') &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidForecast(data, userId, forecastId) {
+      return hasOnlyAllowedFields(data, [
+          'id', 'userId', 'datasetId', 'model', 'horizonDays', 'sku',
+          'mape', 'rmse', 'mae', 'status', 'summary', 'predictions',
+          'createdAt', 'updatedAt'
+        ]) &&
+        (!('userId' in data) || (data.userId is string && data.userId == userId)) &&
+        (!('id' in data) || (data.id is string && data.id == forecastId)) &&
+        isValidOptionalString(data, 'datasetId', 1, 128) &&
+        isValidOptionalString(data, 'model', 1, 100) &&
+        (!('horizonDays' in data) || (data.horizonDays is int && data.horizonDays > 0 && data.horizonDays <= 3650)) &&
+        isValidOptionalString(data, 'sku', 1, 128) &&
+        (!('mape' in data) || (data.mape is number && data.mape >= 0)) &&
+        (!('rmse' in data) || (data.rmse is number && data.rmse >= 0)) &&
+        (!('mae' in data) || (data.mae is number && data.mae >= 0)) &&
+        isValidOptionalString(data, 'status', 1, 50) &&
+        isValidOptionalString(data, 'summary', 0, 5000) &&
+        (!('predictions' in data) || (data.predictions is list && data.predictions.size() <= 500)) &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidPromotion(data, userId, promotionId) {
+      return hasOnlyAllowedFields(data, [
+          'id', 'userId', 'name', 'sku', 'discountPercent', 'expectedLift',
+          'projectedRevenue', 'netMarginImpact', 'status', 'startDate',
+          'endDate', 'createdAt', 'updatedAt'
+        ]) &&
+        (!('userId' in data) || (data.userId is string && data.userId == userId)) &&
+        (!('id' in data) || (data.id is string && data.id == promotionId)) &&
+        isValidOptionalString(data, 'name', 1, 200) &&
+        isValidOptionalString(data, 'sku', 1, 128) &&
+        (!('discountPercent' in data) || (data.discountPercent is number && data.discountPercent >= 0 && data.discountPercent <= 100)) &&
+        (!('expectedLift' in data) || (data.expectedLift is number)) &&
+        (!('projectedRevenue' in data) || (data.projectedRevenue is number)) &&
+        (!('netMarginImpact' in data) || (data.netMarginImpact is number)) &&
+        isValidOptionalString(data, 'status', 1, 50) &&
+        isValidOptionalString(data, 'startDate', 1, 50) &&
+        isValidOptionalString(data, 'endDate', 1, 50) &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidGoogleSheetSync(data, userId, googleSheetSyncId) {
+      return hasOnlyAllowedFields(data, [
+          'id', 'userId', 'sheetId', 'sheetName', 'syncInterval',
+          'dataMapping', 'lastSyncedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string &&
+        data.userId == userId &&
+        (!('id' in data) || (data.id is string && data.id == googleSheetSyncId)) &&
+        isValidOptionalString(data, 'sheetId', 1, 256) &&
+        isValidOptionalString(data, 'sheetName', 1, 256) &&
+        (!('syncInterval' in data) || (data.syncInterval is int && data.syncInterval >= 0 && data.syncInterval <= 10080)) &&
+        (!('dataMapping' in data) ||
+          (data.dataMapping is string && data.dataMapping.size() <= 10000) ||
+          (data.dataMapping is map && data.dataMapping.keys().size() <= 100)) &&
+        isValidOptionalTimestamp(data, 'lastSyncedAt') &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidWaitlistEntry(data) {
+      return hasOnlyAllowedFields(data, ['email', 'plan', 'createdAt']) &&
+        data.email is string &&
+        data.email.size() > 3 &&
+        data.email.size() <= 254 &&
+        isValidOptionalString(data, 'plan', 1, 50) &&
+        isValidOptionalTimestamp(data, 'createdAt');
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User profile documents: owner-only get/create/update/delete; list disallowed for privacy
+    match /users/{userId} {
       allow get: if isOwner(userId);
-
-      // Read rules: list
-      allow list: if isOwner(userId);
-
-      // Write rules: create
-      allow create: if isOwner(userId) && request.resource.data.userId == userId && request.resource.data.id == googleSheetSyncId;
-
-      // Write rules: update
-      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
-
-      // Write rules: delete
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidUserProfile(request.resource.data, userId);
+      allow update: if isExistingOwner(userId) &&
+        isValidUserProfile(request.resource.data, userId) &&
+        (!('uid' in resource.data) || request.resource.data.uid == resource.data.uid) &&
+        (!('id' in resource.data) || request.resource.data.id == resource.data.id) &&
+        (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
       allow delete: if isExistingOwner(userId);
+    }
+
+    // User dataset metadata documents
+    match /users/{userId}/datasets/{datasetId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidDataset(request.resource.data, userId, datasetId);
+      allow update: if isExistingOwner(userId) &&
+        isValidDataset(request.resource.data, userId, datasetId) &&
+        request.resource.data.userId == resource.data.userId &&
+        (!('id' in resource.data) || request.resource.data.id == resource.data.id) &&
+        (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+      allow delete: if isExistingOwner(userId);
+    }
+
+    // User demand forecasts
+    match /users/{userId}/forecasts/{forecastId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidForecast(request.resource.data, userId, forecastId);
+      allow update: if isExistingOwner(userId) &&
+        isValidForecast(request.resource.data, userId, forecastId) &&
+        (!('userId' in resource.data) || request.resource.data.userId == resource.data.userId) &&
+        (!('id' in resource.data) || request.resource.data.id == resource.data.id) &&
+        (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+      allow delete: if isExistingOwner(userId);
+    }
+
+    // User promotion plans
+    match /users/{userId}/promotions/{promotionId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidPromotion(request.resource.data, userId, promotionId);
+      allow update: if isExistingOwner(userId) &&
+        isValidPromotion(request.resource.data, userId, promotionId) &&
+        (!('userId' in resource.data) || request.resource.data.userId == resource.data.userId) &&
+        (!('id' in resource.data) || request.resource.data.id == resource.data.id) &&
+        (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+      allow delete: if isExistingOwner(userId);
+    }
+
+    // User Google Sheet sync configurations (preserves strict owner, userId, and id rules)
+    match /users/{userId}/googleSheetSyncs/{googleSheetSyncId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidGoogleSheetSync(request.resource.data, userId, googleSheetSyncId) &&
+        request.resource.data.userId == userId &&
+        request.resource.data.id == googleSheetSyncId;
+      allow update: if isExistingOwner(userId) &&
+        isValidGoogleSheetSync(request.resource.data, userId, googleSheetSyncId) &&
+        request.resource.data.userId == resource.data.userId &&
+        (!('id' in resource.data) || request.resource.data.id == resource.data.id) &&
+        (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+      allow delete: if isExistingOwner(userId);
+    }
+
+    // Public Pro waitlist signups: write-only create with email validation; all reads/updates/deletes denied
+    match /waitlist/{entryId} {
+      allow get, list, update, delete: if false;
+      allow create: if isValidWaitlistEntry(request.resource.data);
+    }
+
+    // Default deny for all other paths
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

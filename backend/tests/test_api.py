@@ -32,6 +32,18 @@ def test_root_and_health():
     assert res_health.json() == {"status": "healthy"}
 
 
+def test_forecast_ttl_cache_headers():
+    payload = {"data": _make_series(days=10), "periods": 5, "model": "naive"}
+    first = client.post("/forecast", json=payload)
+    assert first.status_code == 200
+    assert first.headers.get("x-cache") == "MISS"
+
+    second = client.post("/forecast", json=payload)
+    assert second.status_code == 200
+    assert second.headers.get("x-cache") == "HIT"
+    assert second.json() == first.json()
+
+
 def test_forecast_all_supported_models():
     data = _make_series(days=60)
     models = [
