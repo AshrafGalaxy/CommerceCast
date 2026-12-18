@@ -4,11 +4,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Bot, Loader2, Database, Wand2, Gift, AreaChart, TrendingUp, AlertTriangle, Calendar, Users, Calculator, CheckCircle, ArrowRight, RefreshCw, UploadCloud, Download } from 'lucide-react';
 import Link from 'next/link';
-import {
-  smartPromotionPlanner,
-  type SmartPromotionPlannerOutput,
-} from '@/ai/flows/smart-promotion-planner';
 import { calculatePromotionMetrics, generatePromotionCards, type PromotionMetric, type SalesRecord, type PromotionCard } from '@/utils/promotion-engine';
+import { useCurrency } from '@/contexts/currency-context';
 import { simulatePromotion, type SimulationOutput } from '@/utils/promotion-simulator';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
@@ -27,18 +24,6 @@ import { Slider } from '@/components/ui/slider';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
-
-const sampleSalesData = `date,sales,product_id,product_category,region
-2024-01-01,230,prod_A,Electronics,North
-2024-01-02,250,prod_A,Electronics,North
-2024-01-03,240,prod_B,Clothing,South
-2024-01-04,260,prod_A,Electronics,North
-2024-01-05,270,prod_C,Groceries,West
-2024-01-06,280,prod_B,Clothing,South
-2024-01-07,290,prod_A,Electronics,East
-2024-01-08,300,prod_C,Groceries,West
-2024-01-09,310,prod_A,Electronics,North
-2024-01-10,305,prod_B,Clothing,South`;
 
 type SalesDataStorage = {
   currentData: string;
@@ -115,15 +100,26 @@ export default function PromotionsPage() {
     });
   };
 
+  const { symbol, formatCurrency } = useCurrency();
   const refreshData = () => {
     setIsLoading(true);
-    setTimeout(() => {
-      // Re-trigger calculation
-      const current = historicalSalesData;
-      setHistoricalSalesData('');
-      setTimeout(() => setHistoricalSalesData(current), 10);
+    try {
+      const savedSales = window.localStorage.getItem('sales-data');
+      if (savedSales) {
+        const parsed = JSON.parse(savedSales);
+        if (parsed?.currentData) setHistoricalSalesData(parsed.currentData);
+      }
+      const savedForecast = window.localStorage.getItem('forecast-data');
+      if (savedForecast) {
+        const parsed = JSON.parse(savedForecast);
+        if (parsed?.forecastData) setForecastData(parsed.forecastData);
+      }
+      toast({ title: 'Data Refreshed', description: 'Reloaded latest sales and forecast data.' });
+    } catch {
+      toast({ variant: 'destructive', title: 'Refresh Failed', description: 'Could not reload stored data.' });
+    } finally {
       setIsLoading(false);
-    }, 500);
+    }
   };
 
   // Run Engine
@@ -391,7 +387,7 @@ export default function PromotionsPage() {
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="percentage">Percentage Off (%)</SelectItem>
-                          <SelectItem value="fixed">Fixed Amount Off (₹)</SelectItem>
+                          <SelectItem value="fixed">Fixed Amount Off ({symbol})</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -436,7 +432,7 @@ export default function PromotionsPage() {
                   <>
                     <div>
                       <p className="text-sm text-muted-foreground">Projected Revenue</p>
-                      <div className="text-2xl font-bold text-green-600">₹{simulationResult.projected_revenue.min.toLocaleString()} - ₹{simulationResult.projected_revenue.max.toLocaleString()}</div>
+                      <div className="text-2xl font-bold text-green-600">{formatCurrency(simulationResult.projected_revenue.min, { maximumFractionDigits: 0 })} - {formatCurrency(simulationResult.projected_revenue.max, { maximumFractionDigits: 0 })}</div>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
@@ -451,15 +447,23 @@ export default function PromotionsPage() {
                     <div className="pt-4 border-t">
                       <div className="flex justify-between text-sm">
                         <span>Cost of Discount:</span>
-                        <span className="font-medium text-red-500">₹{simulationResult.cost_of_discount.toLocaleString()}</span>
+                        <span className="font-medium text-red-500">{formatCurrency(simulationResult.cost_of_discount, { maximumFractionDigits: 0 })}</span>
                       </div>
                       <div className="flex justify-between text-sm mt-2">
                         <span>Net Profit Impact:</span>
-                        <span className="font-medium">₹{simulationResult.net_profit_impact.min.toLocaleString()} - ₹{simulationResult.net_profit_impact.max.toLocaleString()}</span>
+                        <span className="font-medium">{formatCurrency(simulationResult.net_profit_impact.min, { maximumFractionDigits: 0 })} - {formatCurrency(simulationResult.net_profit_impact.max, { maximumFractionDigits: 0 })}</span>
                       </div>
                     </div>
                     <div className="bg-blue-100 dark:bg-blue-900/30 p-3 rounded text-xs text-blue-800 dark:text-blue-200">
-                      <strong>AI Insight:</strong> This promotion performs better than 60% of past campaigns.
+                      <strong>Simulation Note:</strong>{' '}
+                      {pastPromotions.length > 0
+                        ? `Projected ROI (${simulationResult.roi}x) ${
+                            simulationResult.roi >=
+                            pastPromotions.reduce((s, p) => s + (p.roi || 0), 0) / pastPromotions.length
+                              ? 'exceeds'
+                              : 'is below'
+                          } your ${pastPromotions.length}-campaign average.`
+                        : `Estimated using ${discountValue}% discount elasticity over ${duration} days.`}
                     </div>
                   </>
                 ) : (

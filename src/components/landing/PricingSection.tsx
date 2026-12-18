@@ -108,7 +108,7 @@ export function PricingSection() {
           >
             {/* Coming soon ribbon */}
             <div className="absolute top-0 right-0">
-              <div className="bg-gradient-to-l from-blue-600 to-indigo-600 text-white text-[10px] font-bold px-4 py-1.5 rounded-bl-xl flex items-center gap-1.5">
+              <div className="bg-gradient-to-l from-blue-600 to-indigo-600 text-white text-[10px] font-bold px-4 py-1.5 rounded-bl-lg flex items-center gap-1.5">
                 <Lock className="w-2.5 h-2.5" />
                 In development
               </div>

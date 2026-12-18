@@ -13,6 +13,7 @@ import { ReportTemplate } from '@/components/reports/ReportTemplate';
 import { ExportActions } from '@/components/reports/ExportActions';
 import { generateReportData, ReportConfig, ReportSection } from '@/utils/report-engine';
 import { parseCommerceCsv } from '@/lib/csv-parser';
+import { useCurrency } from '@/contexts/currency-context';
 import { FileText, Download, Printer, Loader2 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import jsPDF from 'jspdf';
@@ -21,6 +22,7 @@ import { DateRange } from 'react-day-picker';
 
 export default function ReportsPage() {
   const { toast } = useToast();
+  const { currency } = useCurrency();
   const [salesStorage] = useLocalStorage<any>('sales-data', { currentData: '', history: [] });
   // Inventory is stored as 'inventory-data' which is an array of items
   const [inventoryStorage] = useLocalStorage<any>('inventory-data', []);
@@ -57,15 +59,37 @@ export default function ReportsPage() {
         }))
       : [];
 
-    const inventory = Array.isArray(inventoryStorage) ? inventoryStorage : [];
+    const inventory = (() => {
+      if (Array.isArray(inventoryStorage) && inventoryStorage.length > 0) {
+        return inventoryStorage;
+      }
+      const byProduct = new Map<string, { product_id: string; stock_level: number; reorder_point: number; unit_cost: number }>();
+      for (const row of sales) {
+        const pid = String(row.product_id || '').trim();
+        if (!pid) continue;
+        const stock = Number(row.stock_level ?? 0);
+        const reorder = Number(row.reorder_point ?? 20);
+        const unitCost = Number(row.unit_cost ?? (row.sales && row.revenue ? row.revenue / row.sales : 0));
+        byProduct.set(pid, { product_id: pid, stock_level: stock, reorder_point: reorder, unit_cost: unitCost });
+      }
+      return Array.from(byProduct.values());
+    })();
 
-    // Parse Forecast Data
-    const forecastRaw = forecastStorage.forecastData
-      ? parseCommerceCsv(forecastStorage.forecastData).rows
-      : [];
+    // Parse Forecast Data (stored as JSON array by forecasting page, with CSV fallback)
+    let forecastRaw: Record<string, unknown>[] = [];
+    if (forecastStorage.forecastData) {
+      try {
+        const parsedJson = JSON.parse(forecastStorage.forecastData);
+        if (Array.isArray(parsedJson)) {
+          forecastRaw = parsedJson;
+        }
+      } catch {
+        forecastRaw = parseCommerceCsv(forecastStorage.forecastData).rows as Record<string, unknown>[];
+      }
+    }
     const forecast = forecastRaw.map((row) => ({
       ...row,
-      yhat: row.predicted_sales ?? row.sales ?? 0,
+      yhat: Number(row.yhat ?? row.predicted_sales ?? row.sales ?? 0),
     }));
 
     // Map Promotions Data
@@ -83,7 +107,8 @@ export default function ReportsPage() {
       {
         sections,
         dateRange: { from: dateRange.from, to: dateRange.to },
-        title: 'CommerceCast Executive Report'
+        title: 'CommerceCast Executive Report',
+        currency,
       }
     );
   }, [salesStorage, inventoryStorage, forecastStorage, pastPromotions, sections, dateRange]);
@@ -252,8 +277,12 @@ export default function ReportsPage() {
               data={reportData}
               config={{
                 sections,
-                dateRange: { from: dateRange!.from!, to: dateRange!.to! },
-                title: 'CommerceCast Executive Report'
+                dateRange: {
+                  from: dateRange?.from ?? startOfMonth(new Date()),
+                  to: dateRange?.to ?? endOfMonth(new Date()),
+                },
+                title: 'CommerceCast Executive Report',
+                currency,
               }}
             />
           </div>

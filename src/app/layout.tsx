@@ -7,6 +7,7 @@ import './globals.css';
 import { cn } from '@/lib/utils';
 import { Toaster } from '@/components/ui/toaster';
 import { FirebaseClientProvider } from '@/firebase';
+import { CurrencyProvider } from '@/contexts/currency-context';
 import { ThemeProvider } from 'next-themes';
 
 export const metadata: Metadata = {
@@ -38,7 +39,9 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <FirebaseClientProvider>{children}</FirebaseClientProvider>
+          <FirebaseClientProvider>
+            <CurrencyProvider>{children}</CurrencyProvider>
+          </FirebaseClientProvider>
           <Toaster />
         </ThemeProvider>
       </body>

@@ -3,6 +3,8 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Upload, FileText, Plus, X, ArrowRight, TrendingUp, TrendingDown, Minus, Calendar, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import Link from 'next/link';
+import { useCurrency, currencyMap } from '@/contexts/currency-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -71,6 +73,8 @@ const parseCsv = (csv: string): SalesDataRow[] => {
 
 export default function ComparisonPage() {
     const { toast } = useToast();
+    const { currency, symbol, formatCurrency } = useCurrency();
+    const locale = currencyMap[currency]?.locale ?? 'en-IN';
     const [salesStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
 
     // --- State ---
@@ -236,7 +240,7 @@ export default function ComparisonPage() {
     }, [metrics, mainData, externalData, comparisonMode, periodA, periodB]);
 
     const formatValue = (val: number, fmt: 'currency' | 'number' | 'percent') => {
-        if (fmt === 'currency') return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val);
+        if (fmt === 'currency') return formatCurrency(val, { maximumFractionDigits: 0 });
         if (fmt === 'percent') return `${val.toFixed(1)}%`;
         return val.toLocaleString();
     };
@@ -360,7 +364,7 @@ export default function ComparisonPage() {
                                     dataKey="day"
                                     label={{ value: 'Day of Period', position: 'insideBottom', offset: -5 }}
                                 />
-                                <YAxis tickFormatter={(val) => `₹${val / 1000}k`} width={60} />
+                                <YAxis tickFormatter={(val) => `${symbol}${(val / 1000).toFixed(0)}k`} width={60} />
                                 <Tooltip
                                     formatter={(value) => formatValue(Number(value ?? 0), 'currency')}
                                     labelFormatter={(label) => `Day ${label}`}
@@ -399,8 +403,8 @@ export default function ComparisonPage() {
                             <BarChart data={[chartData.barData[0]]} margin={{ top: 20, right: 20, left: 20, bottom: 5 }}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                                 <XAxis dataKey="name" tick={false} />
-                                <YAxis orientation="left" stroke="#2563eb" width={60} tickFormatter={(val) => new Intl.NumberFormat('en-IN', { notation: 'compact', compactDisplay: 'short' }).format(val)} />
-                                <Tooltip shared={false} cursor={{ fill: 'transparent' }} formatter={(value) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(value ?? 0))} />
+                                <YAxis orientation="left" stroke="#2563eb" width={60} tickFormatter={(val) => new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: 'short' }).format(val)} />
+                                <Tooltip shared={false} cursor={{ fill: 'transparent' }} formatter={(value) => formatCurrency(Number(value ?? 0), { maximumFractionDigits: 0 })} />
                                 <Legend />
                                 <Bar dataKey="A" name="Period A" fill="#2563eb" radius={[4, 4, 0, 0]} barSize={60} />
                                 <Bar dataKey="B" name="Period B" fill="#94a3b8" radius={[4, 4, 0, 0]} barSize={60} />
@@ -420,7 +424,7 @@ export default function ComparisonPage() {
                             <BarChart data={[chartData.barData[1]]} margin={{ top: 20, right: 20, left: 20, bottom: 5 }}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                                 <XAxis dataKey="name" tick={false} />
-                                <YAxis orientation="left" stroke="#16a34a" width={60} tickFormatter={(val) => new Intl.NumberFormat('en-IN', { notation: 'compact', compactDisplay: 'short' }).format(val)} />
+                                <YAxis orientation="left" stroke="#16a34a" width={60} tickFormatter={(val) => new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: 'short' }).format(val)} />
                                 <Tooltip shared={false} cursor={{ fill: 'transparent' }} />
                                 <Legend />
                                 <Bar dataKey="A" name="Period A" fill="#16a34a" radius={[4, 4, 0, 0]} barSize={60} />
@@ -621,6 +625,7 @@ function ComparisonTable({ type, dataA, dataB, formatValue }: {
 }
 
 function AIInsights({ metrics }: { metrics: ComparisonMetric[] }) {
+    const { formatCurrency } = useCurrency();
     if (!metrics) return null;
 
     const revenue = metrics.find(m => m.label === 'Total Revenue');
@@ -641,8 +646,8 @@ function AIInsights({ metrics }: { metrics: ComparisonMetric[] }) {
                     <h3 className="font-semibold text-lg">Performance Insight</h3>
                     <p className="text-muted-foreground">
                         Your revenue {direction} by <span className={`font-bold ${isPositive ? 'text-green-600' : 'text-red-600'}`}>{Math.abs(revenue.percentChange).toFixed(1)}%</span>
-                        (from {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(revenue.valueB)} to
-                        {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(revenue.valueA)}),
+                        (from {formatCurrency(revenue.valueB, { maximumFractionDigits: 0 })} to{' '}
+                        {formatCurrency(revenue.valueA, { maximumFractionDigits: 0 })}),
                         while transaction volume {sales.percentChange >= 0 ? 'grew' : 'shrank'} by {Math.abs(sales.percentChange).toFixed(1)}%.
                     </p>
                 </div>

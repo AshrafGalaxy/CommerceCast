@@ -14,6 +14,7 @@ import {
     type ChartConfig,
 } from '@/components/ui/chart';
 import type { ReactNode } from 'react';
+import { useCurrency, currencyMap } from '@/contexts/currency-context';
 
 const chartConfig = {
     value: {
@@ -35,6 +36,8 @@ type SalesByAgeProps = {
 };
 
 export function SalesByAge({ title, description, icon, data }: SalesByAgeProps) {
+    const { currency } = useCurrency();
+    const locale = currencyMap[currency]?.locale ?? 'en-IN';
     return (
         <Card>
             <CardHeader>
@@ -59,7 +62,7 @@ export function SalesByAge({ title, description, icon, data }: SalesByAgeProps) 
                                 tickLine={false}
                                 axisLine={false}
                                 tickMargin={8}
-                                tickFormatter={(value) => new Intl.NumberFormat('en-IN', { notation: 'compact', compactDisplay: 'short' }).format(value)}
+                                tickFormatter={(value) => new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: 'short' }).format(value)}
                                 label={{ value: 'Sales', angle: -90, position: 'insideLeft', offset: 0 }}
                             />
                             <Tooltip content={<ChartTooltipContent />} />

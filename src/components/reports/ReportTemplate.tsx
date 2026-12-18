@@ -2,6 +2,7 @@ import React from 'react';
 import { ReportData, ReportConfig } from '@/utils/report-engine';
 import { format } from 'date-fns';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LineChart, Line } from 'recharts';
+import { useCurrency } from '@/contexts/currency-context';
 
 interface ReportTemplateProps {
     data: ReportData;
@@ -10,6 +11,7 @@ interface ReportTemplateProps {
 
 export const ReportTemplate = React.forwardRef<HTMLDivElement, ReportTemplateProps>(({ data, config }, ref) => {
     const { title, dateRange } = config;
+    const { formatCurrency, symbol } = useCurrency();
 
     return (
         <div ref={ref} className="bg-white p-8 mx-auto text-slate-900" style={{ width: '210mm', minHeight: '297mm' }}>
@@ -46,7 +48,7 @@ export const ReportTemplate = React.forwardRef<HTMLDivElement, ReportTemplatePro
                             <div className="bg-slate-50 p-3 rounded border border-slate-100">
                                 <p className="text-[10px] text-slate-500 uppercase">Total Revenue</p>
                                 <p className="text-lg font-bold text-slate-900">
-                                    {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(data.sales.totalRevenue)}
+                                    {formatCurrency(data.sales.totalRevenue, { maximumFractionDigits: 0 })}
                                 </p>
                             </div>
                             <div className="bg-slate-50 p-3 rounded border border-slate-100">
@@ -71,7 +73,7 @@ export const ReportTemplate = React.forwardRef<HTMLDivElement, ReportTemplatePro
                                             <tr key={i} className="border-b border-slate-50 last:border-0">
                                                 <td className="p-1 truncate max-w-[80px]">{p.name}</td>
                                                 <td className="p-1 text-right font-medium">
-                                                    {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(p.revenue)}
+                                                    {formatCurrency(p.revenue, { maximumFractionDigits: 0 })}
                                                 </td>
                                             </tr>
                                         ))}
@@ -85,7 +87,7 @@ export const ReportTemplate = React.forwardRef<HTMLDivElement, ReportTemplatePro
                                     <LineChart data={data.sales.revenueTrend}>
                                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                                         <XAxis dataKey="date" tickFormatter={(d) => format(new Date(d), 'dd MMM')} fontSize={8} tickLine={false} axisLine={false} />
-                                        <YAxis tickFormatter={(val) => `₹${val / 1000}k`} fontSize={8} tickLine={false} axisLine={false} />
+                                        <YAxis tickFormatter={(val) => `${symbol}${(val / 1000).toFixed(0)}k`} fontSize={8} tickLine={false} axisLine={false} />
                                         <Line type="monotone" dataKey="value" stroke="#2563eb" strokeWidth={1.5} dot={false} />
                                     </LineChart>
                                 </ResponsiveContainer>
@@ -102,7 +104,7 @@ export const ReportTemplate = React.forwardRef<HTMLDivElement, ReportTemplatePro
                             <div className="bg-slate-50 p-3 rounded border border-slate-100">
                                 <p className="text-[10px] text-slate-500 uppercase">Stock Value</p>
                                 <p className="text-lg font-bold text-slate-900">
-                                    {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', compactDisplay: 'short', notation: 'compact' }).format(data.inventory.totalStockValue)}
+                                    {formatCurrency(data.inventory.totalStockValue, { compact: true })}
                                 </p>
                             </div>
                             <div className="bg-slate-50 p-3 rounded border border-slate-100">
@@ -169,7 +171,7 @@ export const ReportTemplate = React.forwardRef<HTMLDivElement, ReportTemplatePro
                                     <p className="text-[10px] text-indigo-500 uppercase">Predicted Revenue (Next Period)</p>
                                     <div className="flex items-end gap-2">
                                         <p className="text-2xl font-bold text-indigo-700">
-                                            {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(data.forecast.predictedRevenue)}
+                                            {formatCurrency(data.forecast.predictedRevenue, { maximumFractionDigits: 0 })}
                                         </p>
                                         {data.forecast.growthRate !== undefined && (
                                             <p className={`text-[10px] mb-1 font-medium ${data.forecast.growthRate >= 0 ? 'text-green-600' : 'text-red-600'}`}>

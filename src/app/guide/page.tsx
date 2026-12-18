@@ -7,8 +7,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 
-export const dynamic = 'force-dynamic';
-
 export default function GuidePage() {
     return (
         <div className="flex flex-col min-h-screen bg-background text-foreground">

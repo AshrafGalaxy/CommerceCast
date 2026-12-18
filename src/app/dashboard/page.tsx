@@ -6,6 +6,7 @@ import { SalesOverTime } from '@/components/dashboard/sales-over-time';
 import { RecentSales } from '@/components/dashboard/recent-sales';
 import { AIInsights } from '@/components/dashboard/ai-insights';
 import useLocalStorage from '@/hooks/use-local-storage';
+import { useCurrency } from '@/contexts/currency-context';
 import { salesData as defaultSalesData } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -137,19 +138,10 @@ function aggregateSalesByGeneric(data: SalesDataRow[], key: keyof SalesDataRow) 
 }
 
 
-function getRecentSales(data: SalesDataRow[]) {
+function getRecentSales(data: SalesDataRow[], formatCurrency: (amount: number) => string) {
   if (!data || data.length === 0) return [];
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  };
-
-  return data
+  return [...data]
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
     .slice(0, 500)
     .map((sale, index) => {
@@ -174,14 +166,7 @@ export default function DashboardPage() {
   const [salesStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
   const [dataSourceStatus, setDataSourceStatus] = useState<'sample' | 'synced'>('sample');
   const [companyName, setCompanyName] = useState<string | null>(null);
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  };
+  const { formatCurrency } = useCurrency();
 
   const [allData, setAllData] = useState<SalesDataRow[]>(defaultSalesDataRows);
   const [filteredData, setFilteredData] = useState<SalesDataRow[]>(defaultSalesDataRows);
@@ -332,7 +317,40 @@ export default function DashboardPage() {
   const salesByRegionData = useMemo(() => aggregateSalesByGeneric(filteredData, 'region'), [filteredData]);
   const salesBySubRegionData = useMemo(() => aggregateSalesByGeneric(filteredData, 'sub_region'), [filteredData]);
   const paymentMethodData = useMemo(() => aggregateSalesByGeneric(filteredData, 'payment_method'), [filteredData]);
-  const recentSales = useMemo(() => getRecentSales(filteredData), [filteredData]);
+  const recentSales = useMemo(() => getRecentSales(filteredData, formatCurrency), [filteredData, formatCurrency]);
+
+  const kpiTrends = useMemo(() => {
+    if (filteredData.length < 2) {
+      return {
+        revenue: 'Total revenue in selected range',
+        sales: 'Total units sold in selected range',
+        customers: 'Unique customers in selected range',
+      };
+    }
+    const sorted = [...filteredData].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    const mid = Math.floor(sorted.length / 2);
+    const prev = sorted.slice(0, mid);
+    const curr = sorted.slice(mid);
+
+    const prevRev = prev.reduce((s, r) => s + (r.revenue || 0), 0);
+    const currRev = curr.reduce((s, r) => s + (r.revenue || 0), 0);
+    const prevSales = prev.reduce((s, r) => s + (r.sales || 0), 0);
+    const currSales = curr.reduce((s, r) => s + (r.sales || 0), 0);
+    const prevCust = new Set(prev.map(r => r.customer_id).filter(id => id && id !== 'N/A')).size;
+    const currCust = new Set(curr.map(r => r.customer_id).filter(id => id && id !== 'N/A')).size;
+
+    const fmtPct = (c: number, p: number) => {
+      if (p <= 0) return 'No prior period baseline';
+      const pct = ((c - p) / p) * 100;
+      return `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}% vs prior half`;
+    };
+    const custDiff = currCust - prevCust;
+    return {
+      revenue: fmtPct(currRev, prevRev),
+      sales: fmtPct(currSales, prevSales),
+      customers: `${custDiff >= 0 ? '+' : ''}${custDiff} vs prior half`,
+    };
+  }, [filteredData]);
 
   const salesByGenderData = useMemo(() => aggregateSalesByGeneric(filteredData, 'customer_gender'), [filteredData]);
 
@@ -776,28 +794,28 @@ export default function DashboardPage() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
         <KpiCard
           title="Total Revenue"
-          value={`₹${(totalRevenue / 1000).toFixed(1)}k`}
-          description="+20.1% from last month"
+          value={formatCurrency(totalRevenue, { compact: true })}
+          description={kpiTrends.revenue}
           icon={<DollarSign className="h-4 w-4 text-muted-foreground" />}
           onClick={() => handleKPIClick('revenue')}
         />
         <KpiCard
           title="Total Sales"
           value={`+${totalSales.toLocaleString()}`}
-          description="+180.1% from last month"
+          description={kpiTrends.sales}
           icon={<ShoppingCart className="h-4 w-4 text-muted-foreground" />}
           onClick={() => handleKPIClick('sales')}
         />
         <KpiCard
           title="New Customers"
           value={`+${newCustomers.toLocaleString()}`}
-          description="+201 since last month"
+          description={kpiTrends.customers}
           icon={<Users className="h-4 w-4 text-muted-foreground" />}
           onClick={() => handleKPIClick('customers')}
         />
         <KpiCard
           title="Avg. Sale Value"
-          value={`₹${averageSaleValue.toFixed(2)}`}
+          value={formatCurrency(averageSaleValue)}
           description="Average value per transaction"
           icon={<TrendingUp className="h-4 w-4 text-muted-foreground" />}
           onClick={() => handleKPIClick('avg_sale')}

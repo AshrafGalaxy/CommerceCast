@@ -305,6 +305,7 @@ function LoginForm() {
 
                 <PasswordInput
                   id="password"
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required

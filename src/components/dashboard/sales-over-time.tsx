@@ -14,6 +14,7 @@ import {
   type ChartConfig,
 } from '@/components/ui/chart';
 import type { ReactNode } from 'react';
+import { useCurrency, currencyMap } from '@/contexts/currency-context';
 
 const chartConfig = {
   revenue: {
@@ -40,6 +41,8 @@ type SalesOverTimeProps = {
 };
 
 export function SalesOverTime({ title, description, icon, data }: SalesOverTimeProps) {
+  const { currency, formatCurrency } = useCurrency();
+  const locale = currencyMap[currency]?.locale ?? 'en-IN';
   return (
     <Card>
       <CardHeader>
@@ -66,7 +69,7 @@ export function SalesOverTime({ title, description, icon, data }: SalesOverTimeP
                   tickLine={false}
                   axisLine={false}
                   tickMargin={8}
-                  tickFormatter={(value) => new Intl.NumberFormat('en-IN', { notation: 'compact', compactDisplay: 'short' }).format(value)}
+                  tickFormatter={(value) => new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: 'short' }).format(value)}
                   label={{ value: 'Revenue', angle: -90, position: 'insideLeft', offset: 0 }}
                 />
                 <YAxis
@@ -80,7 +83,7 @@ export function SalesOverTime({ title, description, icon, data }: SalesOverTimeP
                 />
                 <Tooltip content={<ChartTooltipContent formatter={(value, name) => {
                   if (name === 'revenue') {
-                    return [`₹${Number(value).toLocaleString()}`, 'Revenue'];
+                    return [formatCurrency(Number(value)), 'Revenue'];
                   }
                   return [Number(value).toLocaleString(), 'Sales'];
                 }} />} />

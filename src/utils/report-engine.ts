@@ -1,4 +1,5 @@
-import { startOfMonth, endOfMonth, isWithinInterval, subMonths } from 'date-fns';
+import { isWithinInterval } from 'date-fns';
+import { formatCurrencyValue, type CurrencyCode } from '@/contexts/currency-context';
 
 // --- Types ---
 
@@ -8,6 +9,7 @@ export type ReportConfig = {
     sections: Record<ReportSection, boolean>;
     dateRange: { from: Date; to: Date };
     title: string;
+    currency?: CurrencyCode;
 };
 
 export type ReportData = {
@@ -149,7 +151,7 @@ export const generateReportData = (
     if (config.sections.executive_summary) {
         const lines = [];
         if (report.sales) {
-            lines.push(`Total revenue for the period was ${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(report.sales.totalRevenue)}.`);
+            lines.push(`Total revenue for the period was ${formatCurrencyValue(report.sales.totalRevenue, config.currency ?? 'INR')}.`);
             lines.push(`Top performing product was ${report.sales.topProducts[0]?.name || 'N/A'}.`);
         }
         if (report.comparison) {

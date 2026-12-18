@@ -307,6 +307,7 @@ function SignupForm() {
                 </Label>
                 <PasswordInput
                   id="password"
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required

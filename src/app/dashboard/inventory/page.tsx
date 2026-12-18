@@ -11,6 +11,8 @@ import useLocalStorage from '@/hooks/use-local-storage';
 import { SalesDataRow } from '../page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
+import Link from 'next/link';
+import { useCurrency } from '@/contexts/currency-context';
 
 type InventoryItem = {
     product_id: string;
@@ -38,16 +40,7 @@ export default function InventoryPage() {
     const [statusFilter, setStatusFilter] = useState('all');
     const [sortConfig, setSortConfig] = useState<{ key: keyof InventoryItem; direction: 'asc' | 'desc' } | null>(null);
     const [visibleCount, setVisibleCount] = useState(10);
-
-    // Helper to format currency (INR)
-    const formatCurrency = (amount: number) => {
-        return new Intl.NumberFormat('en-IN', {
-            style: 'currency',
-            currency: 'INR',
-            minimumFractionDigits: 0,
-            maximumFractionDigits: 2,
-        }).format(amount);
-    };
+    const { formatCurrency } = useCurrency();
 
     useEffect(() => {
         if (!salesStorage.currentData) return;
@@ -338,8 +331,17 @@ export default function InventoryPage() {
                                     ))
                                 ) : (
                                     <TableRow>
-                                        <TableCell colSpan={7} className="h-24 text-center">
-                                            No products found matching your filters.
+                                        <TableCell colSpan={7} className="h-32 text-center">
+                                            {!salesStorage.currentData ? (
+                                                <div className="flex flex-col items-center gap-3 py-4">
+                                                    <p className="text-muted-foreground">No dataset loaded yet. Upload a CSV or load the demo dataset to analyze inventory.</p>
+                                                    <Button asChild size="sm" className="rounded-md">
+                                                        <Link href="/dashboard/data-sources">Go to Data Sources</Link>
+                                                    </Button>
+                                                </div>
+                                            ) : (
+                                                'No products found matching your filters.'
+                                            )}
                                         </TableCell>
                                     </TableRow>
                                 )}

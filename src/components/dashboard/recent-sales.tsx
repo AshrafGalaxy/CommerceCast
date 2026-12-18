@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { useCurrency } from '@/contexts/currency-context';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -42,14 +43,7 @@ type RecentSalesProps = {
 };
 
 export function RecentSales({ title, description, data }: RecentSalesProps) {
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  };
+  const { formatCurrency } = useCurrency();
   const [limit, setLimit] = useState(5);
   const [viewAllLimit, setViewAllLimit] = useState(50);
   const [isViewAllOpen, setIsViewAllOpen] = useState(false);

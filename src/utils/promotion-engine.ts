@@ -86,7 +86,9 @@ export function calculatePromotionMetrics(
     // Calculate Total Forecast (Next 30 days)
     let totalForecast30d = 0;
     if (Array.isArray(forecastData)) {
-        totalForecast30d = forecastData.slice(0, 30).reduce((sum, day) => sum + (day.yhat || 0), 0);
+        totalForecast30d = forecastData
+            .slice(0, 30)
+            .reduce((sum, day) => sum + Number(day.yhat ?? day.predicted_sales ?? 0), 0);
     }
 
     inventory.forEach(item => {
@@ -178,19 +180,22 @@ export function generatePromotionCards(metrics: PromotionMetric[]): PromotionCar
         });
     }
 
-    // 3. Seasonal (Mocked for now, as we need date context)
-    // In real life, check if current month matches a known season
+    // 3. Seasonal opportunity for Q4 peak months based on top-velocity products
     const currentMonth = new Date().getMonth();
-    if (currentMonth >= 9) { // Oct-Dec
+    if (currentMonth >= 9 && metrics.length > 0) {
+        const seasonalTop = [...metrics]
+            .sort((a, b) => b.daily_velocity - a.daily_velocity)
+            .slice(0, 5)
+            .map(p => p.product_id);
         cards.push({
             type: 'Seasonal',
             title: 'Seasonal Opportunity',
-            target: 'Festival Season',
-            reason: 'Historical data shows +65% lift during this period.',
+            target: `Top ${seasonalTop.length} Q4 products`,
+            reason: 'Peak Q4 retail window typically drives higher basket sizes.',
             suggested_action: 'Bundle offers on top items',
             expected_impact: 'Maximize share of wallet during peak season.',
-            confidence: 92,
-            products: []
+            confidence: 85,
+            products: seasonalTop
         });
     }
 

@@ -211,7 +211,7 @@ export function OverviewMock({ activeKpi, dateActive, extractHovered, showToolti
             </div>
           </div>
           
-          <div className="flex-1 relative w-full mt-2 z-10 overflow-hidden rounded-b-xl">
+          <div className="flex-1 relative w-full mt-2 z-10 overflow-hidden rounded-b-lg">
             {/* Grid Lines */}
             <div className="absolute inset-0 flex flex-col justify-between opacity-10 pointer-events-none">
               {[0, 1, 2, 3].map(i => (
