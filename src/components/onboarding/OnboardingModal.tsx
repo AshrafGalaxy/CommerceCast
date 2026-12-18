@@ -15,8 +15,6 @@ import {
   ArrowLeft,
   X,
   FileSpreadsheet,
-  Layers,
-  Zap,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -89,7 +87,6 @@ const GOALS = [
 
 // Generates rich 90-day realistic sample retail dataset CSV
 function generateSampleCSV(storeName: string): string {
-  const categories = ['Electronics', 'Apparel', 'Home & Living', 'Accessories'];
   const products = [
     { name: 'Ultra-Comfort Wool Hoodie', sku: 'APP-101', cat: 'Apparel', price: 85, cost: 32 },
     { name: 'AeroNoise Pro Headphones', sku: 'ELE-202', cat: 'Electronics', price: 199, cost: 78 },

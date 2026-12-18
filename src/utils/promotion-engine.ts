@@ -18,13 +18,13 @@ export type SalesRecord = {
     product_id?: string;
     product_category?: string;
     product_sub_category?: string;
-    [key: string]: any;
+    [key: string]: unknown;
 };
 
 export function calculatePromotionMetrics(
     historicalData: SalesRecord[],
     inventory: { product_id: string; quantity: number }[],
-    forecastData: any[]
+    forecastData: Array<{ yhat?: number; predicted_sales?: number }>
 ): PromotionMetric[] {
     const metrics: PromotionMetric[] = [];
 
@@ -47,8 +47,8 @@ export function calculatePromotionMetrics(
     historicalData.forEach(record => {
         if (record.product_id && !productInfo[record.product_id]) {
             productInfo[record.product_id] = {
-                category: record.product_category || record.category,
-                subcategory: record.product_sub_category || record.sub_category || record.subcategory
+                category: record.product_category || (record.category ? String(record.category) : undefined),
+                subcategory: record.product_sub_category || (record.sub_category ? String(record.sub_category) : record.subcategory ? String(record.subcategory) : undefined)
             };
         }
     });
@@ -62,22 +62,6 @@ export function calculatePromotionMetrics(
         }
         productVelocity[record.product_id] += qty;
     });
-
-    // 2. Calculate Forecasted Demand per product
-    const productForecast: Record<string, number> = {};
-    if (Array.isArray(forecastData)) {
-        forecastData.forEach(record => {
-            // Forecast data might be aggregate or per product. 
-            // If aggregate, we can't split by product easily without more info.
-            // Assuming forecastData might have product_id if generated per product, 
-            // OR we use historical split to distribute aggregate forecast.
-            // For this MVP, let's assume forecast is aggregate and we distribute based on historical velocity share.
-
-            // Actually, the current forecast output is just {ds, yhat}. It's aggregate.
-            // We need to split it.
-            // Strategy: Calculate total velocity, get product share, apply to total forecast.
-        });
-    }
 
     // Calculate Total Velocity for Share
     let totalVelocity = 0;

@@ -1,18 +1,15 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
-import { Upload, FileText, Plus, X, ArrowRight, TrendingUp, TrendingDown, Minus, Calendar, RefreshCw } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { TrendingUp, TrendingDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import Link from 'next/link';
 import { useCurrency, currencyMap } from '@/contexts/currency-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import useLocalStorage from '@/hooks/use-local-storage';
-import { format, subMonths, startOfMonth, endOfMonth, isWithinInterval, parseISO } from 'date-fns';
+import { subMonths, startOfMonth, endOfMonth, isWithinInterval } from 'date-fns';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { DateRange } from 'react-day-picker';
 import {
@@ -38,12 +35,12 @@ type SalesDataRow = {
     product_id: string;
     product_category: string;
     region: string;
-    [key: string]: any;
+    [key: string]: unknown;
 };
 
 type SalesDataStorage = {
     currentData: string;
-    history: any[];
+    history: unknown[];
 };
 
 type ComparisonMetric = {
@@ -95,14 +92,10 @@ export default function ComparisonPage() {
     const [externalName, setExternalName] = useState<string>('Competitor');
 
     // Main Data
-    const [mainData, setMainData] = useState<SalesDataRow[]>([]);
-
-    // Load Main Data
-    useEffect(() => {
-        if (salesStorage.currentData) {
-            setMainData(parseCsv(salesStorage.currentData));
-        }
-    }, [salesStorage]);
+    const mainData = useMemo(
+        () => (salesStorage.currentData ? parseCsv(salesStorage.currentData) : []),
+        [salesStorage.currentData]
+    );
 
     // Handle External File Upload
     const handleExternalUpload = (e: React.ChangeEvent<HTMLInputElement>) => {

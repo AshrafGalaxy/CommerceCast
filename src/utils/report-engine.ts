@@ -46,10 +46,10 @@ export type ReportData = {
 // --- Aggregation Logic ---
 
 export const generateReportData = (
-    salesData: any[],
-    inventoryData: any[],
-    promoData: any[],
-    forecastData: any[],
+    salesData: Array<{ date: string; revenue?: number; sales?: number; product_id?: string; product_category?: string; product_name?: string }>,
+    inventoryData: Array<{ stock_level?: number; unit_cost?: number; unit_price?: number; reorder_point?: number; product_id?: string; product_name?: string }>,
+    promoData: Array<{ lift?: number; revenue?: number }>,
+    forecastData: Array<{ yhat?: number }>,
     config: ReportConfig
 ): ReportData => {
     const { from, to } = config.dateRange;
@@ -64,8 +64,9 @@ export const generateReportData = (
         // Group by product for top products
         const productMap = new Map<string, number>();
         filteredSales.forEach(d => {
-            const current = productMap.get(d.product_id) || 0;
-            productMap.set(d.product_id, current + (Number(d.revenue) || 0));
+            const pid = d.product_id || d.product_name || 'Unknown';
+            const current = productMap.get(pid) || 0;
+            productMap.set(pid, current + (Number(d.revenue) || 0));
         });
         const topProducts = Array.from(productMap.entries())
             .map(([name, revenue]) => ({ name, revenue }))
@@ -95,7 +96,7 @@ export const generateReportData = (
             .filter(d => (Number(d.stock_level) || 0) < (Number(d.reorder_point) || 10))
             .sort((a, b) => (Number(a.stock_level) || 0) - (Number(b.stock_level) || 0))
             .slice(0, 5)
-            .map(d => ({ name: d.product_name || d.product_id, stock: Number(d.stock_level) || 0 }));
+            .map(d => ({ name: d.product_name || d.product_id || 'Unknown', stock: Number(d.stock_level) || 0 }));
 
         report.inventory = { totalStockValue, lowStockCount, outOfStockCount, topLowStock };
     }

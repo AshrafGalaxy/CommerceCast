@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { AlertTriangle, Package, AlertCircle, TrendingUp, Search, ArrowUpDown, ArrowUp, ArrowDown, ChevronDown } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -8,7 +8,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { parseCommerceCsv } from '@/lib/csv-parser';
 import useLocalStorage from '@/hooks/use-local-storage';
-import { SalesDataRow } from '../page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -30,23 +29,22 @@ type InventoryItem = {
 
 type SalesDataStorage = {
     currentData: string;
-    history: any[];
+    history: unknown[];
 };
 
 export default function InventoryPage() {
     const [salesStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
-    const [inventoryData, setInventoryData] = useState<InventoryItem[]>([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
     const [sortConfig, setSortConfig] = useState<{ key: keyof InventoryItem; direction: 'asc' | 'desc' } | null>(null);
     const [visibleCount, setVisibleCount] = useState(10);
     const { formatCurrency } = useCurrency();
 
-    useEffect(() => {
-        if (!salesStorage.currentData) return;
+    const inventoryData = useMemo<InventoryItem[]>(() => {
+        if (!salesStorage.currentData) return [];
 
         const { rows } = parseCommerceCsv(salesStorage.currentData);
-        if (rows.length === 0) return;
+        if (rows.length === 0) return [];
 
         const productMap = new Map<string, {
             stock: number;
@@ -127,9 +125,8 @@ export default function InventoryPage() {
             };
         });
 
-        setInventoryData(items);
-
-    }, [salesStorage]);
+        return items;
+    }, [salesStorage.currentData]);
 
     const filteredItems = useMemo(() => {
         const items = inventoryData.filter(item => {

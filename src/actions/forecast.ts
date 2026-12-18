@@ -19,7 +19,14 @@ function getApiUrl(): string {
     return process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
 }
 
-export async function getPythonForecast(model: string, salesData: any[], periods: number): Promise<ForecastData[]> {
+type SalesInputRow = {
+    date: string;
+    sales?: number | string;
+    promotion_id?: string | number | null;
+    stock_level?: number | string;
+};
+
+export async function getPythonForecast(model: string, salesData: SalesInputRow[], periods: number): Promise<ForecastData[]> {
     const apiUrl = getApiUrl();
     try {
         const response = await fetch(`${apiUrl}/forecast`, {
@@ -28,9 +35,9 @@ export async function getPythonForecast(model: string, salesData: any[], periods
             body: JSON.stringify({
                 data: salesData.map(d => ({
                     ds: d.date,
-                    y: typeof d.sales === 'number' ? d.sales : parseFloat(d.sales) || 0,
+                    y: typeof d.sales === 'number' ? d.sales : parseFloat(String(d.sales ?? '')) || 0,
                     promotion_id: d.promotion_id ? String(d.promotion_id) : null,
-                    stock_level: typeof d.stock_level === 'number' ? d.stock_level : (parseFloat(d.stock_level) || 0)
+                    stock_level: typeof d.stock_level === 'number' ? d.stock_level : (parseFloat(String(d.stock_level ?? '')) || 0)
                 })),
                 periods,
                 model,
@@ -44,10 +51,10 @@ export async function getPythonForecast(model: string, salesData: any[], periods
         }
 
         return response.json();
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const msg = error instanceof Error ? error.message : String(error);
         console.error("Forecast error:", error);
-        // Return empty array or rethrow depending on how we want to handle it in UI
-        throw new Error(`Failed to fetch forecast: ${error.message}`);
+        throw new Error(`Failed to fetch forecast: ${msg}`);
     }
 }
 
@@ -67,7 +74,7 @@ export type ComparisonResult = {
     };
 };
 
-export async function compareModels(models: string[], salesData: any[], periods: number): Promise<ComparisonResult> {
+export async function compareModels(models: string[], salesData: SalesInputRow[], periods: number): Promise<ComparisonResult> {
     const apiUrl = getApiUrl();
     try {
         const response = await fetch(`${apiUrl}/compare`, {
@@ -76,7 +83,7 @@ export async function compareModels(models: string[], salesData: any[], periods:
             body: JSON.stringify({
                 data: salesData.map(d => ({
                     ds: d.date,
-                    y: typeof d.sales === 'number' ? d.sales : parseFloat(d.sales) || 0
+                    y: typeof d.sales === 'number' ? d.sales : parseFloat(String(d.sales ?? '')) || 0
                 })),
                 periods,
                 models,
@@ -90,8 +97,9 @@ export async function compareModels(models: string[], salesData: any[], periods:
         }
 
         return response.json();
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const msg = error instanceof Error ? error.message : String(error);
         console.error("Comparison error:", error);
-        throw new Error(`Failed to compare models: ${error.message}`);
+        throw new Error(`Failed to compare models: ${msg}`);
     }
 }

@@ -3,12 +3,11 @@
 import { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   ArrowLeft,
   Loader2,
   TrendingUp,
-  ShieldCheck,
 } from 'lucide-react';
 import { useAuth, useUser } from '@/firebase';
 import { setPersistence, browserLocalPersistence, browserSessionPersistence } from 'firebase/auth';
@@ -61,16 +60,6 @@ function GoogleIcon({ className = 'w-4 h-4' }: { className?: string }) {
   );
 }
 
-function LockSecurityIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 20 20" fill="none">
-      <rect x="4" y="8" width="12" height="10" rx="3" fill="#3B82F6" fillOpacity="0.2" stroke="#3B82F6" strokeWidth="1.5" />
-      <path d="M7 8V5.5C7 3.567 8.343 2 10 2C11.657 2 13 3.567 13 5.5V8" stroke="#60A5FA" strokeWidth="1.5" strokeLinecap="round" />
-      <circle cx="10" cy="13" r="1.5" fill="#3B82F6" />
-    </svg>
-  );
-}
-
 function GoldStarIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 20 20" fill="none">
@@ -89,7 +78,6 @@ function GoldStarIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
 }
 
 function LoginForm() {
-  const router = useRouter();
   const auth = useAuth();
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
@@ -147,13 +135,14 @@ function LoginForm() {
       setIsGoogleLoading(true);
       await setPersistence(auth, rememberMe ? browserLocalPersistence : browserSessionPersistence);
       await initiateGoogleSignIn(auth);
-    } catch (error: any) {
+    } catch (error: unknown) {
       setIsGoogleLoading(false);
-      if (error.code !== 'auth/popup-closed-by-user' && error.code !== 'auth/cancelled-popup-request') {
+      const err = error as { code?: string; message?: string };
+      if (err.code !== 'auth/popup-closed-by-user' && err.code !== 'auth/cancelled-popup-request') {
         toast({
           variant: 'destructive',
           title: 'Google Sign-In Failed',
-          description: error.message || 'Unable to authenticate with Google.',
+          description: err.message || 'Unable to authenticate with Google.',
         });
       }
     }

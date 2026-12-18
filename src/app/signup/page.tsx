@@ -3,7 +3,7 @@
 import { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   ArrowLeft,
   Loader2,
@@ -46,24 +46,6 @@ function GoogleIcon({ className = 'w-4 h-4' }: { className?: string }) {
         fill="#EA4335"
         d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
       />
-    </svg>
-  );
-}
-
-function DiamondSparkleIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 20 20" fill="none">
-      <defs>
-        <linearGradient id="sparkle-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#34D399" />
-          <stop offset="100%" stopColor="#059669" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M10 2L12.4 7.6L18 10L12.4 12.4L10 18L7.6 12.4L2 10L7.6 7.6L10 2Z"
-        fill="url(#sparkle-grad)"
-      />
-      <circle cx="10" cy="10" r="1.5" fill="#FFFFFF" />
     </svg>
   );
 }
@@ -121,7 +103,6 @@ function CheckmarkIcon({ className = 'w-3 h-3' }: { className?: string }) {
 }
 
 function SignupForm() {
-  const router = useRouter();
   const auth = useAuth();
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
@@ -206,13 +187,14 @@ function SignupForm() {
     try {
       setIsGoogleLoading(true);
       await initiateGoogleSignIn(auth);
-    } catch (error: any) {
+    } catch (error: unknown) {
       setIsGoogleLoading(false);
-      if (error.code !== 'auth/popup-closed-by-user' && error.code !== 'auth/cancelled-popup-request') {
+      const err = error as { code?: string; message?: string };
+      if (err.code !== 'auth/popup-closed-by-user' && err.code !== 'auth/cancelled-popup-request') {
         toast({
           variant: 'destructive',
           title: 'Google Sign-Up Failed',
-          description: error.message || 'Unable to authenticate with Google.',
+          description: err.message || 'Unable to authenticate with Google.',
         });
       }
     }

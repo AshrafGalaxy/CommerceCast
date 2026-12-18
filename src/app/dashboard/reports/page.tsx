@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -11,10 +11,10 @@ import { useToast } from '@/hooks/use-toast';
 import useLocalStorage from '@/hooks/use-local-storage';
 import { ReportTemplate } from '@/components/reports/ReportTemplate';
 import { ExportActions } from '@/components/reports/ExportActions';
-import { generateReportData, ReportConfig, ReportSection } from '@/utils/report-engine';
+import { generateReportData, ReportSection } from '@/utils/report-engine';
 import { parseCommerceCsv } from '@/lib/csv-parser';
 import { useCurrency } from '@/contexts/currency-context';
-import { FileText, Download, Printer, Loader2 } from 'lucide-react';
+import { FileText, Loader2 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import jsPDF from 'jspdf';
 
@@ -23,11 +23,11 @@ import { DateRange } from 'react-day-picker';
 export default function ReportsPage() {
   const { toast } = useToast();
   const { currency } = useCurrency();
-  const [salesStorage] = useLocalStorage<any>('sales-data', { currentData: '', history: [] });
+  const [salesStorage] = useLocalStorage<{ currentData: string; history: unknown[] }>('sales-data', { currentData: '', history: [] });
   // Inventory is stored as 'inventory-data' which is an array of items
-  const [inventoryStorage] = useLocalStorage<any>('inventory-data', []);
-  const [forecastStorage] = useLocalStorage<any>('forecast-data', { forecastData: '' });
-  const [pastPromotions] = useLocalStorage<any[]>('past-promotions', []);
+  const [inventoryStorage] = useLocalStorage<Record<string, unknown>[]>('inventory-data', []);
+  const [forecastStorage] = useLocalStorage<{ forecastData: string }>('forecast-data', { forecastData: '' });
+  const [pastPromotions] = useLocalStorage<{ revenue_lift?: number }[]>('past-promotions', []);
 
   // --- State ---
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
@@ -111,7 +111,7 @@ export default function ReportsPage() {
         currency,
       }
     );
-  }, [salesStorage, inventoryStorage, forecastStorage, pastPromotions, sections, dateRange]);
+  }, [salesStorage, inventoryStorage, forecastStorage, pastPromotions, sections, dateRange, currency]);
 
   // --- Handlers ---
   const toggleSection = (section: ReportSection) => {

@@ -1,8 +1,8 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
-import { Bot, Loader2, Database, Wand2, Gift, AreaChart, TrendingUp, AlertTriangle, Calendar, Users, Calculator, CheckCircle, ArrowRight, RefreshCw, UploadCloud, Download } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { Bot, Loader2, Gift, TrendingUp, AlertTriangle, Users, Calculator, CheckCircle, ArrowRight, RefreshCw, Download, UploadCloud } from 'lucide-react';
 import Link from 'next/link';
 import { calculatePromotionMetrics, generatePromotionCards, type PromotionMetric, type SalesRecord, type PromotionCard } from '@/utils/promotion-engine';
 import { useCurrency } from '@/contexts/currency-context';
@@ -16,18 +16,14 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import useLocalStorage from '@/hooks/use-local-storage';
 import { useToast } from '@/hooks/use-toast';
 import { parseCommerceCsv } from '@/lib/csv-parser';
-import { Textarea } from '@/components/ui/textarea';
-import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Slider } from '@/components/ui/slider';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { ScrollArea } from '@/components/ui/scroll-area';
 
 type SalesDataStorage = {
   currentData: string;
-  history: any[];
+  history: unknown[];
 };
 
 type ForecastDataStorage = {
@@ -51,16 +47,16 @@ function parseCsv(csv: string): SalesRecord[] {
 export default function PromotionsPage() {
   const { toast } = useToast();
   const [salesStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
-  const [forecastStorage, setForecastStorage] = useLocalStorage<ForecastDataStorage>('forecast-data', { forecastData: '' });
+  const [forecastStorage] = useLocalStorage<ForecastDataStorage>('forecast-data', { forecastData: '' });
   const [pastPromotions, setPastPromotions] = useLocalStorage<PastPromotion[]>('past-promotions', []);
 
-  const [historicalSalesData, setHistoricalSalesData] = useState('');
-  const [forecastData, setForecastData] = useState('');
+  const [manualSalesOverride, setManualSalesOverride] = useState<string | null>(null);
+  const [manualForecastOverride, setManualForecastOverride] = useState<string | null>(null);
+  const historicalSalesData = manualSalesOverride ?? salesStorage.currentData ?? '';
+  const forecastData = manualForecastOverride ?? forecastStorage.forecastData ?? '';
 
   const [isLoading, setIsLoading] = useState(false);
   const [selectedKPI, setSelectedKPI] = useState<string | null>(null);
-  const [promotionMetrics, setPromotionMetrics] = useState<PromotionMetric[]>([]);
-  const [promotionCards, setPromotionCards] = useState<PromotionCard[]>([]);
 
   // Builder State
   const [builderStep, setBuilderStep] = useState(1);
@@ -69,17 +65,6 @@ export default function PromotionsPage() {
   const [discountType, setDiscountType] = useState('percentage');
   const [discountValue, setDiscountValue] = useState(20);
   const [duration, setDuration] = useState(7);
-  const [simulationResult, setSimulationResult] = useState<SimulationOutput | null>(null);
-
-  useEffect(() => {
-    if (salesStorage.currentData) {
-      setHistoricalSalesData(salesStorage.currentData);
-    }
-
-    if (forecastStorage.forecastData) {
-      setForecastData(forecastStorage.forecastData);
-    }
-  }, [salesStorage, forecastStorage]);
 
   const kpiMetrics = useMemo(() => {
     if (pastPromotions.length === 0) return { total: 0, lift: 0, best: 'N/A', roi: 0 };
@@ -107,12 +92,12 @@ export default function PromotionsPage() {
       const savedSales = window.localStorage.getItem('sales-data');
       if (savedSales) {
         const parsed = JSON.parse(savedSales);
-        if (parsed?.currentData) setHistoricalSalesData(parsed.currentData);
+        if (parsed?.currentData) setManualSalesOverride(parsed.currentData);
       }
       const savedForecast = window.localStorage.getItem('forecast-data');
       if (savedForecast) {
         const parsed = JSON.parse(savedForecast);
-        if (parsed?.forecastData) setForecastData(parsed.forecastData);
+        if (parsed?.forecastData) setManualForecastOverride(parsed.forecastData);
       }
       toast({ title: 'Data Refreshed', description: 'Reloaded latest sales and forecast data.' });
     } catch {
@@ -122,31 +107,25 @@ export default function PromotionsPage() {
     }
   };
 
-  // Run Engine
-  useEffect(() => {
-    if (!historicalSalesData) return;
+  const { promotionMetrics, promotionCards } = useMemo<{
+    promotionMetrics: PromotionMetric[];
+    promotionCards: PromotionCard[];
+  }>(() => {
+    if (!historicalSalesData) return { promotionMetrics: [], promotionCards: [] };
 
     try {
       const parsedSales = parseCsv(historicalSalesData);
-
-      // Auto-extract inventory from sales data
-      // We look for the LATEST record for each product to get the most recent stock level
-      // If stock_level is missing, we default to 0 (Safe Fallback)
       const productMap = new Map<string, number>();
 
       parsedSales.forEach(r => {
         if (r.product_id) {
-          // If record has explicit stock_level, use it. 
-          // Otherwise, we can't really know. For now, default to 0 if not found.
-          // But wait, if we default to 0, everything becomes "Low Stock".
-          // Let's try to find a 'stock_level' or 'stock' field.
-          const stock = r.stock_level !== undefined ? parseFloat(r.stock_level) :
-            r.stock !== undefined ? parseFloat(r.stock) : undefined;
+          const stock = r.stock_level !== undefined ? parseFloat(String(r.stock_level)) :
+            r.stock !== undefined ? parseFloat(String(r.stock)) : undefined;
 
-          if (stock !== undefined) {
+          if (stock !== undefined && !Number.isNaN(stock)) {
             productMap.set(r.product_id, stock);
           } else if (!productMap.has(r.product_id)) {
-            productMap.set(r.product_id, 0); // Default if never found
+            productMap.set(r.product_id, 0);
           }
         }
       });
@@ -158,12 +137,14 @@ export default function PromotionsPage() {
       }));
 
       const parsedForecast = forecastData ? JSON.parse(forecastData) : [];
-
       const metrics = calculatePromotionMetrics(parsedSales, inferredInventory, parsedForecast);
-      setPromotionMetrics(metrics);
-      setPromotionCards(generatePromotionCards(metrics));
+      return {
+        promotionMetrics: metrics,
+        promotionCards: generatePromotionCards(metrics),
+      };
     } catch (e) {
       console.error("Error calculating metrics:", e);
+      return { promotionMetrics: [], promotionCards: [] };
     }
   }, [historicalSalesData, forecastData]);
 
@@ -185,24 +166,21 @@ export default function PromotionsPage() {
     return map;
   }, [historicalSalesData]);
 
-  // Run Simulation when inputs change
-  useEffect(() => {
-    if (selectedProducts.length > 0) {
-      const productsForSim = promotionMetrics
-        .filter(m => selectedProducts.includes(m.product_id))
-        .map(m => ({
-          id: m.product_id,
-          price: productPriceMap.get(m.product_id) ?? 100,
-          baseline_daily_sales: m.daily_velocity
-        }));
+  const simulationResult = useMemo<SimulationOutput | null>(() => {
+    if (selectedProducts.length === 0) return null;
+    const productsForSim = promotionMetrics
+      .filter(m => selectedProducts.includes(m.product_id))
+      .map(m => ({
+        id: m.product_id,
+        price: productPriceMap.get(m.product_id) ?? 100,
+        baseline_daily_sales: m.daily_velocity
+      }));
 
-      const result = simulatePromotion({
-        products: productsForSim,
-        discount_percent: discountValue,
-        duration_days: duration
-      });
-      setSimulationResult(result);
-    }
+    return simulatePromotion({
+      products: productsForSim,
+      discount_percent: discountValue,
+      duration_days: duration
+    });
   }, [selectedProducts, discountValue, duration, promotionMetrics, productPriceMap]);
 
   const handleLaunch = () => {

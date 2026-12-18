@@ -24,8 +24,6 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useTheme } from '@/contexts/theme-context';
 
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-
 export default function SettingsPage() {
     const { toast } = useToast();
     const auth = useAuth();
@@ -74,12 +72,13 @@ export default function SettingsPage() {
             setNewPassword('');
             setConfirmPassword('');
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const errCode = (error as { code?: string })?.code;
             console.error("Password change error:", error);
             let description = 'An unexpected error occurred.';
-            if (error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
+            if (errCode === 'auth/wrong-password' || errCode === 'auth/invalid-credential') {
                 description = 'The current password you entered is incorrect. Please try again.';
-            } else if (error.code === 'auth/too-many-requests') {
+            } else if (errCode === 'auth/too-many-requests') {
                 description = 'Too many attempts. Please try again later.';
             }
             toast({
