@@ -458,57 +458,52 @@ export default function ComparisonPage() {
                 payload,
             }: {
                 active?: boolean;
-                payload?: ReadonlyArray<{ payload?: { A: number; B: number } }>;
+                payload?: ReadonlyArray<{
+                    dataKey?: unknown;
+                    value?: unknown;
+                    payload?: { A: number; B: number };
+                }>;
             }) {
                 if (!active || !payload || payload.length === 0) return null;
-                const row = payload[0]?.payload;
+                const item = payload[0];
+                const row = item?.payload;
                 if (!row) return null;
-                const pct = row.B !== 0 ? ((row.A - row.B) / row.B) * 100 : row.A > 0 ? 100 : 0;
+                const isPeriodA = item.dataKey === 'A';
                 const labelB = comparisonMode === 'internal' ? 'Period B' : externalName;
+                const activeLabel = isPeriodA ? 'Period A' : labelB;
+                const activeDays = isPeriodA ? aDays : bDays;
+                const activeRange = isPeriodA ? periodARangeLabel : periodBRangeLabel;
+                const activeVal = isPeriodA ? row.A : row.B;
+                const activeColor = isPeriodA ? colorA : '#94a3b8';
+                const pctVsB = row.B !== 0 ? ((row.A - row.B) / row.B) * 100 : row.A > 0 ? 100 : 0;
+
                 return (
-                    <div className="rounded-lg border border-border/70 bg-popover px-3 py-2.5 text-xs shadow-md space-y-2 min-w-[240px]">
+                    <div className="rounded-lg border border-border/70 bg-popover px-3 py-2.5 text-xs shadow-md space-y-1.5 min-w-[210px]">
                         <div className="flex items-center justify-between gap-3">
-                            <span className="font-semibold text-foreground">{chartTitle}</span>
-                            <span
-                                className={cn(
-                                    'font-semibold tabular-nums',
-                                    pct >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'
-                                )}
-                            >
-                                {pct > 0 ? '+' : ''}
-                                {pct.toFixed(1)}%
+                            <span className="flex items-center gap-1.5 font-semibold text-foreground">
+                                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: activeColor }} />
+                                {activeLabel} ({activeDays}d)
                             </span>
+                            {isPeriodA && (
+                                <span
+                                    className={cn(
+                                        'font-semibold tabular-nums',
+                                        pctVsB >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'
+                                    )}
+                                >
+                                    {pctVsB > 0 ? '+' : ''}
+                                    {pctVsB.toFixed(1)}%
+                                </span>
+                            )}
                         </div>
-                        <div className="space-y-1.5">
-                            <div className="flex items-start justify-between gap-4">
-                                <div className="space-y-0.5">
-                                    <span className="flex items-center gap-1.5 font-medium text-foreground">
-                                        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: colorA }} />
-                                        Period A ({aDays}d)
-                                    </span>
-                                    <p className="text-[11px] text-muted-foreground pl-3.5">{periodARangeLabel}</p>
-                                </div>
-                                <div className="text-right tabular-nums">
-                                    <p className="font-semibold text-foreground">{formatValue(row.A, fmt)}</p>
-                                    <p className="text-[11px] text-muted-foreground">
-                                        {formatValue(row.A / Math.max(1, aDays), fmt)}/d
-                                    </p>
-                                </div>
-                            </div>
-                            <div className="flex items-start justify-between gap-4">
-                                <div className="space-y-0.5">
-                                    <span className="flex items-center gap-1.5 font-medium text-foreground">
-                                        <span className="h-2 w-2 rounded-full bg-[#94a3b8]" />
-                                        {labelB} ({bDays}d)
-                                    </span>
-                                    <p className="text-[11px] text-muted-foreground pl-3.5">{periodBRangeLabel}</p>
-                                </div>
-                                <div className="text-right tabular-nums">
-                                    <p className="font-semibold text-foreground">{formatValue(row.B, fmt)}</p>
-                                    <p className="text-[11px] text-muted-foreground">
-                                        {formatValue(row.B / Math.max(1, bDays), fmt)}/d
-                                    </p>
-                                </div>
+                        <p className="text-[11px] text-muted-foreground">{activeRange}</p>
+                        <div className="flex items-baseline justify-between gap-4 pt-1 border-t border-border/50 tabular-nums">
+                            <span className="text-muted-foreground">{chartTitle}</span>
+                            <div className="text-right">
+                                <span className="font-semibold text-foreground">{formatValue(activeVal, fmt)}</span>
+                                <span className="text-[11px] text-muted-foreground ml-1.5">
+                                    ({formatValue(activeVal / Math.max(1, activeDays), fmt)}/d)
+                                </span>
                             </div>
                         </div>
                     </div>
@@ -926,7 +921,7 @@ export default function ComparisonPage() {
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                                 <XAxis dataKey="name" tick={false} axisLine={false} tickLine={false} />
                                 <YAxis orientation="left" stroke="#2563eb" width={60} axisLine={false} tickLine={false} tickFormatter={(val) => new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: 'short' }).format(val)} />
-                                <Tooltip cursor={{ fill: 'transparent' }} content={renderBarTooltip('Total Revenue', 'currency', '#2563eb')} />
+                                <Tooltip shared={false} cursor={{ fill: 'transparent' }} content={renderBarTooltip('Total Revenue', 'currency', '#2563eb')} />
                                 <Legend verticalAlign="top" align="right" height={32} iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
                                 <Bar dataKey="A" name="Period A" fill="#2563eb" radius={[4, 4, 0, 0]} barSize={60} />
                                 <Bar dataKey="B" name={comparisonMode === 'internal' ? 'Period B' : externalName} fill="#94a3b8" radius={[4, 4, 0, 0]} barSize={60} />
@@ -949,7 +944,7 @@ export default function ComparisonPage() {
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                                 <XAxis dataKey="name" tick={false} axisLine={false} tickLine={false} />
                                 <YAxis orientation="left" stroke="#16a34a" width={60} axisLine={false} tickLine={false} tickFormatter={(val) => new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: 'short' }).format(val)} />
-                                <Tooltip cursor={{ fill: 'transparent' }} content={renderBarTooltip('Sales Volume (Units)', 'number', '#16a34a')} />
+                                <Tooltip shared={false} cursor={{ fill: 'transparent' }} content={renderBarTooltip('Sales Volume (Units)', 'number', '#16a34a')} />
                                 <Legend verticalAlign="top" align="right" height={32} iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
                                 <Bar dataKey="A" name="Period A" fill="#16a34a" radius={[4, 4, 0, 0]} barSize={60} />
                                 <Bar dataKey="B" name={comparisonMode === 'internal' ? 'Period B' : externalName} fill="#94a3b8" radius={[4, 4, 0, 0]} barSize={60} />
