@@ -157,12 +157,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const unreadCount = notifications.filter((n) => n.unread).length;
 
   useEffect(() => {
-    setMounted(true);
     const refresh = () => setNotifications(computeDatasetNotifications());
-    refresh();
+    const initTimer = window.setTimeout(() => {
+      setMounted(true);
+      refresh();
+    }, 0);
     window.addEventListener('commercecast:data-updated', refresh);
     window.addEventListener('storage', refresh);
     return () => {
+      window.clearTimeout(initTimer);
       window.removeEventListener('commercecast:data-updated', refresh);
       window.removeEventListener('storage', refresh);
     };

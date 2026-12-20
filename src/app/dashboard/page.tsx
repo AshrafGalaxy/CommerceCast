@@ -171,7 +171,6 @@ export default function DashboardPage() {
   const { formatCurrency } = useCurrency();
 
   const [allData, setAllData] = useState<SalesDataRow[]>(defaultSalesDataRows);
-  const [filteredData, setFilteredData] = useState<SalesDataRow[]>(defaultSalesDataRows);
 
   const [timeRangeFilter, setTimeRangeFilter] = useState('all');
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
@@ -244,10 +243,13 @@ export default function DashboardPage() {
   }, [salesStorage]);
 
   useEffect(() => {
-    refreshData();
+    const timer = window.setTimeout(() => {
+      refreshData();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [refreshData]);
 
-  useEffect(() => {
+  const filteredData = useMemo(() => {
     let data = allData;
 
     if (timeRangeFilter !== 'all') {
@@ -281,8 +283,8 @@ export default function DashboardPage() {
     if (paymentMethodFilter !== 'all') {
       data = data.filter(d => d.payment_method === paymentMethodFilter);
     }
-    setFilteredData(data);
-  }, [regionFilter, subregionFilter, categoryFilter, subcategoryFilter, paymentMethodFilter, timeRangeFilter, dateRange?.from, dateRange?.to, allData]);
+    return data;
+  }, [regionFilter, subregionFilter, categoryFilter, subcategoryFilter, paymentMethodFilter, timeRangeFilter, dateRange, allData]);
 
   const { regions, subregions, categories, subcategories, paymentMethods } = useMemo(() => {
     const regionSet = new Set<string>();

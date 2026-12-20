@@ -70,11 +70,18 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
   // Effect to subscribe to Firebase auth state changes
   useEffect(() => {
     if (!auth) { // If no Auth service instance, cannot determine user state
-      setUserAuthState({ user: null, isUserLoading: false, userError: new Error("Auth service not provided.") });
-      return;
+      const timer = window.setTimeout(() => {
+        setUserAuthState({ user: null, isUserLoading: false, userError: new Error("Auth service not provided.") });
+      }, 0);
+      return () => window.clearTimeout(timer);
     }
 
-    setUserAuthState({ user: null, isUserLoading: true, userError: null }); // Reset on auth instance change
+    let settled = false;
+    const loadingTimer = window.setTimeout(() => {
+      if (!settled) {
+        setUserAuthState({ user: null, isUserLoading: true, userError: null }); // Reset on auth instance change
+      }
+    }, 0);
 
     const syncAuthCookie = (isSignedIn: boolean) => {
       if (typeof document === 'undefined') return;
@@ -87,16 +94,23 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     const unsubscribe = onAuthStateChanged(
       auth,
       (firebaseUser) => { // Auth state determined
+        settled = true;
+        window.clearTimeout(loadingTimer);
         syncAuthCookie(!!firebaseUser);
         setUserAuthState({ user: firebaseUser, isUserLoading: false, userError: null });
       },
       (error) => { // Auth listener error
+        settled = true;
+        window.clearTimeout(loadingTimer);
         syncAuthCookie(false);
         console.error("FirebaseProvider: onAuthStateChanged error:", error);
         setUserAuthState({ user: null, isUserLoading: false, userError: error });
       }
     );
-    return () => unsubscribe(); // Cleanup
+    return () => {
+      window.clearTimeout(loadingTimer);
+      unsubscribe();
+    }; // Cleanup
   }, [auth]); // Depends on the auth instance
 
   // Memoize the context value
@@ -167,9 +181,11 @@ export const useFirebaseApp = (): FirebaseApp => {
 type MemoFirebase <T> = T & {__memo?: boolean};
 
 export function useMemoFirebase<T>(factory: () => T, deps: DependencyList): T | (MemoFirebase<T>) {
+  // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/use-memo
   const memoized = useMemo(factory, deps);
   
   if(typeof memoized !== 'object' || memoized === null) return memoized;
+  // eslint-disable-next-line react-hooks/immutability
   (memoized as MemoFirebase<T>).__memo = true;
   
   return memoized;

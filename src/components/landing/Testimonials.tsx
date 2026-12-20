@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { Star, BadgeCheck } from 'lucide-react';
 
@@ -100,11 +101,13 @@ function TestimonialCard({ t }: { t: typeof testimonialsRow1[0] }) {
       <div className="flex items-center justify-between pt-4 border-t border-border/40">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-full overflow-hidden border border-border/60 bg-muted shrink-0">
-            <img
+            <Image
               src={t.avatar}
               alt={t.name}
+              width={40}
+              height={40}
+              unoptimized
               className="w-full h-full object-cover"
-              loading="lazy"
             />
           </div>
           <div>

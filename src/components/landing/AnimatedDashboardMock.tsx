@@ -43,22 +43,24 @@ export function AnimatedDashboardMock({ isExpanded }: { isExpanded?: boolean }) 
 
   useEffect(() => {
     if (!shouldRun) {
-      setGlobalPhase('dashboard');
-      setUploadHovered(false);
-      setUploadProgress(0);
-      setProcessStep(0);
-      setCursorState({ left: "10%", top: "80%", opacity: 0, scale: 1 });
-      setActiveKpi('revenue');
-      setDateActive(false);
-      setExtractHovered(false);
-      setShowTooltip(false);
-      setShowToast(null);
-      setAnimationCaption(null);
-      setShowAiAlert(false);
-      setAlertResolved(false);
-      setSequenceProgress(0);
       autoPlayRef.current = false;
-      return;
+      const resetTimer = window.setTimeout(() => {
+        setGlobalPhase('dashboard');
+        setUploadHovered(false);
+        setUploadProgress(0);
+        setProcessStep(0);
+        setCursorState({ left: "10%", top: "80%", opacity: 0, scale: 1 });
+        setActiveKpi('revenue');
+        setDateActive(false);
+        setExtractHovered(false);
+        setShowTooltip(false);
+        setShowToast(null);
+        setAnimationCaption(null);
+        setShowAiAlert(false);
+        setAlertResolved(false);
+        setSequenceProgress(0);
+      }, 0);
+      return () => window.clearTimeout(resetTimer);
     }
 
     autoPlayRef.current = true;

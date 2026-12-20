@@ -38,7 +38,7 @@ export interface UseDocResult<T> {
  * The Firestore DocumentReference. Waits if null/undefined.
  * @returns {UseDocResult<T>} Object with data, isLoading, error.
  */
-export function useDoc<T = any>(
+export function useDoc<T = Record<string, unknown>>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
 ): UseDocResult<T> {
   type StateDataType = WithId<T> | null;
@@ -49,19 +49,28 @@ export function useDoc<T = any>(
 
   useEffect(() => {
     if (!memoizedDocRef) {
-      setData(null);
-      setIsLoading(false);
-      setError(null);
-      return;
+      const resetTimer = window.setTimeout(() => {
+        setData(null);
+        setIsLoading(false);
+        setError(null);
+      }, 0);
+      return () => window.clearTimeout(resetTimer);
     }
 
-    setIsLoading(true);
-    setError(null);
+    let settled = false;
+    const loadingTimer = window.setTimeout(() => {
+      if (!settled) {
+        setIsLoading(true);
+        setError(null);
+      }
+    }, 0);
     // Optional: setData(null); // Clear previous data instantly
 
     const unsubscribe = onSnapshot(
       memoizedDocRef,
       (snapshot: DocumentSnapshot<DocumentData>) => {
+        settled = true;
+        window.clearTimeout(loadingTimer);
         if (snapshot.exists()) {
           setData({ ...(snapshot.data() as T), id: snapshot.id });
         } else {
@@ -71,7 +80,9 @@ export function useDoc<T = any>(
         setError(null); // Clear any previous error on successful snapshot (even if doc doesn't exist)
         setIsLoading(false);
       },
-      (error: FirestoreError) => {
+      () => {
+        settled = true;
+        window.clearTimeout(loadingTimer);
         const contextualError = new FirestorePermissionError({
           operation: 'get',
           path: memoizedDocRef.path,

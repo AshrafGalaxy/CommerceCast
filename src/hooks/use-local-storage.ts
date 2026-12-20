@@ -28,7 +28,8 @@ function useLocalStorage<T>(key: string, initialValue: T): [T, (value: T | ((val
 
   // This effect runs once on the client to sync the state with localStorage.
   useEffect(() => {
-    setStoredValue(readValue());
+    const id = window.setTimeout(() => setStoredValue(readValue()), 0);
+    return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -75,7 +76,7 @@ function useLocalStorage<T>(key: string, initialValue: T): [T, (value: T | ((val
         window.removeEventListener("local-storage", handleStorageChange as EventListener);
       }
     };
-  }, [readValue]);
+  }, [key, readValue]);
 
 
   return [storedValue, setValue];

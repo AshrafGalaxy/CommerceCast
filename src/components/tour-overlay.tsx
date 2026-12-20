@@ -35,7 +35,8 @@ export function TourOverlay() {
     useEffect(() => {
         const shouldStart = window.localStorage.getItem('start-tour');
         if (shouldStart === 'true') {
-            setIsOpen(true);
+            const id = window.setTimeout(() => setIsOpen(true), 0);
+            return () => window.clearTimeout(id);
         }
     }, []);
 
