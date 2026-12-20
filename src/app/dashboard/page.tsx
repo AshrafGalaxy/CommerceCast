@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { ShoppingCart, Users, Activity, Filter, PieChart, TrendingUp, CreditCard, MapPin, RefreshCw, Scale, Download } from 'lucide-react';
+import { ShoppingCart, Users, Activity, Filter, PieChart, TrendingUp, CreditCard, MapPin, RefreshCw, Scale, Download, Coins } from 'lucide-react';
 import { KpiCard } from '@/components/dashboard/kpi-card';
 import { SalesOverTime } from '@/components/dashboard/sales-over-time';
 import { RecentSales } from '@/components/dashboard/recent-sales';
@@ -933,7 +933,7 @@ export default function DashboardPage() {
           title="Total Revenue"
           value={formatCurrency(totalRevenue, { compact: true })}
           description={kpiTrends.revenue}
-          icon={<span className="text-sm font-semibold text-muted-foreground">{symbol}</span>}
+          icon={<Coins className="h-4 w-4 text-muted-foreground" />}
           onClick={() => handleKPIClick('revenue')}
         />
         <KpiCard
