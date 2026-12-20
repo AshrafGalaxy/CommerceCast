@@ -146,40 +146,42 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <SidebarProvider>
       <Sidebar collapsible="icon">
-        <SidebarHeader className="h-16 px-4 border-b border-sidebar-border/70 flex flex-row items-center justify-between group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2">
+        <SidebarHeader className="h-16 px-2 border-b border-sidebar-border/70 flex flex-row items-center justify-between overflow-hidden">
           {/* Expanded: Logo + Title on left, Trigger on right */}
           {/* Collapsed: Centered Logo icon that reveals Trigger on hover */}
-          <div className="relative flex items-center gap-2.5 min-w-0 group/brand group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:w-8 group-data-[collapsible=icon]:justify-center">
+          <div className="relative flex items-center min-w-0 group/brand h-8">
             <Link
               href="/dashboard"
-              className="flex items-center justify-center gap-2 text-sidebar-foreground group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:w-8 group-data-[collapsible=icon]:group-hover/brand:opacity-0"
+              className="flex items-center gap-2.5 pl-1.5 text-sidebar-foreground transition-opacity duration-200 group-data-[collapsible=icon]:group-hover/brand:opacity-0"
             >
               <Logo className="h-5 w-5 text-primary shrink-0" />
-              <span className="text-[15px] font-bold font-headline tracking-tight truncate group-data-[collapsible=icon]:hidden">
+              <span className="text-[15px] font-bold font-headline tracking-tight whitespace-nowrap overflow-hidden transition-[opacity,max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] max-w-[160px] opacity-100 group-data-[collapsible=icon]:max-w-0 group-data-[collapsible=icon]:opacity-0">
                 CommerceCast
               </span>
             </Link>
             {/* Collapsed-only hover trigger centered identically over the logo */}
-            <SidebarTrigger className="hidden group-data-[collapsible=icon]:group-hover/brand:flex absolute top-0 left-0 h-8 w-8 items-center justify-center rounded-md bg-sidebar-accent text-sidebar-accent-foreground shadow-sm" />
+            <SidebarTrigger className="pointer-events-none opacity-0 group-data-[collapsible=icon]:group-hover/brand:pointer-events-auto group-data-[collapsible=icon]:group-hover/brand:opacity-100 transition-opacity duration-200 flex absolute top-0 left-0 h-8 w-8 items-center justify-center rounded-md bg-sidebar-accent text-sidebar-accent-foreground shadow-sm" />
           </div>
 
           {/* Expanded-only trigger beside CommerceCast */}
-          <SidebarTrigger className="h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden" />
+          <SidebarTrigger className="h-8 w-8 shrink-0 rounded-md text-muted-foreground hover:text-foreground hover:bg-sidebar-accent transition-[opacity,width] duration-200 group-data-[collapsible=icon]:w-0 group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:pointer-events-none overflow-hidden" />
         </SidebarHeader>
 
-        <SidebarContent className="px-3 py-4 group-data-[collapsible=icon]:px-2">
-          <SidebarMenu className="gap-1.5 group-data-[collapsible=icon]:items-center">
+        <SidebarContent className="px-2 py-4">
+          <SidebarMenu className="gap-1.5">
             {navItems.map((item) => (
               <SidebarMenuItem key={item.href}>
                 <SidebarMenuButton
                   asChild
                   isActive={pathname === item.href}
                   tooltip={{ children: item.label }}
-                  className="h-10 px-3 rounded-md font-medium transition-colors data-[active=true]:bg-primary/10 data-[active=true]:text-primary data-[active=true]:font-semibold"
+                  className="h-10 px-2 rounded-md font-medium transition-[width,height,padding,background-color,color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[active=true]:bg-primary/10 data-[active=true]:text-primary data-[active=true]:font-semibold"
                 >
                   <Link href={item.href}>
                     <item.icon className="h-4 w-4 shrink-0" />
-                    <span>{item.label}</span>
+                    <span className="truncate transition-opacity duration-200 group-data-[collapsible=icon]:opacity-0">
+                      {item.label}
+                    </span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -187,18 +189,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </SidebarMenu>
         </SidebarContent>
 
-        <SidebarFooter className="p-3 border-t border-sidebar-border/70 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:py-3">
-          <SidebarMenu className="gap-1 group-data-[collapsible=icon]:items-center">
+        <SidebarFooter className="p-2 border-t border-sidebar-border/70">
+          <SidebarMenu className="gap-1">
             <SidebarMenuItem>
               <SidebarMenuButton
                 asChild
                 tooltip={{ children: 'Settings' }}
                 isActive={pathname === '/dashboard/settings'}
-                className="h-10 px-3 rounded-md font-medium transition-colors data-[active=true]:bg-primary/10 data-[active=true]:text-primary data-[active=true]:font-semibold"
+                className="h-10 px-2 rounded-md font-medium transition-[width,height,padding,background-color,color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[active=true]:bg-primary/10 data-[active=true]:text-primary data-[active=true]:font-semibold"
               >
                 <Link href="/dashboard/settings">
                   <Settings className="h-4 w-4 shrink-0" />
-                  <span>Settings</span>
+                  <span className="truncate transition-opacity duration-200 group-data-[collapsible=icon]:opacity-0">
+                    Settings
+                  </span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
