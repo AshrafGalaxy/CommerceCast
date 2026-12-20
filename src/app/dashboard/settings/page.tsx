@@ -54,6 +54,14 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { useTheme } from '@/contexts/theme-context';
 import { useCurrency, currencyMap, type CurrencyCode } from '@/contexts/currency-context';
 
@@ -109,6 +117,7 @@ export default function SettingsPage() {
   const [showNewPw, setShowNewPw] = useState(false);
   const [showConfirmPw, setShowConfirmPw] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
 
   // Session & privacy state
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -248,6 +257,8 @@ export default function SettingsPage() {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setPasswordErrors({});
+      setIsPasswordModalOpen(false);
     } catch (error: unknown) {
       toast({
         variant: 'destructive',
@@ -756,123 +767,21 @@ export default function SettingsPage() {
             </CardHeader>
             <CardContent>
               {hasPasswordProvider ? (
-                <form onSubmit={handleChangePassword} className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="current-password">Current Password</Label>
-                      <div className="relative">
-                        <Input
-                          id="current-password"
-                          name="currentPassword"
-                          autoComplete="current-password"
-                          type={showCurrentPw ? 'text' : 'password'}
-                          value={currentPassword}
-                          onChange={(e) => {
-                            setCurrentPassword(e.target.value);
-                            if (passwordErrors.current) {
-                              setPasswordErrors((p) => ({ ...p, current: undefined }));
-                            }
-                          }}
-                          className={passwordErrors.current ? 'pr-9 border-destructive' : 'pr-9'}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowCurrentPw((v) => !v)}
-                          aria-label={showCurrentPw ? 'Hide current password' : 'Show current password'}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                        >
-                          {showCurrentPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
-                      </div>
-                      {passwordErrors.current && (
-                        <p className="text-xs text-destructive">{passwordErrors.current}</p>
-                      )}
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="new-password">New Password</Label>
-                      <div className="relative">
-                        <Input
-                          id="new-password"
-                          name="newPassword"
-                          autoComplete="new-password"
-                          type={showNewPw ? 'text' : 'password'}
-                          value={newPassword}
-                          onChange={(e) => {
-                            setNewPassword(e.target.value);
-                            if (passwordErrors.next) {
-                              setPasswordErrors((p) => ({ ...p, next: undefined }));
-                            }
-                          }}
-                          className={passwordErrors.next ? 'pr-9 border-destructive' : 'pr-9'}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowNewPw((v) => !v)}
-                          aria-label={showNewPw ? 'Hide new password' : 'Show new password'}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                        >
-                          {showNewPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
-                      </div>
-                      {passwordErrors.next && (
-                        <p className="text-xs text-destructive">{passwordErrors.next}</p>
-                      )}
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="confirm-password">Confirm New Password</Label>
-                      <div className="relative">
-                        <Input
-                          id="confirm-password"
-                          name="confirmPassword"
-                          autoComplete="new-password"
-                          type={showConfirmPw ? 'text' : 'password'}
-                          value={confirmPassword}
-                          onChange={(e) => {
-                            setConfirmPassword(e.target.value);
-                            if (passwordErrors.confirm) {
-                              setPasswordErrors((p) => ({ ...p, confirm: undefined }));
-                            }
-                          }}
-                          className={passwordErrors.confirm ? 'pr-9 border-destructive' : 'pr-9'}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowConfirmPw((v) => !v)}
-                          aria-label={showConfirmPw ? 'Hide confirmation password' : 'Show confirmation password'}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                        >
-                          {showConfirmPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
-                      </div>
-                      {passwordErrors.confirm && (
-                        <p className="text-xs text-destructive">{passwordErrors.confirm}</p>
-                      )}
-                    </div>
-                  </div>
-
-                  {newPassword.length > 0 && (
-                    <div className="flex flex-wrap gap-3 text-xs">
-                      <span className={hasMinLen ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
-                        {hasMinLen ? '✓' : '•'} 8+ characters
-                      </span>
-                      <span className={hasNumber ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
-                        {hasNumber ? '✓' : '•'} At least 1 number
-                      </span>
-                      <span className={hasSpecial ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
-                        {hasSpecial ? '✓' : '•'} At least 1 special character
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="pt-2">
-                    <Button type="submit" size="sm" disabled={isChangingPassword} className="rounded-md">
-                      {isChangingPassword && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                      Update Password
-                    </Button>
-                  </div>
-                </form>
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <p className="text-sm text-muted-foreground">
+                    Protect your account with an 8+ character password containing a number and symbol.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsPasswordModalOpen(true)}
+                    className="rounded-md"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                    Change Password
+                  </Button>
+                </div>
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <p className="text-sm text-muted-foreground">
@@ -897,6 +806,155 @@ export default function SettingsPage() {
               )}
             </CardContent>
           </Card>
+
+          <Dialog
+            open={isPasswordModalOpen}
+            onOpenChange={(open) => {
+              setIsPasswordModalOpen(open);
+              if (!open) {
+                setCurrentPassword('');
+                setNewPassword('');
+                setConfirmPassword('');
+                setPasswordErrors({});
+                setShowCurrentPw(false);
+                setShowNewPw(false);
+                setShowConfirmPw(false);
+              }
+            }}
+          >
+            <DialogContent className="sm:max-w-md rounded-lg">
+              <DialogHeader>
+                <DialogTitle>Change Password</DialogTitle>
+                <DialogDescription>
+                  Enter your current password and choose a new 8+ character passphrase.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleChangePassword} className="space-y-4 pt-1">
+                <div className="space-y-2">
+                  <Label htmlFor="current-password">Current Password</Label>
+                  <div className="relative">
+                    <Input
+                      id="current-password"
+                      name="currentPassword"
+                      autoComplete="current-password"
+                      type={showCurrentPw ? 'text' : 'password'}
+                      value={currentPassword}
+                      onChange={(e) => {
+                        setCurrentPassword(e.target.value);
+                        if (passwordErrors.current) {
+                          setPasswordErrors((p) => ({ ...p, current: undefined }));
+                        }
+                      }}
+                      className={passwordErrors.current ? 'pr-9 border-destructive' : 'pr-9'}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentPw((v) => !v)}
+                      aria-label={showCurrentPw ? 'Hide current password' : 'Show current password'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      {showCurrentPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {passwordErrors.current && (
+                    <p className="text-xs text-destructive">{passwordErrors.current}</p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="new-password">New Password</Label>
+                  <div className="relative">
+                    <Input
+                      id="new-password"
+                      name="newPassword"
+                      autoComplete="new-password"
+                      type={showNewPw ? 'text' : 'password'}
+                      value={newPassword}
+                      onChange={(e) => {
+                        setNewPassword(e.target.value);
+                        if (passwordErrors.next) {
+                          setPasswordErrors((p) => ({ ...p, next: undefined }));
+                        }
+                      }}
+                      className={passwordErrors.next ? 'pr-9 border-destructive' : 'pr-9'}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPw((v) => !v)}
+                      aria-label={showNewPw ? 'Hide new password' : 'Show new password'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      {showNewPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {passwordErrors.next && (
+                    <p className="text-xs text-destructive">{passwordErrors.next}</p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="confirm-password">Confirm New Password</Label>
+                  <div className="relative">
+                    <Input
+                      id="confirm-password"
+                      name="confirmPassword"
+                      autoComplete="new-password"
+                      type={showConfirmPw ? 'text' : 'password'}
+                      value={confirmPassword}
+                      onChange={(e) => {
+                        setConfirmPassword(e.target.value);
+                        if (passwordErrors.confirm) {
+                          setPasswordErrors((p) => ({ ...p, confirm: undefined }));
+                        }
+                      }}
+                      className={passwordErrors.confirm ? 'pr-9 border-destructive' : 'pr-9'}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPw((v) => !v)}
+                      aria-label={showConfirmPw ? 'Hide confirmation password' : 'Show confirmation password'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      {showConfirmPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {passwordErrors.confirm && (
+                    <p className="text-xs text-destructive">{passwordErrors.confirm}</p>
+                  )}
+                </div>
+
+                {newPassword.length > 0 && (
+                  <div className="flex flex-wrap gap-3 text-xs">
+                    <span className={hasMinLen ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
+                      {hasMinLen ? '✓' : '•'} 8+ characters
+                    </span>
+                    <span className={hasNumber ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
+                      {hasNumber ? '✓' : '•'} At least 1 number
+                    </span>
+                    <span className={hasSpecial ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
+                      {hasSpecial ? '✓' : '•'} At least 1 special character
+                    </span>
+                  </div>
+                )}
+
+                <DialogFooter className="pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setIsPasswordModalOpen(false)}
+                    disabled={isChangingPassword}
+                    className="rounded-md"
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={isChangingPassword} className="rounded-md">
+                    {isChangingPassword && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    Update Password
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
 
           <Card className="rounded-lg border-destructive/60">
             <CardHeader className="pb-3">
