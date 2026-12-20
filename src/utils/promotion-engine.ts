@@ -95,15 +95,17 @@ export function calculatePromotionMetrics(
         const share = totalVelocity > 0 ? velocityTotal / totalVelocity : 0;
         const forecastedDemand = useForecastShare && totalForecast30d > 0 ? totalForecast30d * share : ads * 30;
 
-        // Days of Supply
-        // If forecast is 0, use ADS. If both 0, infinite.
+        // Days of Supply (0 stock is never overstocked)
         const dailyDemand = forecastedDemand > 0 ? (forecastedDemand / 30) : ads;
-        const daysOfSupply = dailyDemand > 0 ? item.quantity / dailyDemand : 999;
+        const daysOfSupply = item.quantity <= 0 ? 0 : dailyDemand > 0 ? item.quantity / dailyDemand : 999;
 
         let status: 'Overstock' | 'Healthy' | 'Low Stock' = 'Healthy';
         let recommendation = 'Standard Promotion';
 
-        if (daysOfSupply > OVERSTOCK_DAYS_THRESHOLD) {
+        if (item.quantity <= 0) {
+            status = 'Low Stock';
+            recommendation = 'Do Not Promote (Restock Needed)';
+        } else if (daysOfSupply > OVERSTOCK_DAYS_THRESHOLD) {
             status = 'Overstock';
             recommendation = 'Clearance Sale (20-50% Off)';
         } else if (daysOfSupply < 14) {

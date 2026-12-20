@@ -564,6 +564,8 @@ function ProfileContent() {
         window.localStorage.setItem(`commercecast_profile_${user.uid}`, JSON.stringify(profilePayload));
         if (cleaned.companyName) {
           window.localStorage.setItem('companyName', cleaned.companyName);
+        } else {
+          window.localStorage.removeItem('companyName');
         }
         window.dispatchEvent(new Event('commercecast:profile-updated'));
 

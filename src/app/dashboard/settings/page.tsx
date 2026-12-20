@@ -147,11 +147,11 @@ export default function SettingsPage() {
         const rawConfig = window.localStorage.getItem('google-sheet-sync-config');
         if (rawConfig) {
           const parsedConfig = JSON.parse(rawConfig) as {
+            sheetId?: string;
             spreadsheetId?: string;
             sheetUrl?: string;
-            enabled?: boolean;
           };
-          if (parsedConfig?.enabled && (parsedConfig?.spreadsheetId || parsedConfig?.sheetUrl)) {
+          if (parsedConfig?.sheetId?.trim() || parsedConfig?.spreadsheetId || parsedConfig?.sheetUrl) {
             connected = true;
           }
         }
