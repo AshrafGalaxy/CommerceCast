@@ -66,4 +66,4 @@ jobs:
           python -c "from backend.main import app; print('FastAPI app loaded:', app.title)"
 
       - name: Backend API tests
-        run: pytest backend/tests -v
+        run: python -m pytest backend/tests -v
