@@ -39,6 +39,13 @@ export type ReportData = {
         topProducts: { name: string; revenue: number; units?: number }[];
         categoryBreakdown?: { name: string; revenue: number; units: number }[];
         regionBreakdown?: { name: string; revenue: number; units: number }[];
+        paymentBreakdown?: { name: string; revenue: number; orders: number }[];
+        customerMetrics?: {
+            uniqueCustomers: number;
+            repeatCustomers: number;
+            repeatRatePct: number;
+            avgSpendPerCustomer: number;
+        };
     };
     inventory?: {
         totalStockValue: number;
@@ -46,7 +53,7 @@ export type ReportData = {
         overstockCount: number;
         lowStockCount: number;
         outOfStockCount: number;
-        topLowStock: { name: string; stock: number; reorder?: number; status?: string }[];
+        topLowStock: { name: string; stock: number; reorder?: number; stockValue?: number; status?: string }[];
     };
     promotions?: {
         activeCampaigns: number;
@@ -72,7 +79,17 @@ export type ReportData = {
 // --- Aggregation Logic ---
 
 export const generateReportData = (
-    salesData: Array<{ date: string; revenue?: number; sales?: number; product_id?: string; product_category?: string; product_name?: string; region?: string }>,
+    salesData: Array<{
+        date: string;
+        revenue?: number;
+        sales?: number;
+        product_id?: string;
+        product_category?: string;
+        product_name?: string;
+        region?: string;
+        payment_method?: string;
+        customer_id?: string;
+    }>,
     inventoryData: Array<{ stock_level?: number; stock_value?: number; unit_cost?: number; unit_price?: number; reorder_point?: number; is_overstocked?: boolean; status?: string; product_id?: string; product_name?: string }>,
     promoData: Array<{ lift?: number; revenue?: number }>,
     forecastData: Array<{ yhat?: number }>,
@@ -92,6 +109,9 @@ export const generateReportData = (
         const productMap = new Map<string, { revenue: number; units: number }>();
         const categoryMap = new Map<string, { revenue: number; units: number }>();
         const regionMap = new Map<string, { revenue: number; units: number }>();
+        const paymentMap = new Map<string, { revenue: number; orders: number }>();
+        const customerOrderCounts = new Map<string, number>();
+
         filteredSales.forEach(d => {
             const pid = d.product_id || d.product_name || 'Unknown';
             const rev = Number(d.revenue) || 0;
@@ -113,6 +133,17 @@ export const generateReportData = (
                 regCur.revenue += rev;
                 regCur.units += qty;
                 regionMap.set(reg, regCur);
+
+                const pm = d.payment_method && d.payment_method !== 'N/A' ? d.payment_method : 'Other';
+                const pmCur = paymentMap.get(pm) || { revenue: 0, orders: 0 };
+                pmCur.revenue += rev;
+                pmCur.orders += 1;
+                paymentMap.set(pm, pmCur);
+
+                const cid = d.customer_id && d.customer_id !== 'N/A' ? d.customer_id : '';
+                if (cid) {
+                    customerOrderCounts.set(cid, (customerOrderCounts.get(cid) || 0) + 1);
+                }
             }
         });
         const topProducts = Array.from(productMap.entries())
@@ -128,6 +159,21 @@ export const generateReportData = (
             ? Array.from(regionMap.entries())
                 .map(([name, val]) => ({ name, revenue: val.revenue, units: val.units }))
                 .sort((a, b) => b.revenue - a.revenue)
+            : undefined;
+        const paymentBreakdown = isDetailed
+            ? Array.from(paymentMap.entries())
+                .map(([name, val]) => ({ name, revenue: val.revenue, orders: val.orders }))
+                .sort((a, b) => b.revenue - a.revenue)
+            : undefined;
+        const uniqueCustomers = customerOrderCounts.size;
+        const repeatCustomers = Array.from(customerOrderCounts.values()).filter(c => c > 1).length;
+        const customerMetrics = isDetailed && uniqueCustomers > 0
+            ? {
+                uniqueCustomers,
+                repeatCustomers,
+                repeatRatePct: (repeatCustomers / uniqueCustomers) * 100,
+                avgSpendPerCustomer: totalRevenue / uniqueCustomers,
+            }
             : undefined;
 
         // Daily trend
@@ -152,6 +198,8 @@ export const generateReportData = (
             revenueTrend,
             categoryBreakdown,
             regionBreakdown,
+            paymentBreakdown,
+            customerMetrics,
         };
     }
 
@@ -176,12 +224,21 @@ export const generateReportData = (
             .filter(d => isDetailed || (Number(d.stock_level) || 0) <= (Number(d.reorder_point ?? 20)))
             .sort((a, b) => (Number(a.stock_level) || 0) - (Number(b.stock_level) || 0))
             .slice(0, isDetailed ? 15 : 5)
-            .map(d => ({
-                name: d.product_name || d.product_id || 'Unknown',
-                stock: Number(d.stock_level) || 0,
-                reorder: Number(d.reorder_point ?? 20),
-                status: d.status,
-            }));
+            .map(d => {
+                const stock = Number(d.stock_level) || 0;
+                const unitVal = Number(d.unit_cost ?? d.unit_price) || 0;
+                const stockValue =
+                    typeof d.stock_value === 'number' && Number.isFinite(d.stock_value)
+                        ? d.stock_value
+                        : stock * unitVal;
+                return {
+                    name: d.product_name || d.product_id || 'Unknown',
+                    stock,
+                    reorder: Number(d.reorder_point ?? 20),
+                    stockValue,
+                    status: d.status,
+                };
+            });
 
         report.inventory = {
             totalStockValue,

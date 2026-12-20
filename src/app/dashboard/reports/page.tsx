@@ -98,7 +98,7 @@ export default function ReportsPage() {
     if (previewViewportRef.current) observer.observe(previewViewportRef.current);
     if (reportRef.current) observer.observe(reportRef.current);
     return () => observer.disconnect();
-  }, [sections, previewZoom]);
+  }, [sections, previewZoom, detailLevel]);
 
   const parsedSales = useMemo(
     () =>
