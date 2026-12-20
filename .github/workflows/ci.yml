@@ -29,6 +29,9 @@ jobs:
       - name: ESLint check
         run: npm run lint
 
+      - name: Unit tests
+        run: npm run test:unit
+
       - name: Production build
         env:
           NEXT_PUBLIC_FIREBASE_API_KEY: ci-placeholder-key
@@ -55,9 +58,12 @@ jobs:
           cache-dependency-path: backend/requirements.txt
 
       - name: Install backend dependencies
-        run: pip install -r backend/requirements.txt
+        run: pip install -r backend/requirements.txt pytest httpx
 
       - name: Syntax and import check
         run: |
           python -m py_compile backend/main.py
           python -c "from backend.main import app; print('FastAPI app loaded:', app.title)"
+
+      - name: Backend API tests
+        run: pytest backend/tests -v
