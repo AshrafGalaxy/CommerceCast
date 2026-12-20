@@ -120,7 +120,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [user, pathname]);
 
   useEffect(() => {
-    document.title = `CommerceCast | ${pageTitle}`;
+    document.title = `CommerceCast · ${pageTitle}`;
   }, [pageTitle]);
 
   useEffect(() => {
@@ -209,9 +209,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border/70 bg-background/85 backdrop-blur-md px-4 sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
             <SidebarTrigger className="md:hidden h-8 w-8 rounded-md" />
-            <span className="text-sm font-semibold text-foreground truncate">
-              {pageTitle}
-            </span>
+            <div className="hidden sm:flex items-center gap-1.5 text-xs text-muted-foreground truncate">
+              <span className="font-medium text-foreground/80">Workspace</span>
+              <span>·</span>
+              <span className="truncate">{pageTitle}</span>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             {/* Global Data Status Pill */}
