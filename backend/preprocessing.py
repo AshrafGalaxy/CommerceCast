@@ -52,10 +52,6 @@ def preprocess_data(df: pd.DataFrame) -> pd.DataFrame:
     daily.index.name = "ds"
     daily = daily.reset_index()
 
-    cap = daily["y"].quantile(0.95)
-    if cap > 0:
-        daily["y"] = np.where(daily["y"] > cap, cap, daily["y"])
-
     daily["y_orig"] = daily["y"]
     daily["y"] = np.log1p(daily["y"])
     return daily

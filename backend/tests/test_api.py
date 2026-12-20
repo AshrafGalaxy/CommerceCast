@@ -153,3 +153,15 @@ def test_compare_models_and_error_isolation():
 
     assert "error" in body["models"]["nonexistent"]
     assert body["models"]["nonexistent"]["forecast"] == []
+
+
+def test_compare_preserves_holdout_peaks_without_global_clipping():
+    data = _make_series(days=30, base=10.0)
+    data[-1]["y"] = 500.0
+    res = client.post(
+        "/compare",
+        json={"data": data, "periods": 5, "models": ["moving_average"]},
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["actuals"][-1] == 500.0
