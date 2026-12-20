@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef, useMemo, Suspense } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useUser, useAuth, useFirestore } from '@/firebase';
 import {
   sendEmailVerification,
@@ -318,7 +318,6 @@ function ProfileContent() {
   const auth = useAuth();
   const firestore = useFirestore();
   const { user, isUserLoading } = useUser();
-  const searchParams = useSearchParams();
   const router = useRouter();
 
   const [form, setForm] = useState<ProfileFormState>(createEmptyProfileState);
@@ -592,7 +591,9 @@ function ProfileContent() {
         description: 'Your personal and organization details have been saved.',
       });
 
-      const isOnboarding = searchParams.get('onboarding') === 'true';
+      const isOnboarding =
+        typeof window !== 'undefined' &&
+        new URLSearchParams(window.location.search).get('onboarding') === 'true';
       if (isOnboarding) {
         window.localStorage?.setItem('start-tour', 'true');
         router.push('/dashboard');

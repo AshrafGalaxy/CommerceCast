@@ -1,17 +1,17 @@
 
 'use client';
 
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
 export function useAuthRedirect(user: unknown, isLoading: boolean, defaultPath: string = '/dashboard') {
     const router = useRouter();
-    const searchParams = useSearchParams();
 
     useEffect(() => {
         if (!isLoading && user) {
             // 1. Check for 'redirect' query parameter
-            const redirectParam = searchParams.get('redirect');
+            const params = new URLSearchParams(window.location.search);
+            const redirectParam = params.get('redirect');
             if (redirectParam) {
                 router.push(redirectParam);
                 return;
@@ -35,5 +35,5 @@ export function useAuthRedirect(user: unknown, isLoading: boolean, defaultPath: 
             // 3. Fallback to default path
             router.push(defaultPath);
         }
-    }, [user, isLoading, router, searchParams, defaultPath]);
+    }, [user, isLoading, router, defaultPath]);
 }

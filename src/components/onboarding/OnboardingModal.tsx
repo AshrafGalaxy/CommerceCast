@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   TrendingUp,
@@ -129,7 +129,6 @@ function generateSampleCSV(storeName: string): string {
 export function OnboardingModal() {
   const [isOpen, setIsOpen] = useState(false);
   const [step, setStep] = useState(1);
-  const searchParams = useSearchParams();
   const router = useRouter();
   const { toast } = useToast();
 
@@ -143,14 +142,15 @@ export function OnboardingModal() {
 
   useEffect(() => {
     // Check if onboarding query param exists or if never completed
-    const onboardingParam = searchParams.get('onboarding') === 'true';
+    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const onboardingParam = params?.get('onboarding') === 'true';
     const completed = typeof window !== 'undefined' && window.localStorage.getItem('has-completed-onboarding');
 
     if (onboardingParam || (!completed && typeof window !== 'undefined')) {
       const id = window.setTimeout(() => setIsOpen(true), 0);
       return () => window.clearTimeout(id);
     }
-  }, [searchParams]);
+  }, []);
 
   const handleNext = () => {
     if (step === 1 && !storeName.trim()) {
