@@ -82,12 +82,40 @@ function parseCsv(csv: string): { data: SalesDataRow[], companyName: string | nu
 
 
 function aggregateMonthly(data: SalesDataRow[]) {
-  const monthlyData: Record<string, { name: string, sales: number, revenue: number }> = {};
-  allMonths.forEach(month => {
+  const years = new Set<number>();
+  data.forEach((item) => {
+    const [y] = item.date.split('-').map(Number);
+    if (y) years.add(y);
+  });
+
+  if (years.size > 1) {
+    const bucketMap = new Map<string, { name: string; sales: number; revenue: number }>();
+    data.forEach((item) => {
+      const [y, m] = item.date.split('-').map(Number);
+      if (!y || !m || m < 1 || m > 12) return;
+      const ym = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
+      if (!bucketMap.has(ym)) {
+        bucketMap.set(ym, {
+          name: `${allMonths[m - 1]} '${String(y).slice(-2)}`,
+          sales: 0,
+          revenue: 0,
+        });
+      }
+      const entry = bucketMap.get(ym)!;
+      entry.sales += item.sales || 0;
+      entry.revenue += item.revenue || 0;
+    });
+    return Array.from(bucketMap.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, v]) => v);
+  }
+
+  const monthlyData: Record<string, { name: string; sales: number; revenue: number }> = {};
+  allMonths.forEach((month) => {
     monthlyData[month] = { name: month, sales: 0, revenue: 0 };
   });
 
-  data.forEach(item => {
+  data.forEach((item) => {
     try {
       const d = new Date(item.date);
       if (isNaN(d.getTime())) return;
@@ -104,7 +132,11 @@ function aggregateMonthly(data: SalesDataRow[]) {
   return Object.values(monthlyData);
 }
 
-function aggregateSalesByGeneric(data: SalesDataRow[], key: keyof SalesDataRow) {
+function aggregateSalesByGeneric(
+  data: SalesDataRow[],
+  key: keyof SalesDataRow,
+  valueKey: 'sales' | 'revenue' = 'sales'
+) {
   if (!data || data.length === 0) return [];
   const regionSales = data.reduce((acc, item) => {
     const rawKey = item[key];
@@ -113,10 +145,10 @@ function aggregateSalesByGeneric(data: SalesDataRow[], key: keyof SalesDataRow) 
       if (!acc[itemKey]) {
         acc[itemKey] = { name: itemKey, value: 0 };
       }
-      acc[itemKey].value += item.sales || 0;
+      acc[itemKey].value += (valueKey === 'revenue' ? item.revenue : item.sales) || 0;
     }
     return acc;
-  }, {} as Record<string, { name: string, value: number }>);
+  }, {} as Record<string, { name: string; value: number }>);
 
   return Object.values(regionSales).sort((a, b) => b.value - a.value);
 }
@@ -385,21 +417,23 @@ export default function DashboardPage() {
   const customerInsights = useMemo(() => {
     if (filteredData.length === 0) return { clv: 0, repeatRate: 0, churnRate: 0, frequency: 0, cac: 0 };
 
-    const uniqueCustomers = new Set(filteredData.map(d => d.customer_id));
+    const validCustomerRows = filteredData.filter(d => d.customer_id && d.customer_id !== 'N/A');
+    const uniqueCustomers = new Set(validCustomerRows.map(d => d.customer_id));
     const totalCustomers = uniqueCustomers.size;
 
     // CLV
-    const clv = totalCustomers > 0 ? totalRevenue / totalCustomers : 0;
+    const validCustomerRevenue = validCustomerRows.reduce((s, r) => s + (r.revenue || 0), 0);
+    const clv = totalCustomers > 0 ? validCustomerRevenue / totalCustomers : 0;
 
     // Repeat Rate & Frequency
-    const customerCounts = filteredData.reduce((acc, curr) => {
+    const customerCounts = validCustomerRows.reduce((acc, curr) => {
       acc[curr.customer_id] = (acc[curr.customer_id] || 0) + 1;
       return acc;
     }, {} as Record<string, number>);
 
     const repeatCustomers = Object.values(customerCounts).filter(count => count > 1).length;
     const repeatRate = totalCustomers > 0 ? (repeatCustomers / totalCustomers) * 100 : 0;
-    const frequency = totalCustomers > 0 ? filteredData.length / totalCustomers : 0;
+    const frequency = totalCustomers > 0 ? validCustomerRows.length / totalCustomers : 0;
 
     // Churn Rate & CAC anchored to latest date in filteredData
     let latestFilteredStr = filteredData[0]?.date || datasetMaxDateStr;
@@ -421,15 +455,16 @@ export default function DashboardPage() {
     const cac = recentCustomerCount > 0 ? marketingSpend / recentCustomerCount : 0;
 
     return { clv, repeatRate, frequency, churnRate, cac, recentCustomerCount };
-  }, [filteredData, totalRevenue, marketingSpend, datasetMaxDateStr]);
+  }, [filteredData, marketingSpend, datasetMaxDateStr]);
 
   const handleKPIClick = (kpi: string) => {
     let data: KPIDetailData | null = null;
 
     if (kpi === 'revenue') {
-      const topProducts = aggregateSalesByGeneric(filteredData, 'product_id').slice(0, 5);
-      const bottomProducts = aggregateSalesByGeneric(filteredData, 'product_id').reverse().slice(0, 5);
-      const topCategories = aggregateSalesByGeneric(filteredData, 'product_category').slice(0, 5);
+      const rankedProducts = aggregateSalesByGeneric(filteredData, 'product_id', 'revenue');
+      const topProducts = rankedProducts.slice(0, 5);
+      const bottomProducts = [...rankedProducts].reverse().slice(0, 5);
+      const topCategories = aggregateSalesByGeneric(filteredData, 'product_category', 'revenue').slice(0, 5);
 
       data = {
         title: 'Total Revenue',
@@ -946,21 +981,26 @@ export default function DashboardPage() {
           <CardContent>
             <div className="space-y-4">
               {(() => {
-                // 1. Get latest stock for all products
-                const productStock = new Map<string, number>();
+                // 1. Get latest stock for all products by most recent date
+                const productStock = new Map<string, { stock: number; date: string }>();
                 allData.forEach(item => {
                   if (item.stock_level !== undefined) {
-                    productStock.set(item.product_id, item.stock_level);
+                    const prev = productStock.get(item.product_id);
+                    if (!prev || item.date >= prev.date) {
+                      productStock.set(item.product_id, { stock: item.stock_level, date: item.date });
+                    }
                   }
                 });
 
                 // 2. Get sales in current period
                 const productSales = new Set<string>();
-                filteredData.forEach(item => productSales.add(item.product_id));
+                filteredData.forEach(item => {
+                  if ((item.sales || 0) > 0) productSales.add(item.product_id);
+                });
 
                 // 3. Find slow moving (Stock > 0 AND Not in Sales)
                 const slowMoving: { id: string, stock: number }[] = [];
-                productStock.forEach((stock, id) => {
+                productStock.forEach(({ stock }, id) => {
                   if (stock > 0 && !productSales.has(id)) {
                     slowMoving.push({ id, stock });
                   }
