@@ -22,6 +22,7 @@ export type ReportConfig = {
     sections: Record<ReportSection, boolean>;
     dateRange: { from: Date; to: Date };
     title: string;
+    companyName?: string;
     currency?: CurrencyCode;
 };
 
@@ -29,11 +30,15 @@ export type ReportData = {
     sales?: {
         totalRevenue: number;
         totalUnits: number;
+        transactions: number;
+        avgOrderValue: number;
         revenueTrend: { date: string; value: number }[];
         topProducts: { name: string; revenue: number }[];
     };
     inventory?: {
         totalStockValue: number;
+        totalSkus: number;
+        overstockCount: number;
         lowStockCount: number;
         outOfStockCount: number;
         topLowStock: { name: string; stock: number }[];
@@ -51,6 +56,8 @@ export type ReportData = {
     };
     forecast?: {
         predictedRevenue: number;
+        predictedUnits: number;
+        horizonDays: number;
         confidence: number;
         growthRate?: number;
     };
@@ -61,7 +68,7 @@ export type ReportData = {
 
 export const generateReportData = (
     salesData: Array<{ date: string; revenue?: number; sales?: number; product_id?: string; product_category?: string; product_name?: string }>,
-    inventoryData: Array<{ stock_level?: number; stock_value?: number; unit_cost?: number; unit_price?: number; reorder_point?: number; product_id?: string; product_name?: string }>,
+    inventoryData: Array<{ stock_level?: number; stock_value?: number; unit_cost?: number; unit_price?: number; reorder_point?: number; is_overstocked?: boolean; product_id?: string; product_name?: string }>,
     promoData: Array<{ lift?: number; revenue?: number }>,
     forecastData: Array<{ yhat?: number }>,
     config: ReportConfig
@@ -97,7 +104,17 @@ export const generateReportData = (
             .map(([date, value]) => ({ date, value }))
             .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
-        report.sales = { totalRevenue, totalUnits, topProducts, revenueTrend };
+        const transactions = filteredSales.length;
+        const avgOrderValue = transactions > 0 ? totalRevenue / transactions : 0;
+
+        report.sales = {
+            totalRevenue,
+            totalUnits,
+            transactions,
+            avgOrderValue,
+            topProducts,
+            revenueTrend,
+        };
     }
 
     // 2. Inventory Data
@@ -109,6 +126,8 @@ export const generateReportData = (
             const unitVal = Number(d.unit_cost ?? d.unit_price) || 0;
             return sum + (Number(d.stock_level) || 0) * unitVal;
         }, 0);
+        const totalSkus = inventoryData.length;
+        const overstockCount = inventoryData.filter(d => Boolean(d.is_overstocked)).length;
         const lowStockCount = inventoryData.filter(d => {
             const stock = Number(d.stock_level) || 0;
             const reorder = Number(d.reorder_point ?? 20);
@@ -121,7 +140,14 @@ export const generateReportData = (
             .slice(0, 5)
             .map(d => ({ name: d.product_name || d.product_id || 'Unknown', stock: Number(d.stock_level) || 0 }));
 
-        report.inventory = { totalStockValue, lowStockCount, outOfStockCount, topLowStock };
+        report.inventory = {
+            totalStockValue,
+            totalSkus,
+            overstockCount,
+            lowStockCount,
+            outOfStockCount,
+            topLowStock,
+        };
     }
 
     // 3. Promotions Data
@@ -179,6 +205,8 @@ export const generateReportData = (
 
         report.forecast = {
             predictedRevenue,
+            predictedUnits: Math.round(predictedUnits),
+            horizonDays: forecastData.length,
             confidence: 0.85,
             growthRate,
         };

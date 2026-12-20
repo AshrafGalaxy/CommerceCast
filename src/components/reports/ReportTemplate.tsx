@@ -9,15 +9,28 @@ interface ReportTemplateProps {
     config: ReportConfig;
 }
 
+const parseYmdLocal = (ymd: string): Date => {
+    const parts = ymd.split('-').map(Number);
+    if (parts.length === 3 && parts[0] && parts[1] && parts[2]) {
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+    return new Date(ymd);
+};
+
 export const ReportTemplate = React.forwardRef<HTMLDivElement, ReportTemplateProps>(({ data, config }, ref) => {
-    const { title, dateRange } = config;
+    const { title, companyName, dateRange } = config;
     const { formatCurrency, symbol } = useCurrency();
 
     return (
-        <div ref={ref} className="bg-white p-8 mx-auto text-slate-900" style={{ width: '210mm', minHeight: '297mm' }}>
+        <div ref={ref} className="bg-white p-8 mx-auto text-slate-900 shadow-sm" style={{ width: '210mm', minHeight: '297mm' }}>
             {/* Header */}
             <div className="border-b pb-4 mb-6 flex justify-between items-end">
                 <div>
+                    {companyName && (
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-blue-600 mb-0.5">
+                            {companyName}
+                        </p>
+                    )}
                     <h1 className="text-2xl font-bold text-slate-900 uppercase tracking-tight">{title}</h1>
                     <p className="text-slate-500 text-xs mt-1">
                         Period: {format(dateRange.from, 'MMM dd, yyyy')} - {format(dateRange.to, 'MMM dd, yyyy')}
@@ -47,13 +60,23 @@ export const ReportTemplate = React.forwardRef<HTMLDivElement, ReportTemplatePro
                         <div className="grid grid-cols-4 gap-4 mb-4">
                             <div className="bg-slate-50 p-3 rounded border border-slate-100">
                                 <p className="text-[10px] text-slate-500 uppercase">Total Revenue</p>
-                                <p className="text-lg font-bold text-slate-900">
+                                <p className="text-lg font-bold text-slate-900 tabular-nums">
                                     {formatCurrency(data.sales.totalRevenue, { maximumFractionDigits: 0 })}
                                 </p>
                             </div>
                             <div className="bg-slate-50 p-3 rounded border border-slate-100">
                                 <p className="text-[10px] text-slate-500 uppercase">Units Sold</p>
-                                <p className="text-lg font-bold text-slate-900">{data.sales.totalUnits.toLocaleString()}</p>
+                                <p className="text-lg font-bold text-slate-900 tabular-nums">{data.sales.totalUnits.toLocaleString()}</p>
+                            </div>
+                            <div className="bg-slate-50 p-3 rounded border border-slate-100">
+                                <p className="text-[10px] text-slate-500 uppercase">Transactions</p>
+                                <p className="text-lg font-bold text-slate-900 tabular-nums">{data.sales.transactions.toLocaleString()}</p>
+                            </div>
+                            <div className="bg-slate-50 p-3 rounded border border-slate-100">
+                                <p className="text-[10px] text-slate-500 uppercase">Avg Order Value</p>
+                                <p className="text-lg font-bold text-slate-900 tabular-nums">
+                                    {formatCurrency(data.sales.avgOrderValue, { maximumFractionDigits: 0 })}
+                                </p>
                             </div>
                         </div>
 
@@ -86,7 +109,7 @@ export const ReportTemplate = React.forwardRef<HTMLDivElement, ReportTemplatePro
                                 <ResponsiveContainer width="100%" height="100%">
                                     <LineChart data={data.sales.revenueTrend}>
                                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                                        <XAxis dataKey="date" tickFormatter={(d) => format(new Date(d), 'dd MMM')} fontSize={8} tickLine={false} axisLine={false} />
+                                        <XAxis dataKey="date" tickFormatter={(d) => format(parseYmdLocal(String(d)), 'dd MMM')} fontSize={8} tickLine={false} axisLine={false} />
                                         <YAxis tickFormatter={(val) => `${symbol}${(val / 1000).toFixed(0)}k`} fontSize={8} tickLine={false} axisLine={false} />
                                         <Line type="monotone" dataKey="value" stroke="#2563eb" strokeWidth={1.5} dot={false} />
                                     </LineChart>
@@ -103,17 +126,21 @@ export const ReportTemplate = React.forwardRef<HTMLDivElement, ReportTemplatePro
                         <div className="grid grid-cols-4 gap-4 mb-4">
                             <div className="bg-slate-50 p-3 rounded border border-slate-100">
                                 <p className="text-[10px] text-slate-500 uppercase">Stock Value</p>
-                                <p className="text-lg font-bold text-slate-900">
+                                <p className="text-lg font-bold text-slate-900 tabular-nums">
                                     {formatCurrency(data.inventory.totalStockValue, { compact: true })}
                                 </p>
                             </div>
                             <div className="bg-slate-50 p-3 rounded border border-slate-100">
+                                <p className="text-[10px] text-slate-500 uppercase">Total SKUs</p>
+                                <p className="text-lg font-bold text-slate-900 tabular-nums">{data.inventory.totalSkus}</p>
+                            </div>
+                            <div className="bg-slate-50 p-3 rounded border border-slate-100">
                                 <p className="text-[10px] text-slate-500 uppercase">Low Stock</p>
-                                <p className="text-lg font-bold text-amber-600">{data.inventory.lowStockCount}</p>
+                                <p className="text-lg font-bold text-amber-600 tabular-nums">{data.inventory.lowStockCount}</p>
                             </div>
                             <div className="bg-slate-50 p-3 rounded border border-slate-100">
                                 <p className="text-[10px] text-slate-500 uppercase">Out of Stock</p>
-                                <p className="text-lg font-bold text-red-600">{data.inventory.outOfStockCount}</p>
+                                <p className="text-lg font-bold text-red-600 tabular-nums">{data.inventory.outOfStockCount}</p>
                             </div>
                         </div>
 
@@ -172,11 +199,13 @@ export const ReportTemplate = React.forwardRef<HTMLDivElement, ReportTemplatePro
                     <div className="mb-6 break-inside-avoid">
                         <h2 className="text-sm font-bold mb-3 text-slate-800 uppercase border-b border-slate-200 pb-1">Forecast Outlook</h2>
                         <div className="bg-indigo-50 p-4 rounded border border-indigo-100">
-                            <div className="flex justify-between items-center">
+                            <div className="flex justify-between items-center gap-4">
                                 <div>
-                                    <p className="text-[10px] text-indigo-500 uppercase">Predicted Revenue (Next Period)</p>
+                                    <p className="text-[10px] text-indigo-500 uppercase">
+                                        Projected Revenue (Next {data.forecast.horizonDays}d)
+                                    </p>
                                     <div className="flex items-end gap-2">
-                                        <p className="text-2xl font-bold text-indigo-700">
+                                        <p className="text-2xl font-bold text-indigo-700 tabular-nums">
                                             {formatCurrency(data.forecast.predictedRevenue, { maximumFractionDigits: 0 })}
                                         </p>
                                         {data.forecast.growthRate !== undefined && (
@@ -187,8 +216,10 @@ export const ReportTemplate = React.forwardRef<HTMLDivElement, ReportTemplatePro
                                     </div>
                                 </div>
                                 <div className="text-right">
-                                    <p className="text-[10px] text-indigo-500 uppercase">Confidence</p>
-                                    <p className="text-lg font-bold text-indigo-700">{(data.forecast.confidence * 100).toFixed(0)}%</p>
+                                    <p className="text-[10px] text-indigo-500 uppercase">Projected Demand</p>
+                                    <p className="text-lg font-bold text-indigo-700 tabular-nums">
+                                        {data.forecast.predictedUnits.toLocaleString()} units
+                                    </p>
                                 </div>
                             </div>
                         </div>
@@ -197,8 +228,8 @@ export const ReportTemplate = React.forwardRef<HTMLDivElement, ReportTemplatePro
             </div>
 
             {/* Footer */}
-            <div className="mt-8 pt-4 border-t border-slate-100 text-center text-slate-300 text-[8px]">
-                <p>CommerceCast Analytics Report • Confidential Report • Page 1</p>
+            <div className="mt-8 pt-4 border-t border-slate-100 text-center text-slate-400 text-[8px]">
+                <p>CommerceCast Analytics • Executive Performance Report</p>
             </div>
         </div>
     );

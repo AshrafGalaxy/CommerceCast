@@ -1,11 +1,14 @@
 'use client';
 
-import { useState, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
+import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { DateRangePicker } from '@/components/ui/date-range-picker';
+import { Badge } from '@/components/ui/badge';
+import { DateRangePicker, type DateRangePreset } from '@/components/ui/date-range-picker';
 import { format, startOfMonth, endOfMonth, subDays } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import useLocalStorage from '@/hooks/use-local-storage';
@@ -38,9 +41,28 @@ export default function ReportsPage() {
   const [pastPromotions] = useLocalStorage<{ revenue_lift?: number; projected_revenue?: number; status?: string }[]>('past-promotions', []);
 
   // --- State ---
+  const [reportTitle, setReportTitle] = useState('CommerceCast Executive Report');
+  const [companyName, setCompanyName] = useState<string>('');
+  const [previewZoom, setPreviewZoom] = useState<'75' | '90' | '100'>('90');
   const [rangeState, setRangeState] = useState<{ datasetKey: string; range?: DateRange }>({
     datasetKey: '',
   });
+
+  useEffect(() => {
+    const syncBrand = () => {
+      try {
+        setCompanyName(window.localStorage.getItem('companyName')?.trim() || '');
+      } catch {
+        setCompanyName('');
+      }
+    };
+    const timer = window.setTimeout(syncBrand, 0);
+    window.addEventListener('commercecast:profile-updated', syncBrand);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('commercecast:profile-updated', syncBrand);
+    };
+  }, []);
 
   const [sections, setSections] = useState<Record<ReportSection, boolean>>({
     executive_summary: true,
@@ -68,9 +90,15 @@ export default function ReportsPage() {
 
   const activeDatasetKey = useMemo(() => computeDatasetKey(parsedSales), [parsedSales]);
 
-  const defaultDateRange = useMemo<DateRange>(() => {
+  const { defaultDateRange, datasetBounds } = useMemo<{
+    defaultDateRange: DateRange;
+    datasetBounds: { minDate?: Date; maxDate?: Date; presets: DateRangePreset[] };
+  }>(() => {
     if (parsedSales.length === 0) {
-      return { from: startOfMonth(new Date()), to: endOfMonth(new Date()) };
+      return {
+        defaultDateRange: { from: startOfMonth(new Date()), to: endOfMonth(new Date()) },
+        datasetBounds: { presets: [] },
+      };
     }
     let minStr = parsedSales[0].date;
     let maxStr = parsedSales[0].date;
@@ -80,10 +108,25 @@ export default function ReportsPage() {
     }
     const minDate = parseYmdLocal(minStr);
     const maxDate = parseYmdLocal(maxStr);
+    const spanDays =
+      Math.round(
+        (Date.UTC(maxDate.getFullYear(), maxDate.getMonth(), maxDate.getDate()) -
+          Date.UTC(minDate.getFullYear(), minDate.getMonth(), minDate.getDate())) /
+          86400000
+      ) + 1;
     const start30 = subDays(maxDate, 29);
+    const presets: DateRangePreset[] = [];
+    if (spanDays >= 7) presets.push({ label: 'Last 7 days', range: { from: subDays(maxDate, 6), to: maxDate } });
+    if (spanDays >= 14) presets.push({ label: 'Last 14 days', range: { from: subDays(maxDate, 13), to: maxDate } });
+    if (spanDays >= 30) presets.push({ label: 'Last 30 days', range: { from: subDays(maxDate, 29), to: maxDate } });
+    presets.push({ label: 'Full Dataset', range: { from: minDate, to: maxDate } });
+
     return {
-      from: start30 < minDate ? minDate : start30,
-      to: maxDate,
+      defaultDateRange: {
+        from: start30 < minDate ? minDate : start30,
+        to: maxDate,
+      },
+      datasetBounds: { minDate, maxDate, presets },
     };
   }, [parsedSales]);
 
@@ -103,6 +146,30 @@ export default function ReportsPage() {
       description: `Loaded ${recordCount} records for report generation (${format(new Date(), 'MMM d')}).`,
     });
   };
+
+  const parsedForecastRows = useMemo(() => {
+    if (
+      !forecastStorage.forecastData ||
+      !isForecastValidForDataset(forecastStorage, activeDatasetKey, { requireAggregate: true })
+    ) {
+      return [];
+    }
+    let forecastRaw: Record<string, unknown>[] = [];
+    try {
+      const parsedJson = JSON.parse(forecastStorage.forecastData);
+      if (Array.isArray(parsedJson)) {
+        forecastRaw = parsedJson;
+      }
+    } catch {
+      forecastRaw = parseCommerceCsv(forecastStorage.forecastData).rows as Record<string, unknown>[];
+    }
+    return forecastRaw.map((row) => ({
+      date: String(row.date ?? row.ds ?? ''),
+      predicted_sales: Number(row.yhat ?? row.predicted_sales ?? row.sales ?? 0),
+      yhat_lower: row.yhat_lower !== undefined ? Number(row.yhat_lower) : undefined,
+      yhat_upper: row.yhat_upper !== undefined ? Number(row.yhat_upper) : undefined,
+    }));
+  }, [forecastStorage, activeDatasetKey]);
 
   // --- Data Processing ---
   const reportData = useMemo(() => {
@@ -126,24 +193,9 @@ export default function ReportsPage() {
       return Array.from(byProduct.values());
     })();
 
-    // Parse Forecast Data only when valid for active dataset and aggregate scope
-    let forecastRaw: Record<string, unknown>[] = [];
-    if (
-      forecastStorage.forecastData &&
-      isForecastValidForDataset(forecastStorage, activeDatasetKey, { requireAggregate: true })
-    ) {
-      try {
-        const parsedJson = JSON.parse(forecastStorage.forecastData);
-        if (Array.isArray(parsedJson)) {
-          forecastRaw = parsedJson;
-        }
-      } catch {
-        forecastRaw = parseCommerceCsv(forecastStorage.forecastData).rows as Record<string, unknown>[];
-      }
-    }
-    const forecast = forecastRaw.map((row) => ({
+    const forecast = parsedForecastRows.map((row) => ({
       ...row,
-      yhat: Number(row.yhat ?? row.predicted_sales ?? row.sales ?? 0),
+      yhat: row.predicted_sales,
     }));
 
     // Map Promotions Data without treating percentage lift as currency revenue
@@ -163,11 +215,12 @@ export default function ReportsPage() {
       {
         sections,
         dateRange: { from: dateRange.from, to: dateRange.to },
-        title: 'CommerceCast Executive Report',
+        title: reportTitle.trim() || 'CommerceCast Executive Report',
+        companyName: companyName || undefined,
         currency,
       }
     );
-  }, [parsedSales, inventoryStorage, forecastStorage, activeDatasetKey, pastPromotions, sections, dateRange, currency]);
+  }, [parsedSales, inventoryStorage, parsedForecastRows, pastPromotions, sections, dateRange, reportTitle, companyName, currency]);
 
   // --- Handlers ---
   const toggleSection = (section: ReportSection) => {
@@ -235,106 +288,172 @@ export default function ReportsPage() {
           onLoadDemo={handleLoadDemoDataset}
         />
       ) : (
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         {/* Configuration Panel */}
         <div className="lg:col-span-1 space-y-6">
-          <Card>
+          <Card className="rounded-lg border-border/70">
             <CardHeader>
-              <CardTitle>Report Builder</CardTitle>
-              <CardDescription>Select sections to include</CardDescription>
+              <CardTitle className="text-base">Report Builder</CardTitle>
+              <CardDescription>Customize title, period, and included sections</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
+            <CardContent className="space-y-5">
+              {/* Report Title */}
+              <div className="space-y-2">
+                <Label htmlFor="report-title">Report Title</Label>
+                <Input
+                  id="report-title"
+                  value={reportTitle}
+                  onChange={(e) => setReportTitle(e.target.value)}
+                  placeholder="CommerceCast Executive Report"
+                  className="rounded-md"
+                />
+              </div>
+
               {/* Date Range */}
               <div className="space-y-2">
                 <Label>Report Period</Label>
-                <DateRangePicker date={dateRange} setDate={setDateRangeOverride} />
+                <DateRangePicker
+                  date={dateRange}
+                  setDate={setDateRangeOverride}
+                  presets={datasetBounds.presets}
+                  minDate={datasetBounds.minDate}
+                  maxDate={datasetBounds.maxDate}
+                />
               </div>
 
               {/* Sections */}
-              <div className="space-y-4">
+              <div className="space-y-3">
                 <Label>Content Sections</Label>
-                <div className="space-y-2">
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="exec"
-                      checked={sections.executive_summary}
-                      onCheckedChange={() => toggleSection('executive_summary')}
-                    />
-                    <Label htmlFor="exec">Executive Summary (AI)</Label>
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center space-x-2">
+                      <Checkbox
+                        id="exec"
+                        checked={sections.executive_summary}
+                        onCheckedChange={() => toggleSection('executive_summary')}
+                      />
+                      <Label htmlFor="exec" className="font-normal cursor-pointer">Executive Summary</Label>
+                    </div>
+                    <Badge variant="outline" className="rounded-full text-[10px]">Ready</Badge>
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="sales"
-                      checked={sections.sales}
-                      onCheckedChange={() => toggleSection('sales')}
-                    />
-                    <Label htmlFor="sales">Sales Performance</Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center space-x-2">
+                      <Checkbox
+                        id="sales"
+                        checked={sections.sales}
+                        onCheckedChange={() => toggleSection('sales')}
+                      />
+                      <Label htmlFor="sales" className="font-normal cursor-pointer">Sales Performance</Label>
+                    </div>
+                    <Badge variant="outline" className="rounded-full text-[10px]">Ready</Badge>
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="inv"
-                      checked={sections.inventory}
-                      onCheckedChange={() => toggleSection('inventory')}
-                    />
-                    <Label htmlFor="inv">Inventory Health</Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center space-x-2">
+                      <Checkbox
+                        id="inv"
+                        checked={sections.inventory}
+                        onCheckedChange={() => toggleSection('inventory')}
+                      />
+                      <Label htmlFor="inv" className="font-normal cursor-pointer">Inventory Health</Label>
+                    </div>
+                    <Badge variant="outline" className="rounded-full text-[10px]">Ready</Badge>
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="promo"
-                      checked={sections.promotions}
-                      onCheckedChange={() => toggleSection('promotions')}
-                    />
-                    <Label htmlFor="promo">Promotions Analysis</Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center space-x-2">
+                      <Checkbox
+                        id="promo"
+                        checked={sections.promotions}
+                        onCheckedChange={() => toggleSection('promotions')}
+                      />
+                      <Label htmlFor="promo" className="font-normal cursor-pointer">Promotions Analysis</Label>
+                    </div>
+                    {pastPromotions.length > 0 ? (
+                      <Badge variant="outline" className="rounded-full text-[10px]">Ready</Badge>
+                    ) : (
+                      <Link href="/dashboard/promotions" className="text-[11px] text-primary hover:underline">
+                        Launch promo
+                      </Link>
+                    )}
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="comp"
-                      checked={sections.comparison}
-                      onCheckedChange={() => toggleSection('comparison')}
-                    />
-                    <Label htmlFor="comp">Comparison Insights</Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center space-x-2">
+                      <Checkbox
+                        id="comp"
+                        checked={sections.comparison}
+                        onCheckedChange={() => toggleSection('comparison')}
+                      />
+                      <Label htmlFor="comp" className="font-normal cursor-pointer">Comparison Insights</Label>
+                    </div>
+                    <Badge variant="outline" className="rounded-full text-[10px]">Ready</Badge>
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="forecast"
-                      checked={sections.forecast}
-                      onCheckedChange={() => toggleSection('forecast')}
-                    />
-                    <Label htmlFor="forecast">Forecast Outlook</Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center space-x-2">
+                      <Checkbox
+                        id="forecast"
+                        checked={sections.forecast}
+                        onCheckedChange={() => toggleSection('forecast')}
+                      />
+                      <Label htmlFor="forecast" className="font-normal cursor-pointer">Forecast Outlook</Label>
+                    </div>
+                    {parsedForecastRows.length > 0 ? (
+                      <Badge variant="outline" className="rounded-full text-[10px]">Ready</Badge>
+                    ) : (
+                      <Link href="/dashboard/forecasting" className="text-[11px] text-primary hover:underline">
+                        Run forecast
+                      </Link>
+                    )}
                   </div>
                 </div>
               </div>
 
-              <Button className="w-full" onClick={handleDownloadPDF} disabled={isGenerating}>
-                {isGenerating ? <Loader2 className=" h-4 w-4 animate-spin" /> : <FileText className=" h-4 w-4" />}
+              <Button className="w-full rounded-md" onClick={handleDownloadPDF} disabled={isGenerating}>
+                {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileText className="mr-2 h-4 w-4" />}
                 {isGenerating ? 'Generating PDF...' : 'Download PDF Report'}
               </Button>
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="rounded-lg border-border/70">
             <CardHeader>
-              <CardTitle>Data Export</CardTitle>
-              <CardDescription>Download raw data for analysis</CardDescription>
+              <CardTitle className="text-base">Data Export</CardTitle>
+              <CardDescription>Download structured CSV and JSON bundles</CardDescription>
             </CardHeader>
             <CardContent>
-              <ExportActions data={reportData} />
+              <ExportActions data={reportData} forecastRows={parsedForecastRows} />
             </CardContent>
           </Card>
         </div>
 
         {/* Live Preview (Scaled Down) */}
-        <div className="lg:col-span-2 bg-slate-100 p-8 rounded-md overflow-auto max-h-[800px] border shadow-inner">
-          <div className="mb-4 flex justify-between items-center">
-            <h3 className="font-semibold text-slate-500">Live Preview (A4 Layout)</h3>
-            <span className="text-xs text-slate-400">This is exactly how your PDF will look</span>
+        <div className="lg:col-span-2 bg-muted/30 p-5 sm:p-6 rounded-lg overflow-auto max-h-[860px] border border-border/70">
+          <div className="mb-4 flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">Live Preview (A4 Layout)</h3>
+              <p className="text-xs text-muted-foreground">Exact capture used for your exported PDF</p>
+            </div>
+            <div className="flex items-center gap-1 rounded-md border border-border/70 bg-background p-0.5">
+              {(['75', '90', '100'] as const).map((z) => (
+                <Button
+                  key={z}
+                  type="button"
+                  size="sm"
+                  variant={previewZoom === z ? 'default' : 'ghost'}
+                  className="h-7 px-2.5 text-xs rounded-md"
+                  onClick={() => setPreviewZoom(z)}
+                >
+                  {z}%
+                </Button>
+              ))}
+            </div>
           </div>
 
-          {/* The actual report template is rendered here. 
-                        We use a transform to scale it down slightly for preview if needed, 
-                        but for PDF generation we capture this exact element. 
-                    */}
-          <div className="origin-top transform scale-90">
+          <div
+            className="origin-top-left transition-transform"
+            style={{
+              transform: `scale(${Number(previewZoom) / 100})`,
+              width: `${10000 / Number(previewZoom)}%`,
+            }}
+          >
             <ReportTemplate
               ref={reportRef}
               data={reportData}
@@ -344,7 +463,8 @@ export default function ReportsPage() {
                   from: dateRange?.from ?? startOfMonth(new Date()),
                   to: dateRange?.to ?? endOfMonth(new Date()),
                 },
-                title: 'CommerceCast Executive Report',
+                title: reportTitle.trim() || 'CommerceCast Executive Report',
+                companyName: companyName || undefined,
                 currency,
               }}
             />
