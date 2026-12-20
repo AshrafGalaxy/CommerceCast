@@ -25,7 +25,7 @@ export type SalesRecord = {
 
 export function calculatePromotionMetrics(
     historicalData: SalesRecord[],
-    inventory: { product_id: string; quantity: number }[],
+    inventory: { product_id: string; quantity: number; reorder_point?: number }[],
     forecastData: Array<{ yhat?: number; predicted_sales?: number }>,
     options?: { useForecastShare?: boolean }
 ): PromotionMetric[] {
@@ -99,18 +99,16 @@ export function calculatePromotionMetrics(
         const dailyDemand = forecastedDemand > 0 ? (forecastedDemand / 30) : ads;
         const daysOfSupply = item.quantity <= 0 ? 0 : dailyDemand > 0 ? item.quantity / dailyDemand : 999;
 
+        const reorderPoint = item.reorder_point ?? 30;
         let status: 'Overstock' | 'Healthy' | 'Low Stock' = 'Healthy';
         let recommendation = 'Standard Promotion';
 
-        if (item.quantity <= 0) {
+        if (item.quantity <= 0 || item.quantity <= reorderPoint) {
             status = 'Low Stock';
             recommendation = 'Do Not Promote (Restock Needed)';
         } else if (daysOfSupply > OVERSTOCK_DAYS_THRESHOLD) {
             status = 'Overstock';
             recommendation = 'Clearance Sale (20-50% Off)';
-        } else if (daysOfSupply < 14) {
-            status = 'Low Stock';
-            recommendation = 'Do Not Promote (Restock Needed)';
         } else {
             status = 'Healthy';
             recommendation = 'Bundle / Upsell (Maximize Margin)';

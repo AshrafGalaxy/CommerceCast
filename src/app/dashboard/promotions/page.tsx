@@ -143,7 +143,7 @@ export default function PromotionsPage() {
       const sortedAsc = [...parsedSales].sort(
         (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
       );
-      const productMap = new Map<string, number>();
+      const productMap = new Map<string, { quantity: number; reorder_point: number }>();
 
       sortedAsc.forEach((r) => {
         if (r.product_id) {
@@ -153,11 +153,18 @@ export default function PromotionsPage() {
               : r.stock !== undefined
                 ? parseFloat(String(r.stock))
                 : undefined;
+          const reorderRaw =
+            r.reorder_point !== undefined ? parseFloat(String(r.reorder_point)) : undefined;
+          const prev = productMap.get(r.product_id);
+          const nextReorder =
+            reorderRaw !== undefined && !Number.isNaN(reorderRaw)
+              ? reorderRaw
+              : prev?.reorder_point ?? 30;
 
           if (stock !== undefined && !Number.isNaN(stock)) {
-            productMap.set(r.product_id, stock);
-          } else if (!productMap.has(r.product_id)) {
-            productMap.set(r.product_id, 0);
+            productMap.set(r.product_id, { quantity: stock, reorder_point: nextReorder });
+          } else if (!prev) {
+            productMap.set(r.product_id, { quantity: 0, reorder_point: nextReorder });
           }
         }
       });
@@ -167,7 +174,8 @@ export default function PromotionsPage() {
       );
       const inferredInventory = uniqueProducts.map((id) => ({
         product_id: id,
-        quantity: productMap.get(id) || 0,
+        quantity: productMap.get(id)?.quantity ?? 0,
+        reorder_point: productMap.get(id)?.reorder_point ?? 30,
       }));
 
       const parsedForecast = forecastData ? JSON.parse(forecastData) : [];
