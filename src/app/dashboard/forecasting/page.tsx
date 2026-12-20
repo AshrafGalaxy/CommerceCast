@@ -253,6 +253,8 @@ export default function ForecastingPage() {
   const [forecastHorizon, setForecastHorizon] = useState(30);
   const [model, setModel] = useState<EngineModelId>('auto');
   const [aggregationPeriod, setAggregationPeriod] = useState(1);
+  const [appliedHorizon, setAppliedHorizon] = useState(30);
+  const [appliedAggregation, setAppliedAggregation] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [recommendationsText, setRecommendationsText] = useState<string | null>(null);
   const [engineUsedLabel, setEngineUsedLabel] = useState<string | null>(null);
@@ -326,7 +328,7 @@ export default function ForecastingPage() {
     if (future.length === 0) return null;
 
     const totalProjected = future.reduce((acc, d) => acc + (d.predicted_sales || 0), 0);
-    const avgDaily = totalProjected / Math.max(1, future.length * aggregationPeriod);
+    const avgDaily = totalProjected / Math.max(1, future.length * appliedAggregation);
     const peak = future.reduce((best, cur) =>
       (cur.predicted_sales || 0) > (best.predicted_sales || 0) ? cur : best
     );
@@ -346,7 +348,7 @@ export default function ForecastingPage() {
       peakValue: Math.round(peak.predicted_sales || 0),
       growthPct,
     };
-  }, [chartData, aggregationPeriod]);
+  }, [chartData, appliedAggregation]);
 
   const handleRecommendModel = async () => {
     if (filteredData.length === 0) return;
@@ -477,6 +479,8 @@ export default function ForecastingPage() {
 
       setEngineUsedLabel(usedLabel);
       setRecommendationsText(summaryMarkdown);
+      setAppliedHorizon(forecastHorizon);
+      setAppliedAggregation(aggregationPeriod);
       setForecastStorage({
         forecastData: JSON.stringify(futureRows),
         scope:
@@ -837,7 +841,7 @@ export default function ForecastingPage() {
                       {forecastSummary.totalProjected.toLocaleString()} units
                     </p>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Next {forecastHorizon} days
+                      Next {appliedHorizon} days
                     </p>
                   </CardContent>
                 </Card>
