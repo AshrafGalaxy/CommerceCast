@@ -347,10 +347,15 @@ export default function DataSourcesPage() {
         data: rawCsvText,
       };
 
-      setSalesDataStorage((prev) => ({
-        currentData: rawCsvText,
-        history: [newHistoryItem, ...(prev?.history || [])].slice(0, 10),
-      }));
+      setSalesDataStorage((prev) => {
+        const deduped = (prev?.history || []).filter(
+          (h) => !(h.fileName === newHistoryItem.fileName && h.data === newHistoryItem.data)
+        );
+        return {
+          currentData: rawCsvText,
+          history: [newHistoryItem, ...deduped].slice(0, 10),
+        };
+      });
       window.dispatchEvent(new Event('commercecast:data-updated'));
 
       if (firestore && user && (typeof navigator === 'undefined' || navigator.onLine)) {
@@ -512,10 +517,16 @@ export default function DataSourcesPage() {
   const handleClearData = () => {
     setSalesDataStorage({ currentData: '', history: [] });
     setGoogleAuthStorage({ accessToken: null });
+    setSyncConfig({
+      interval: 0,
+      lastSynced: null,
+      sheetId: '',
+      sheetName: 'Sheet1',
+    });
     window.dispatchEvent(new Event('commercecast:data-updated'));
     toast({
       title: 'Dataset Cleared',
-      description: 'Your active dataset, history, and local Google Sheets token were cleared.',
+      description: 'Your active dataset, upload history, and Google Sheets sync settings were cleared.',
     });
   };
 
@@ -567,10 +578,15 @@ export default function DataSourcesPage() {
       recordCount,
       data: csv,
     };
-    setSalesDataStorage((prev) => ({
-      currentData: csv,
-      history: [newHistoryItem, ...(prev?.history || [])].slice(0, 10),
-    }));
+    setSalesDataStorage((prev) => {
+      const deduped = (prev?.history || []).filter(
+        (h) => !(h.fileName === newHistoryItem.fileName && h.data === newHistoryItem.data)
+      );
+      return {
+        currentData: csv,
+        history: [newHistoryItem, ...deduped].slice(0, 10),
+      };
+    });
     window.dispatchEvent(new Event('commercecast:data-updated'));
     toast({
       title: 'Demo Dataset Loaded',

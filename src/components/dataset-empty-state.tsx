@@ -18,9 +18,12 @@ export function buildDemoSalesStorage<T extends { fileName: string; uploadDate: 
     recordCount,
     data: csv,
   } as T;
+  const deduped = prevHistory.filter(
+    (h) => !(h.fileName === entry.fileName && h.data === entry.data)
+  );
   return {
     currentData: csv,
-    history: [entry, ...prevHistory].slice(0, 10),
+    history: [entry, ...deduped].slice(0, 10),
     recordCount,
   };
 }
