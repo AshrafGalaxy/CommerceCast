@@ -30,6 +30,7 @@ import { Label } from '@/components/ui/label';
 import useLocalStorage from '@/hooks/use-local-storage';
 import { useToast } from '@/hooks/use-toast';
 import { parseCommerceCsv } from '@/lib/csv-parser';
+import { computeDatasetKey, isForecastValidForDataset, type StoredForecastPayload } from '@/lib/dataset-fingerprint';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Slider } from '@/components/ui/slider';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -42,9 +43,8 @@ type SalesDataStorage = {
   history: unknown[];
 };
 
-type ForecastDataStorage = {
+type ForecastDataStorage = StoredForecastPayload & {
   forecastData: string;
-  scope?: 'all' | 'filtered';
 };
 
 type PastPromotion = {
@@ -75,7 +75,13 @@ export default function PromotionsPage() {
 
   const historicalSalesData = salesStorage.currentData ?? '';
   const forecastData = forecastStorage.forecastData ?? '';
-  const forecastScope = forecastStorage.scope ?? 'all';
+
+  const parsedSalesRows = useMemo(
+    () => (historicalSalesData ? parseCsv(historicalSalesData) : []),
+    [historicalSalesData]
+  );
+  const activeDatasetKey = useMemo(() => computeDatasetKey(parsedSalesRows), [parsedSalesRows]);
+  const [builderDatasetKey, setBuilderDatasetKey] = useState('');
 
   const [selectedKPI, setSelectedKPI] = useState<string | null>(null);
   const [productQuery, setProductQuery] = useState('');
@@ -84,12 +90,24 @@ export default function PromotionsPage() {
   const [builderStep, setBuilderStep] = useState(1);
   const [promoGoal, setPromoGoal] = useState('');
   const [campaignName, setCampaignName] = useState('');
-  const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
+  const [selectedProductsRaw, setSelectedProductsRaw] = useState<string[]>([]);
   const [discountType, setDiscountType] = useState('percentage');
   const [discountValue, setDiscountValue] = useState(20);
   const [duration, setDuration] = useState(7);
   const [elasticity, setElasticity] = useState<number>(2.0);
   const [adSpend, setAdSpend] = useState<number>(0);
+
+  const selectedProducts = useMemo(
+    () => (builderDatasetKey === activeDatasetKey || builderDatasetKey === '' ? selectedProductsRaw : []),
+    [builderDatasetKey, activeDatasetKey, selectedProductsRaw]
+  );
+  const setSelectedProducts = (next: string[] | ((prev: string[]) => string[])) => {
+    setBuilderDatasetKey(activeDatasetKey);
+    setSelectedProductsRaw((prev) => {
+      const base = builderDatasetKey === activeDatasetKey || builderDatasetKey === '' ? prev : [];
+      return typeof next === 'function' ? next(base) : next;
+    });
+  };
 
   const handleLoadDemoDataset = () => {
     const { currentData, history, recordCount } = buildDemoSalesStorage(
@@ -136,10 +154,10 @@ export default function PromotionsPage() {
     promotionMetrics: PromotionMetric[];
     promotionCards: PromotionCard[];
   }>(() => {
-    if (!historicalSalesData) return { promotionMetrics: [], promotionCards: [] };
+    if (parsedSalesRows.length === 0) return { promotionMetrics: [], promotionCards: [] };
 
     try {
-      const parsedSales = parseCsv(historicalSalesData);
+      const parsedSales = parsedSalesRows;
       const sortedAsc = [...parsedSales].sort(
         (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
       );
@@ -178,18 +196,27 @@ export default function PromotionsPage() {
         reorder_point: productMap.get(id)?.reorder_point ?? 30,
       }));
 
-      const parsedForecast = forecastData ? JSON.parse(forecastData) : [];
-      const metrics = calculatePromotionMetrics(parsedSales, inferredInventory, parsedForecast, {
-        useForecastShare: forecastScope !== 'filtered',
+      const validForecast = isForecastValidForDataset(forecastStorage, activeDatasetKey, {
+        requireAggregate: true,
       });
+      const parsedForecast = validForecast && forecastData ? JSON.parse(forecastData) : [];
+      const metrics = calculatePromotionMetrics(parsedSales, inferredInventory, parsedForecast, {
+        useForecastShare: validForecast,
+      });
+      const latestDateStr = sortedAsc[sortedAsc.length - 1]?.date || '';
+      const latestMonthParts = latestDateStr.split('-').map(Number);
+      const latestMonth =
+        latestMonthParts.length >= 2 && latestMonthParts[1] >= 1 && latestMonthParts[1] <= 12
+          ? latestMonthParts[1] - 1
+          : undefined;
       return {
         promotionMetrics: metrics,
-        promotionCards: generatePromotionCards(metrics),
+        promotionCards: generatePromotionCards(metrics, { latestMonth }),
       };
     } catch {
       return { promotionMetrics: [], promotionCards: [] };
     }
-  }, [historicalSalesData, forecastData, forecastScope]);
+  }, [parsedSalesRows, forecastStorage, forecastData, activeDatasetKey]);
 
   const filteredBuilderProducts = useMemo(() => {
     const q = productQuery.trim().toLowerCase();

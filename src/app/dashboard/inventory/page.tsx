@@ -29,15 +29,15 @@ import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { DatasetEmptyState, buildDemoSalesStorage } from '@/components/dataset-empty-state';
+import { computeDatasetKey, isForecastValidForDataset, type StoredForecastPayload } from '@/lib/dataset-fingerprint';
 
 type SalesDataStorage = {
   currentData: string;
   history: unknown[];
 };
 
-type ForecastDataStorage = {
+type ForecastDataStorage = StoredForecastPayload & {
   forecastData: string;
-  scope?: { sku?: string; category?: string; region?: string };
 };
 
 function SortIcon({
@@ -67,15 +67,64 @@ export default function InventoryPage() {
   const [forecastStorage] = useLocalStorage<ForecastDataStorage>('forecast-data', {
     forecastData: '',
   });
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [categoryFilter, setCategoryFilter] = useState('all');
+
+  const parsedRows = useMemo(() => {
+    if (!salesStorage.currentData) return [];
+    return parseCommerceCsv(salesStorage.currentData).rows;
+  }, [salesStorage.currentData]);
+
+  const activeDatasetKey = useMemo(() => computeDatasetKey(parsedRows), [parsedRows]);
+
+  const [filterState, setFilterState] = useState<{
+    datasetKey: string;
+    searchTerm: string;
+    statusFilter: string;
+    categoryFilter: string;
+    visibleCount: number;
+  }>({
+    datasetKey: '',
+    searchTerm: '',
+    statusFilter: 'all',
+    categoryFilter: 'all',
+    visibleCount: 10,
+  });
+
+  const isSameFilterDataset = filterState.datasetKey === activeDatasetKey;
+  const searchTerm = isSameFilterDataset ? filterState.searchTerm : '';
+  const statusFilter = isSameFilterDataset ? filterState.statusFilter : 'all';
+  const categoryFilter = isSameFilterDataset ? filterState.categoryFilter : 'all';
+  const visibleCount = isSameFilterDataset ? filterState.visibleCount : 10;
+
+  const setSearchTerm = (val: string) =>
+    setFilterState((prev) => ({
+      ...(prev.datasetKey === activeDatasetKey ? prev : { statusFilter: 'all', categoryFilter: 'all', visibleCount: 10 }),
+      datasetKey: activeDatasetKey,
+      searchTerm: val,
+    }));
+  const setStatusFilter = (val: string) =>
+    setFilterState((prev) => ({
+      ...(prev.datasetKey === activeDatasetKey ? prev : { searchTerm: '', categoryFilter: 'all', visibleCount: 10 }),
+      datasetKey: activeDatasetKey,
+      statusFilter: val,
+    }));
+  const setCategoryFilter = (val: string) =>
+    setFilterState((prev) => ({
+      ...(prev.datasetKey === activeDatasetKey ? prev : { searchTerm: '', statusFilter: 'all', visibleCount: 10 }),
+      datasetKey: activeDatasetKey,
+      categoryFilter: val,
+    }));
+  const setVisibleCount = (updater: number | ((prev: number) => number)) =>
+    setFilterState((prev) => {
+      const base = prev.datasetKey === activeDatasetKey ? prev : { searchTerm: '', statusFilter: 'all', categoryFilter: 'all', visibleCount: 10 };
+      const nextCount = typeof updater === 'function' ? updater(base.visibleCount) : updater;
+      return { ...base, datasetKey: activeDatasetKey, visibleCount: nextCount };
+    });
+
   const [targetCoverDays, setTargetCoverDays] = useState(30);
   const [sortConfig, setSortConfig] = useState<{
     key: keyof SkuHealthItem;
     direction: 'asc' | 'desc';
   } | null>(null);
-  const [visibleCount, setVisibleCount] = useState(10);
 
   const handleLoadDemoDataset = () => {
     const { currentData, history, recordCount } = buildDemoSalesStorage(
@@ -96,14 +145,9 @@ export default function InventoryPage() {
   };
 
   const { forecastTotal30d, useForecastShare } = useMemo(() => {
-    if (!forecastStorage?.forecastData) return { forecastTotal30d: 0, useForecastShare: false };
-    const scope = forecastStorage.scope;
-    const isAggregate =
-      !scope ||
-      ((!scope.sku || scope.sku === 'all') &&
-        (!scope.category || scope.category === 'all') &&
-        (!scope.region || scope.region === 'all'));
-    if (!isAggregate) return { forecastTotal30d: 0, useForecastShare: false };
+    if (!isForecastValidForDataset(forecastStorage, activeDatasetKey, { requireAggregate: true })) {
+      return { forecastTotal30d: 0, useForecastShare: false };
+    }
 
     try {
       const parsed = JSON.parse(forecastStorage.forecastData);
@@ -115,17 +159,16 @@ export default function InventoryPage() {
     } catch {
       return { forecastTotal30d: 0, useForecastShare: false };
     }
-  }, [forecastStorage]);
+  }, [forecastStorage, activeDatasetKey]);
 
   const inventoryData = useMemo<SkuHealthItem[]>(() => {
-    if (!salesStorage.currentData) return [];
-    const { rows } = parseCommerceCsv(salesStorage.currentData);
-    return computeInventoryHealth(rows, {
+    if (parsedRows.length === 0) return [];
+    return computeInventoryHealth(parsedRows, {
       targetCoverDays,
       forecastTotal30d,
       useForecastShare,
     });
-  }, [salesStorage.currentData, targetCoverDays, forecastTotal30d, useForecastShare]);
+  }, [parsedRows, targetCoverDays, forecastTotal30d, useForecastShare]);
 
   // Sync normalized inventory snapshot to localStorage for Reports
   useEffect(() => {

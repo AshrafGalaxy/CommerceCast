@@ -35,23 +35,29 @@ export function calculatePromotionMetrics(
     const productVelocity: Record<string, number> = {};
     const productInfo: Record<string, { category?: string; subcategory?: string }> = {};
 
-    // Sort history by date descending to get recent data
-    const sortedHistory = [...historicalData].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    const parseUtcMs = (ymd: string) => {
+        const parts = ymd.split('-').map(Number);
+        if (parts.length === 3 && parts[0] && parts[1] && parts[2]) {
+            return Date.UTC(parts[0], parts[1] - 1, parts[2]);
+        }
+        const t = new Date(ymd).getTime();
+        return Number.isNaN(t) ? 0 : t;
+    };
 
-    // Take last 30 days relative to the LATEST date in the dataset
-    // This ensures it works even if the data is from last year.
-    const latestDate = sortedHistory.length > 0 ? new Date(sortedHistory[0].date) : new Date();
-    const earliestDate = sortedHistory.length > 0 ? new Date(sortedHistory[sortedHistory.length - 1].date) : latestDate;
-    const thirtyDaysAgo = new Date(latestDate);
-    thirtyDaysAgo.setDate(latestDate.getDate() - 30);
+    const sortedHistory = [...historicalData].sort((a, b) => parseUtcMs(b.date) - parseUtcMs(a.date));
 
-    const windowStartMs = Math.max(thirtyDaysAgo.getTime(), earliestDate.getTime());
+    // Take last 30 days relative to the LATEST date in the dataset using UTC calendar arithmetic
+    const latestMs = sortedHistory.length > 0 ? parseUtcMs(sortedHistory[0].date) : Date.now();
+    const earliestMs = sortedHistory.length > 0 ? parseUtcMs(sortedHistory[sortedHistory.length - 1].date) : latestMs;
+    const thirtyDaysAgoMs = latestMs - 29 * 86400000;
+
+    const windowStartMs = Math.max(thirtyDaysAgoMs, earliestMs);
     const observedSpanDays =
-      latestDate.getTime() > windowStartMs
-        ? Math.max(1, Math.min(30, Math.round((latestDate.getTime() - windowStartMs) / 86400000) + 1))
+      latestMs > windowStartMs
+        ? Math.max(1, Math.min(30, Math.round((latestMs - windowStartMs) / 86400000) + 1))
         : 1;
 
-    const recentHistory = sortedHistory.filter(d => new Date(d.date) >= thirtyDaysAgo);
+    const recentHistory = sortedHistory.filter(d => parseUtcMs(d.date) >= thirtyDaysAgoMs);
 
     // Use all history to get product info if recent is empty
     historicalData.forEach(record => {
@@ -141,7 +147,10 @@ export type PromotionCard = {
     products: string[];
 };
 
-export function generatePromotionCards(metrics: PromotionMetric[]): PromotionCard[] {
+export function generatePromotionCards(
+    metrics: PromotionMetric[],
+    options?: { latestMonth?: number }
+): PromotionCard[] {
     const cards: PromotionCard[] = [];
 
     // 1. Clearance Opportunity
@@ -175,8 +184,8 @@ export function generatePromotionCards(metrics: PromotionMetric[]): PromotionCar
         });
     }
 
-    // 3. Seasonal opportunity for Q4 peak months based on top-velocity products
-    const currentMonth = new Date().getMonth();
+    // 3. Seasonal opportunity for Q4 peak months based on the dataset's latest date
+    const currentMonth = options?.latestMonth ?? new Date().getUTCMonth();
     if (currentMonth >= 9 && metrics.length > 0) {
         const seasonalTop = [...metrics]
             .sort((a, b) => b.daily_velocity - a.daily_velocity)

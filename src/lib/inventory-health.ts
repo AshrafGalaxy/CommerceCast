@@ -20,6 +20,16 @@ export type SkuHealthItem = {
   status: SkuHealthStatus;
   is_overstocked: boolean;
   stock_to_sales_ratio: number;
+  observed_span_days: number;
+};
+
+const parseUtcDateMs = (ymd: string): number => {
+  const parts = ymd.split('-').map(Number);
+  if (parts.length === 3 && parts[0] && parts[1] && parts[2]) {
+    return Date.UTC(parts[0], parts[1] - 1, parts[2]);
+  }
+  const t = new Date(ymd).getTime();
+  return Number.isNaN(t) ? 0 : t;
 };
 
 export function isSkuOverstocked({
@@ -55,17 +65,15 @@ export function computeInventoryHealth(
   let maxDate = 0;
   let minDate = Number.POSITIVE_INFINITY;
   rows.forEach((row) => {
-    const t = new Date(row.date).getTime();
-    if (!Number.isNaN(t)) {
+    const t = parseUtcDateMs(row.date);
+    if (t > 0) {
       if (t > maxDate) maxDate = t;
       if (t < minDate) minDate = t;
     }
   });
 
-  const latestDateObj = maxDate > 0 ? new Date(maxDate) : new Date();
-  const ninetyDaysAgo = new Date(latestDateObj);
-  ninetyDaysAgo.setDate(latestDateObj.getDate() - 90);
-  const windowStart = Math.max(ninetyDaysAgo.getTime(), Number.isFinite(minDate) ? minDate : 0);
+  const ninetyDaysAgoMs = maxDate > 0 ? maxDate - 89 * 86400000 : 0;
+  const windowStart = Math.max(ninetyDaysAgoMs, Number.isFinite(minDate) ? minDate : 0);
   const observedSpanDays =
     maxDate > windowStart
       ? Math.max(1, Math.min(90, Math.round((maxDate - windowStart) / 86400000) + 1))
@@ -89,7 +97,7 @@ export function computeInventoryHealth(
     const pid = row.product_id;
     if (!pid) return;
 
-    const date = new Date(row.date).getTime() || 0;
+    const date = parseUtcDateMs(row.date);
     const sales = Number(row.sales) || 0;
     const revenue = Number(row.revenue) || 0;
 
@@ -113,7 +121,7 @@ export function computeInventoryHealth(
       current.latest_date = date;
     }
 
-    if (date >= ninetyDaysAgo.getTime()) {
+    if (date >= ninetyDaysAgoMs) {
       current.sales_window += sales;
       current.revenue_window += revenue;
     }
@@ -175,6 +183,7 @@ export function computeInventoryHealth(
       status,
       is_overstocked: isOverstocked,
       stock_to_sales_ratio: ratio,
+      observed_span_days: observedSpanDays,
     };
   });
 }
