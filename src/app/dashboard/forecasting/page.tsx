@@ -6,7 +6,6 @@ import {
   Bot,
   Check,
   Loader2,
-  Database,
   Wand2,
   Download,
   TrendingUp,
@@ -606,13 +605,9 @@ export default function ForecastingPage() {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">Demand Forecasting</h1>
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Database className="h-4 w-4" />
-            <span>Data Status:</span>
-            <span className={`font-semibold ${dataSourceStatus === 'synced' ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
-              {dataSourceStatus === 'synced' ? 'Synced with uploaded data' : 'No dataset loaded'}
-            </span>
-          </div>
+          <p className="text-sm text-muted-foreground">
+            Run statistical and ML time-series models with calibrated P10–P90 confidence intervals.
+          </p>
         </div>
       </div>
 

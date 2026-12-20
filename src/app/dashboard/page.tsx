@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { ShoppingCart, Users, Activity, Filter, PieChart, TrendingUp, CreditCard, MapPin, RefreshCw, Database, Scale, Download } from 'lucide-react';
+import { ShoppingCart, Users, Activity, Filter, PieChart, TrendingUp, CreditCard, MapPin, RefreshCw, Scale, Download } from 'lucide-react';
 import { KpiCard } from '@/components/dashboard/kpi-card';
 import { SalesOverTime } from '@/components/dashboard/sales-over-time';
 import { RecentSales } from '@/components/dashboard/recent-sales';
@@ -695,19 +695,15 @@ export default function DashboardPage() {
   }, [salesStorage?.history, setSalesStorage]);
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="mx-auto max-w-6xl space-y-5">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className='flex flex-col'>
-          <h1 className="text-2xl font-semibold md:text-3xl font-headline">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight">
             {companyName ? `${companyName} Dashboard` : 'Dashboard'}
           </h1>
-          <div className='flex items-center gap-2 text-sm text-muted-foreground'>
-            <Database className="h-4 w-4" />
-            <span>Data Status:</span>
-            <span className={`font-semibold ${dataSourceStatus === 'synced' ? 'text-green-600' : 'text-muted-foreground'}`}>
-              {dataSourceStatus === 'synced' ? 'Synced with uploaded data' : 'No dataset loaded'}
-            </span>
-          </div>
+          <p className="text-sm text-muted-foreground">
+            Monitor revenue, customer health, product margins, and recent transactions.
+          </p>
         </div>
         <div className="flex items-center gap-2">
           {dataSourceStatus === 'synced' && (

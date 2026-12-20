@@ -35,6 +35,7 @@ import {
   type AppNotification,
   type NotificationSeverity,
 } from '@/lib/notifications';
+import { parseCommerceCsv } from '@/lib/csv-parser';
 
 import {
   SidebarProvider,
@@ -90,6 +91,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [notifFilter, setNotifFilter] = useState<'all' | 'unread'>('all');
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [dismissedCount, setDismissedCount] = useState(0);
+  const [datasetRecords, setDatasetRecords] = useState(0);
 
   const unreadCount = notifications.filter((n) => n.unread).length;
   const visibleNotifications =
@@ -104,6 +106,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     });
     setNotifications(items);
     setDismissedCount(dismissed);
+
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = window.localStorage.getItem('sales-data');
+        const parsed = raw ? JSON.parse(raw) : null;
+        const csv: string = parsed?.currentData || '';
+        setDatasetRecords(csv.trim() ? parseCommerceCsv(csv).rows.length : 0);
+      } catch {
+        setDatasetRecords(0);
+      }
+    }
   }, [user, pathname]);
 
   useEffect(() => {
@@ -197,6 +210,26 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </span>
           </div>
           <div className="flex items-center gap-2">
+            {/* Global Data Status Pill */}
+            {mounted && (
+              <Link
+                href="/dashboard/data-sources"
+                className="hidden sm:inline-flex items-center gap-1.5 h-8 rounded-md border border-border/60 bg-muted/30 px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground transition-colors"
+                title="Manage data sources"
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    datasetRecords > 0 ? 'bg-emerald-500' : 'bg-amber-500'
+                  }`}
+                />
+                <span>
+                  {datasetRecords > 0
+                    ? `Synced · ${datasetRecords.toLocaleString()} rows`
+                    : 'No dataset'}
+                </span>
+              </Link>
+            )}
+
             {/* Notification Panel */}
             <Popover open={notifOpen} onOpenChange={setNotifOpen}>
               <PopoverTrigger asChild>
