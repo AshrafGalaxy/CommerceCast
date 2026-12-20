@@ -9,9 +9,10 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import useLocalStorage from '@/hooks/use-local-storage';
-import { subMonths, startOfMonth, endOfMonth, isWithinInterval } from 'date-fns';
+import { format, subDays } from 'date-fns';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { DateRange } from 'react-day-picker';
+import { DatasetEmptyState, buildDemoSalesStorage } from '@/components/dataset-empty-state';
 import {
     BarChart,
     Bar,
@@ -68,24 +69,34 @@ const parseCsv = (csv: string): SalesDataRow[] => {
     }));
 };
 
+const toYmd = (date: Date): string => format(date, 'yyyy-MM-dd');
+
+const parseYmdLocal = (ymd: string): Date => {
+    const [y, m, d] = ymd.split('-').map(Number);
+    if (!y || !m || !d) return new Date(ymd);
+    return new Date(y, m - 1, d);
+};
+
+const filterRowsByRange = (rows: SalesDataRow[], range?: DateRange): SalesDataRow[] => {
+    if (!range?.from || !range?.to) return [];
+    const fromStr = toYmd(range.from);
+    const toStr = toYmd(range.to);
+    const [start, end] = fromStr <= toStr ? [fromStr, toStr] : [toStr, fromStr];
+    return rows.filter((r) => r.date >= start && r.date <= end);
+};
+
 export default function ComparisonPage() {
     const { toast } = useToast();
     const { currency, symbol, formatCurrency } = useCurrency();
     const locale = currencyMap[currency]?.locale ?? 'en-IN';
-    const [salesStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
+    const [salesStorage, setSalesStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
 
     // --- State ---
     const [comparisonMode, setComparisonMode] = useState<'internal' | 'external'>('internal');
 
-    // Internal Mode: Date Ranges
-    const [periodA, setPeriodA] = useState<DateRange | undefined>({
-        from: startOfMonth(new Date()),
-        to: endOfMonth(new Date())
-    });
-    const [periodB, setPeriodB] = useState<DateRange | undefined>({
-        from: startOfMonth(subMonths(new Date(), 1)),
-        to: endOfMonth(subMonths(new Date(), 1))
-    });
+    // User-selected date ranges (undefined falls back to dataset-anchored windows)
+    const [periodAOverride, setPeriodAOverride] = useState<DateRange | undefined>(undefined);
+    const [periodBOverride, setPeriodBOverride] = useState<DateRange | undefined>(undefined);
 
     // External Mode: Second Dataset
     const [externalData, setExternalData] = useState<SalesDataRow[]>([]);
@@ -96,6 +107,46 @@ export default function ComparisonPage() {
         () => (salesStorage.currentData ? parseCsv(salesStorage.currentData) : []),
         [salesStorage.currentData]
     );
+
+    const handleLoadDemoDataset = () => {
+        const { currentData, history, recordCount } = buildDemoSalesStorage(
+            (salesStorage?.history || []) as Array<{ fileName: string; uploadDate: string; size: number; recordCount: number; data: string }>
+        );
+        setSalesStorage({ currentData, history });
+        window.dispatchEvent(new Event('commercecast:data-updated'));
+        toast({
+            title: 'Demo Dataset Loaded',
+            description: `Loaded ${recordCount} records for period comparison.`,
+        });
+    };
+
+    const defaultRanges = useMemo<{ periodA: DateRange | undefined; periodB: DateRange | undefined }>(() => {
+        if (mainData.length === 0) return { periodA: undefined, periodB: undefined };
+        let minStr = mainData[0].date;
+        let maxStr = mainData[0].date;
+        for (const r of mainData) {
+            if (r.date < minStr) minStr = r.date;
+            if (r.date > maxStr) maxStr = r.date;
+        }
+        const minDate = parseYmdLocal(minStr);
+        const maxDate = parseYmdLocal(maxStr);
+        const totalSpanDays = Math.max(1, Math.round((maxDate.getTime() - minDate.getTime()) / 86400000) + 1);
+        const windowDays = Math.min(30, Math.max(1, Math.floor(totalSpanDays / 2)));
+
+        const aEnd = maxDate;
+        const aStart = totalSpanDays > 1 ? subDays(aEnd, windowDays - 1) : minDate;
+        const bEnd = totalSpanDays > 1 ? subDays(aStart, 1) : minDate;
+        const rawBStart = subDays(bEnd, windowDays - 1);
+        const bStart = rawBStart < minDate ? minDate : rawBStart;
+
+        return {
+            periodA: { from: aStart, to: aEnd },
+            periodB: { from: bStart < bEnd ? bStart : minDate, to: bEnd >= minDate ? bEnd : minDate },
+        };
+    }, [mainData]);
+
+    const periodA = periodAOverride ?? defaultRanges.periodA;
+    const periodB = periodBOverride ?? defaultRanges.periodB;
 
     // Handle External File Upload
     const handleExternalUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -121,42 +172,47 @@ export default function ComparisonPage() {
         reader.readAsText(file);
     };
 
+    const { dataA, dataB, externalAlignedStart } = useMemo(() => {
+        const filteredA = filterRowsByRange(mainData, periodA);
+        if (comparisonMode === 'internal') {
+            return {
+                dataA: filteredA,
+                dataB: filterRowsByRange(mainData, periodB),
+                externalAlignedStart: undefined as Date | undefined,
+            };
+        }
+
+        const matchedExternal = filterRowsByRange(externalData, periodA);
+        if (matchedExternal.length > 0 && periodA?.from) {
+            return {
+                dataA: filteredA,
+                dataB: matchedExternal,
+                externalAlignedStart: periodA.from,
+            };
+        }
+
+        let minExtDate: Date | undefined;
+        if (externalData.length > 0) {
+            let minStr = externalData[0].date;
+            for (const r of externalData) {
+                if (r.date < minStr) minStr = r.date;
+            }
+            minExtDate = parseYmdLocal(minStr);
+        }
+
+        return {
+            dataA: filteredA,
+            dataB: externalData,
+            externalAlignedStart: minExtDate,
+        };
+    }, [mainData, externalData, comparisonMode, periodA, periodB]);
+
     // --- Metrics Calculation ---
     const metrics = useMemo(() => {
-        let dataA: SalesDataRow[] = [];
-        let dataB: SalesDataRow[] = [];
-
         if (comparisonMode === 'internal') {
             if (!periodA?.from || !periodA?.to || !periodB?.from || !periodB?.to) return null;
-
-            dataA = mainData.filter(d => {
-                const date = new Date(d.date);
-                return date >= periodA.from! && date <= periodA.to!;
-            });
-            dataB = mainData.filter(d => {
-                const date = new Date(d.date);
-                return date >= periodB.from! && date <= periodB.to!;
-            });
         } else {
-            // External Mode: Period A is Main Data (filtered by Period A range), Period B is External Data
-            // Usually external comparison matches the same time period, so we filter both by Period A's range
-            // OR we just take the whole external dataset if it's pre-prepared.
-            // Let's filter both by Period A's range for consistency if dates exist.
             if (!periodA?.from || !periodA?.to) return null;
-
-            dataA = mainData.filter(d => {
-                const date = new Date(d.date);
-                return date >= periodA.from! && date <= periodA.to!;
-            });
-
-            // For external, we try to match the same dates if possible
-            dataB = externalData.filter(d => {
-                const date = new Date(d.date);
-                return date >= periodA.from! && date <= periodA.to!;
-            });
-
-            // Fallback: If external data has no matching dates (e.g. different year), maybe we shouldn't filter?
-            // For now, strict date matching.
         }
 
         const calc = (data: SalesDataRow[]) => {
@@ -182,24 +238,19 @@ export default function ComparisonPage() {
             createMetric('Transactions', resA.txns, resB.txns, 'number'),
             createMetric('Avg Order Value', resA.aov, resB.aov, 'currency'),
         ];
-    }, [mainData, externalData, comparisonMode, periodA, periodB]);
+    }, [dataA, dataB, comparisonMode, periodA, periodB]);
 
     // --- Chart Data Preparation ---
     const chartData = useMemo(() => {
         if (!periodA?.from || !periodA?.to) return { barData: [], lineData: [] };
 
         // 1. Bar Chart Data (Totals)
-        // We already have this in metrics, but let's format it for Recharts
-        // We need a single object with keys for Period A and Period B
         const barData = metrics ? [
             { name: 'Revenue', A: metrics[0].valueA, B: metrics[0].valueB },
             { name: 'Units', A: metrics[1].valueA, B: metrics[1].valueB },
         ] : [];
 
         // 2. Line Chart Data (Daily Trend Overlay)
-        // We need to map dates to "Day 1, Day 2..." or "Week 1..."
-        // Strategy: Create a map of DayIndex -> { A: val, B: val }
-
         const getDayIndex = (date: Date, start: Date) => {
             const diffTime = Math.abs(date.getTime() - start.getTime());
             return Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
@@ -209,7 +260,7 @@ export default function ComparisonPage() {
 
         const processDaily = (data: SalesDataRow[], periodStart: Date, key: 'A' | 'B') => {
             data.forEach(d => {
-                const date = new Date(d.date);
+                const date = parseYmdLocal(d.date);
                 const dayIdx = getDayIndex(date, periodStart);
                 if (!dailyMap.has(dayIdx)) dailyMap.set(dayIdx, { day: dayIdx, A: 0, B: 0 });
                 const entry = dailyMap.get(dayIdx)!;
@@ -217,24 +268,14 @@ export default function ComparisonPage() {
             });
         };
 
-        // Filter data again (duplication, but cleaner than passing huge props)
-        // Optimization: We could memoize filtered data in the parent
-        const dataA = comparisonMode === 'internal'
-            ? mainData.filter(d => isWithinInterval(new Date(d.date), { start: periodA.from!, end: periodA.to! }))
-            : mainData.filter(d => isWithinInterval(new Date(d.date), { start: periodA.from!, end: periodA.to! }));
-
-        const dataB = comparisonMode === 'internal'
-            ? (periodB?.from && periodB?.to ? mainData.filter(d => isWithinInterval(new Date(d.date), { start: periodB.from!, end: periodB.to! })) : [])
-            : externalData.filter(d => isWithinInterval(new Date(d.date), { start: periodA.from!, end: periodA.to! }));
-
         if (periodA.from) processDaily(dataA, periodA.from, 'A');
         if (comparisonMode === 'internal' && periodB?.from) processDaily(dataB, periodB.from, 'B');
-        if (comparisonMode === 'external' && periodA.from) processDaily(dataB, periodA.from, 'B'); // External usually aligns with Period A start
+        if (comparisonMode === 'external' && externalAlignedStart) processDaily(dataB, externalAlignedStart, 'B');
 
         const lineData = Array.from(dailyMap.values()).sort((a, b) => a.day - b.day);
 
         return { barData, lineData };
-    }, [metrics, mainData, externalData, comparisonMode, periodA, periodB]);
+    }, [metrics, dataA, dataB, comparisonMode, periodA, periodB, externalAlignedStart]);
 
     const formatValue = (val: number, fmt: 'currency' | 'number' | 'percent') => {
         if (fmt === 'currency') return formatCurrency(val, { maximumFractionDigits: 0 });
@@ -268,6 +309,14 @@ export default function ComparisonPage() {
                 </div>
             </div>
 
+            {mainData.length === 0 ? (
+                <DatasetEmptyState
+                    title="No comparison data yet"
+                    description="Upload your sales dataset in Data Sources or load the demo dataset to compare periods and benchmarks."
+                    onLoadDemo={handleLoadDemoDataset}
+                />
+            ) : (
+                <>
             {/* Setup Card */}
             <Card>
                 <CardHeader>
@@ -276,7 +325,7 @@ export default function ComparisonPage() {
                 <CardContent className="flex flex-col md:flex-row gap-6 items-start">
                     <div className="space-y-2 flex-1">
                         <Label>Period A (Primary)</Label>
-                        <DateRangePicker date={periodA} setDate={setPeriodA} />
+                        <DateRangePicker date={periodA} setDate={setPeriodAOverride} />
                     </div>
 
                     <div className="flex items-center justify-center pt-8">
@@ -288,7 +337,7 @@ export default function ComparisonPage() {
                     <div className="space-y-2 flex-1">
                         <Label>Period B ({comparisonMode === 'internal' ? 'Comparison' : 'Benchmark'})</Label>
                         {comparisonMode === 'internal' ? (
-                            <DateRangePicker date={periodB} setDate={setPeriodB} />
+                            <DateRangePicker date={periodB} setDate={setPeriodBOverride} />
                         ) : (
                             <div className="flex items-center gap-2">
                                 <label
@@ -449,42 +498,32 @@ export default function ComparisonPage() {
                         <TabsContent value="product" className="mt-4">
                             <ComparisonTable
                                 type="product"
-                                dataA={comparisonMode === 'internal'
-                                    ? (periodA?.from && periodA?.to ? mainData.filter(d => isWithinInterval(new Date(d.date), { start: periodA.from!, end: periodA.to! })) : [])
-                                    : (periodA?.from && periodA?.to ? mainData.filter(d => isWithinInterval(new Date(d.date), { start: periodA.from!, end: periodA.to! })) : [])}
-                                dataB={comparisonMode === 'internal'
-                                    ? (periodB?.from && periodB?.to ? mainData.filter(d => isWithinInterval(new Date(d.date), { start: periodB.from!, end: periodB.to! })) : [])
-                                    : (periodA?.from && periodA?.to ? externalData.filter(d => isWithinInterval(new Date(d.date), { start: periodA.from!, end: periodA.to! })) : [])}
+                                dataA={dataA}
+                                dataB={dataB}
                                 formatValue={formatValue}
                             />
                         </TabsContent>
                         <TabsContent value="region" className="mt-4">
                             <ComparisonTable
                                 type="region"
-                                dataA={comparisonMode === 'internal'
-                                    ? (periodA?.from && periodA?.to ? mainData.filter(d => isWithinInterval(new Date(d.date), { start: periodA.from!, end: periodA.to! })) : [])
-                                    : (periodA?.from && periodA?.to ? mainData.filter(d => isWithinInterval(new Date(d.date), { start: periodA.from!, end: periodA.to! })) : [])}
-                                dataB={comparisonMode === 'internal'
-                                    ? (periodB?.from && periodB?.to ? mainData.filter(d => isWithinInterval(new Date(d.date), { start: periodB.from!, end: periodB.to! })) : [])
-                                    : (periodA?.from && periodA?.to ? externalData.filter(d => isWithinInterval(new Date(d.date), { start: periodA.from!, end: periodA.to! })) : [])}
+                                dataA={dataA}
+                                dataB={dataB}
                                 formatValue={formatValue}
                             />
                         </TabsContent>
                         <TabsContent value="category" className="mt-4">
                             <ComparisonTable
                                 type="category"
-                                dataA={comparisonMode === 'internal'
-                                    ? (periodA?.from && periodA?.to ? mainData.filter(d => isWithinInterval(new Date(d.date), { start: periodA.from!, end: periodA.to! })) : [])
-                                    : (periodA?.from && periodA?.to ? mainData.filter(d => isWithinInterval(new Date(d.date), { start: periodA.from!, end: periodA.to! })) : [])}
-                                dataB={comparisonMode === 'internal'
-                                    ? (periodB?.from && periodB?.to ? mainData.filter(d => isWithinInterval(new Date(d.date), { start: periodB.from!, end: periodB.to! })) : [])
-                                    : (periodA?.from && periodA?.to ? externalData.filter(d => isWithinInterval(new Date(d.date), { start: periodA.from!, end: periodA.to! })) : [])}
+                                dataA={dataA}
+                                dataB={dataB}
                                 formatValue={formatValue}
                             />
                         </TabsContent>
                     </Tabs>
                 </CardContent>
             </Card>
+                </>
+            )}
         </div>
     );
 }
