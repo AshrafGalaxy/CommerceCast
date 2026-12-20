@@ -26,7 +26,8 @@ export type SalesRecord = {
 export function calculatePromotionMetrics(
     historicalData: SalesRecord[],
     inventory: { product_id: string; quantity: number }[],
-    forecastData: Array<{ yhat?: number; predicted_sales?: number }>
+    forecastData: Array<{ yhat?: number; predicted_sales?: number }>,
+    options?: { useForecastShare?: boolean }
 ): PromotionMetric[] {
     const metrics: PromotionMetric[] = [];
 
@@ -76,9 +77,10 @@ export function calculatePromotionMetrics(
     let totalVelocity = 0;
     Object.values(productVelocity).forEach(v => totalVelocity += v);
 
-    // Calculate Total Forecast (Next 30 days)
+    // Calculate Total Forecast (Next 30 days) only when forecast covers aggregate store scope
+    const useForecastShare = options?.useForecastShare !== false;
     let totalForecast30d = 0;
-    if (Array.isArray(forecastData)) {
+    if (useForecastShare && Array.isArray(forecastData)) {
         totalForecast30d = forecastData
             .slice(0, 30)
             .reduce((sum, day) => sum + Number(day.yhat ?? day.predicted_sales ?? 0), 0);
@@ -89,9 +91,9 @@ export function calculatePromotionMetrics(
         // ADS = Total Sales / observed days in window (up to 30)
         const ads = velocityTotal / observedSpanDays;
 
-        // Forecast Share
+        // Forecast Share (only when aggregate forecast exists; otherwise fall back to 30d run-rate)
         const share = totalVelocity > 0 ? velocityTotal / totalVelocity : 0;
-        const forecastedDemand = totalForecast30d * share;
+        const forecastedDemand = useForecastShare && totalForecast30d > 0 ? totalForecast30d * share : ads * 30;
 
         // Days of Supply
         // If forecast is 0, use ADS. If both 0, infinite.

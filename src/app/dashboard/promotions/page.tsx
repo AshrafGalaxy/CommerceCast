@@ -44,6 +44,7 @@ type SalesDataStorage = {
 
 type ForecastDataStorage = {
   forecastData: string;
+  scope?: 'all' | 'filtered';
 };
 
 type PastPromotion = {
@@ -74,6 +75,7 @@ export default function PromotionsPage() {
 
   const historicalSalesData = salesStorage.currentData ?? '';
   const forecastData = forecastStorage.forecastData ?? '';
+  const forecastScope = forecastStorage.scope ?? 'all';
 
   const [selectedKPI, setSelectedKPI] = useState<string | null>(null);
   const [productQuery, setProductQuery] = useState('');
@@ -169,7 +171,9 @@ export default function PromotionsPage() {
       }));
 
       const parsedForecast = forecastData ? JSON.parse(forecastData) : [];
-      const metrics = calculatePromotionMetrics(parsedSales, inferredInventory, parsedForecast);
+      const metrics = calculatePromotionMetrics(parsedSales, inferredInventory, parsedForecast, {
+        useForecastShare: forecastScope !== 'filtered',
+      });
       return {
         promotionMetrics: metrics,
         promotionCards: generatePromotionCards(metrics),
@@ -177,18 +181,35 @@ export default function PromotionsPage() {
     } catch {
       return { promotionMetrics: [], promotionCards: [] };
     }
-  }, [historicalSalesData, forecastData]);
+  }, [historicalSalesData, forecastData, forecastScope]);
 
   const filteredBuilderProducts = useMemo(() => {
     const q = productQuery.trim().toLowerCase();
-    if (!q) return promotionMetrics;
-    return promotionMetrics.filter(
-      (p) =>
-        p.product_id.toLowerCase().includes(q) ||
-        (p.category || '').toLowerCase().includes(q) ||
-        p.status.toLowerCase().includes(q)
-    );
-  }, [promotionMetrics, productQuery]);
+    const list = q
+      ? promotionMetrics.filter(
+          (p) =>
+            p.product_id.toLowerCase().includes(q) ||
+            (p.category || '').toLowerCase().includes(q) ||
+            p.status.toLowerCase().includes(q)
+        )
+      : [...promotionMetrics];
+
+    if (promoGoal === 'clear_inventory') {
+      return [...list].sort((a, b) => {
+        const aOver = a.status === 'Overstock' ? 1 : 0;
+        const bOver = b.status === 'Overstock' ? 1 : 0;
+        if (aOver !== bOver) return bOver - aOver;
+        return b.days_of_supply - a.days_of_supply;
+      });
+    }
+    if (promoGoal === 'boost_revenue') {
+      return [...list].sort((a, b) => b.daily_velocity - a.daily_velocity);
+    }
+    if (promoGoal === 'new_launch') {
+      return [...list].sort((a, b) => a.daily_velocity - b.daily_velocity);
+    }
+    return list;
+  }, [promotionMetrics, productQuery, promoGoal]);
 
   const skuEconomics = useMemo(() => {
     const records = parseCsv(historicalSalesData);
@@ -261,6 +282,19 @@ export default function PromotionsPage() {
     };
   }, [historicalSalesData]);
 
+  const maxFixedDiscount = useMemo(() => {
+    const targetIds =
+      selectedProducts.length > 0
+        ? selectedProducts
+        : promotionMetrics.map((m) => m.product_id);
+    const prices = targetIds
+      .map((id) => skuEconomics.priceMap.get(id))
+      .filter((p): p is number => p !== undefined && p > 0);
+    const avgPrice =
+      prices.length > 0 ? prices.reduce((a, b) => a + b, 0) / prices.length : 100;
+    return Math.max(10, Math.round(avgPrice * 0.9));
+  }, [selectedProducts, promotionMetrics, skuEconomics]);
+
   const simulationResult = useMemo<SimulationOutput | null>(() => {
     if (selectedProducts.length === 0) return null;
     const productsForSim = promotionMetrics
@@ -272,9 +306,12 @@ export default function PromotionsPage() {
         baseline_daily_sales: m.daily_velocity,
       }));
 
+    const isFixed = discountType === 'fixed';
     return simulatePromotion({
       products: productsForSim,
-      discount_percent: discountValue,
+      discount_percent: isFixed ? 0 : discountValue,
+      discount_type: isFixed ? 'fixed' : 'percentage',
+      discount_amount: isFixed ? discountValue : undefined,
       duration_days: duration,
       elasticity,
       ad_spend: adSpend,
@@ -284,7 +321,7 @@ export default function PromotionsPage() {
         hasPromoHistory: skuEconomics.hasPromoHistory,
       },
     });
-  }, [selectedProducts, discountValue, duration, elasticity, adSpend, promotionMetrics, skuEconomics]);
+  }, [selectedProducts, discountType, discountValue, duration, elasticity, adSpend, promotionMetrics, skuEconomics]);
 
   const handleLaunch = () => {
     if (!simulationResult) return;
@@ -637,7 +674,17 @@ export default function PromotionsPage() {
                         </div>
                         <div className="space-y-1.5">
                           <Label>Discount Strategy</Label>
-                          <Select value={discountType} onValueChange={setDiscountType}>
+                          <Select
+                            value={discountType}
+                            onValueChange={(next) => {
+                              setDiscountType(next);
+                              if (next === 'percentage') {
+                                setDiscountValue((v) => Math.min(90, Math.max(5, v)));
+                              } else {
+                                setDiscountValue((v) => Math.min(maxFixedDiscount, Math.max(1, v)));
+                              }
+                            }}
+                          >
                             <SelectTrigger>
                               <SelectValue />
                             </SelectTrigger>
@@ -678,12 +725,18 @@ export default function PromotionsPage() {
                         </div>
                       </div>
                       <div className="space-y-2">
-                        <Label>Discount Value: {discountValue}%</Label>
+                        <Label>
+                          Discount Value:{' '}
+                          {discountType === 'fixed'
+                            ? `${symbol}${discountValue} off`
+                            : `${discountValue}%`}
+                        </Label>
                         <Slider
                           value={[discountValue]}
                           onValueChange={(v: number[]) => setDiscountValue(v[0])}
-                          max={90}
-                          step={5}
+                          min={discountType === 'fixed' ? 1 : 0}
+                          max={discountType === 'fixed' ? maxFixedDiscount : 90}
+                          step={discountType === 'fixed' ? Math.max(1, Math.round(maxFixedDiscount / 20)) : 5}
                         />
                       </div>
                       <div className="space-y-2">
@@ -754,7 +807,7 @@ export default function PromotionsPage() {
                         <p className="font-semibold">Margin Erosion Warning</p>
                         <p>
                           {simulationResult.break_even_lift_percent === null
-                            ? `Your ${discountValue}% discount meets or exceeds the ${simulationResult.gross_margin_percent}% gross margin — every unit sold loses contribution profit.`
+                            ? `Your ${simulationResult.effective_discount_percent}% effective discount meets or exceeds the ${simulationResult.gross_margin_percent}% gross margin — every unit sold loses contribution profit.`
                             : `Requires +${simulationResult.break_even_lift_percent}% volume lift to break even, but projected lift is +${simulationResult.projected_lift_percent}%.`}
                         </p>
                       </div>

@@ -82,6 +82,7 @@ type SalesDataStorage = {
 
 type ForecastDataStorage = {
   forecastData: string;
+  scope?: 'all' | 'filtered';
 };
 
 type ChartPoint = {
@@ -469,6 +470,10 @@ export default function ForecastingPage() {
       setRecommendationsText(summaryMarkdown);
       setForecastStorage({
         forecastData: JSON.stringify(futureRows),
+        scope:
+          regionFilter === 'all' && categoryFilter === 'all' && skuFilter === 'all'
+            ? 'all'
+            : 'filtered',
       });
       window.dispatchEvent(new Event('commercecast:data-updated'));
 
