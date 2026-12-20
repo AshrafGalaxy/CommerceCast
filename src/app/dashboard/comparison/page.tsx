@@ -458,16 +458,19 @@ export default function ComparisonPage() {
                                     {aDays}d · {dataA.length} rows
                                 </span>
                             </div>
-                            <DateRangePicker
-                                date={periodA}
-                                setDate={(r) => {
-                                    setPeriodAOverride(r);
-                                    setActivePreset('custom');
-                                }}
-                                presets={datasetBounds.presets}
-                                minDate={datasetBounds.minDate}
-                                maxDate={datasetBounds.maxDate}
-                            />
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <DateRangePicker
+                                    date={periodA}
+                                    setDate={(r) => {
+                                        setPeriodAOverride(r);
+                                        setActivePreset('custom');
+                                    }}
+                                    presets={datasetBounds.presets}
+                                    minDate={datasetBounds.minDate}
+                                    maxDate={datasetBounds.maxDate}
+                                    className="w-full sm:w-auto"
+                                />
+                            </div>
                         </div>
 
                         {/* Center VS / Swap */}
@@ -509,17 +512,20 @@ export default function ComparisonPage() {
                                 </span>
                             </div>
                             {comparisonMode === 'internal' ? (
-                                <DateRangePicker
-                                    date={periodB}
-                                    setDate={(r) => {
-                                        setPeriodBOverride(r);
-                                        setActivePreset('custom');
-                                    }}
-                                    presets={datasetBounds.presets}
-                                    minDate={datasetBounds.minDate}
-                                    maxDate={datasetBounds.maxDate}
-                                    align="end"
-                                />
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <DateRangePicker
+                                        date={periodB}
+                                        setDate={(r) => {
+                                            setPeriodBOverride(r);
+                                            setActivePreset('custom');
+                                        }}
+                                        presets={datasetBounds.presets}
+                                        minDate={datasetBounds.minDate}
+                                        maxDate={datasetBounds.maxDate}
+                                        align="end"
+                                        className="w-full sm:w-auto"
+                                    />
+                                </div>
                             ) : (
                                 <div className="flex items-center gap-2">
                                     <label
