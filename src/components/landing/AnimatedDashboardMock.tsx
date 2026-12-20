@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useInView } from 'framer-motion';
-import { MousePointer2, Loader2, BrainCircuit, Play, Pause } from 'lucide-react';
+import { MousePointer2, Loader2, Play, Pause } from 'lucide-react';
 import { OverviewMock } from './mocks/OverviewMock';
 import { DataUploadMock } from './mocks/DataUploadMock';
 

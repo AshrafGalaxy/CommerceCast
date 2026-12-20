@@ -44,7 +44,7 @@ type RecentSalesProps = {
 
 export function RecentSales({ title, description, data }: RecentSalesProps) {
   const { formatCurrency } = useCurrency();
-  const [limit, setLimit] = useState(5);
+  const limit = 5;
   const [viewAllLimit, setViewAllLimit] = useState(50);
   const [isViewAllOpen, setIsViewAllOpen] = useState(false);
 
