@@ -1,6 +1,7 @@
 import type { User } from 'firebase/auth';
 import { parseCommerceCsv } from '@/lib/csv-parser';
 import { computeInventoryHealth } from '@/lib/inventory-health';
+import { computeDatasetKey, isForecastValidForDataset, type StoredForecastPayload } from '@/lib/dataset-fingerprint';
 
 export type NotificationSeverity = 'critical' | 'warning' | 'info' | 'success';
 
@@ -194,63 +195,69 @@ export function computeAppNotifications({
       });
     } else {
       const { rows } = parseCommerceCsv(csv);
-      if (rows.length > 0 && rows.some((r) => r.stock_level !== undefined)) {
-        const healthItems = computeInventoryHealth(rows);
-        const outOfStock: string[] = [];
-        const lowStock: string[] = [];
-        const overStock: string[] = [];
+      if (rows.length > 0) {
+        const datasetKey = computeDatasetKey(rows);
 
-        for (const item of healthItems) {
-          if (item.status === 'Out of Stock') outOfStock.push(item.product_id);
-          else if (item.status === 'Low Stock') lowStock.push(item.product_id);
-          else if (item.is_overstocked) overStock.push(item.product_id);
+        if (rows.some((r) => r.stock_level !== undefined)) {
+          const healthItems = computeInventoryHealth(rows);
+          const outOfStock: string[] = [];
+          const lowStock: string[] = [];
+          const overStock: string[] = [];
+
+          for (const item of healthItems) {
+            if (item.status === 'Out of Stock') outOfStock.push(item.product_id);
+            else if (item.status === 'Low Stock') lowStock.push(item.product_id);
+            else if (item.is_overstocked) overStock.push(item.product_id);
+          }
+
+          if (outOfStock.length > 0) {
+            candidates.push({
+              id: 'out-of-stock',
+              signature: `out-of-stock:${datasetKey}:${outOfStock.length}:${outOfStock.slice(0, 3).join(',')}`,
+              category: 'Inventory',
+              severity: 'critical',
+              title: `${outOfStock.length} SKU${outOfStock.length > 1 ? 's' : ''} out of stock`,
+              desc: `Immediate restock needed for ${outOfStock.slice(0, 3).join(', ')}.`,
+              href: '/dashboard/inventory',
+              defaultUnread: true,
+            });
+          }
+
+          if (lowStock.length > 0) {
+            candidates.push({
+              id: 'low-stock',
+              signature: `low-stock:${datasetKey}:${lowStock.length}:${lowStock.slice(0, 3).join(',')}`,
+              category: 'Inventory',
+              severity: 'warning',
+              title: `${lowStock.length} SKU${lowStock.length > 1 ? 's' : ''} below reorder point`,
+              desc: `Restock recommended for ${lowStock.slice(0, 3).join(', ')}.`,
+              href: '/dashboard/inventory',
+              defaultUnread: true,
+            });
+          }
+
+          if (overStock.length > 0) {
+            candidates.push({
+              id: 'overstock',
+              signature: `overstock:${datasetKey}:${overStock.length}:${overStock.slice(0, 3).join(',')}`,
+              category: 'Promotions',
+              severity: 'info',
+              title: `${overStock.length} overstocked SKU${overStock.length > 1 ? 's' : ''}`,
+              desc: `Consider running a promotion on ${overStock.slice(0, 3).join(', ')}.`,
+              href: '/dashboard/promotions',
+              defaultUnread: true,
+            });
+          }
         }
 
-        if (outOfStock.length > 0) {
-          candidates.push({
-            id: 'out-of-stock',
-            signature: `out-of-stock:${outOfStock.length}:${outOfStock.slice(0, 3).join(',')}`,
-            category: 'Inventory',
-            severity: 'critical',
-            title: `${outOfStock.length} SKU${outOfStock.length > 1 ? 's' : ''} out of stock`,
-            desc: `Immediate restock needed for ${outOfStock.slice(0, 3).join(', ')}.`,
-            href: '/dashboard/inventory',
-            defaultUnread: true,
-          });
-        }
-
-        if (lowStock.length > 0) {
-          candidates.push({
-            id: 'low-stock',
-            signature: `low-stock:${lowStock.length}:${lowStock.slice(0, 3).join(',')}`,
-            category: 'Inventory',
-            severity: 'warning',
-            title: `${lowStock.length} SKU${lowStock.length > 1 ? 's' : ''} below reorder point`,
-            desc: `Restock recommended for ${lowStock.slice(0, 3).join(', ')}.`,
-            href: '/dashboard/inventory',
-            defaultUnread: true,
-          });
-        }
-
-        if (overStock.length > 0) {
-          candidates.push({
-            id: 'overstock',
-            signature: `overstock:${overStock.length}:${overStock.slice(0, 3).join(',')}`,
-            category: 'Promotions',
-            severity: 'info',
-            title: `${overStock.length} overstocked SKU${overStock.length > 1 ? 's' : ''}`,
-            desc: `Consider running a promotion on ${overStock.slice(0, 3).join(', ')}.`,
-            href: '/dashboard/promotions',
-            defaultUnread: true,
-          });
-        }
-
-        // Forecast status
+        // Forecast status (applies to all datasets regardless of stock_level column)
         let hasForecast = false;
         try {
           const rawForecast = window.localStorage.getItem('forecast-data');
-          const parsedForecast = rawForecast ? JSON.parse(rawForecast) : null;
-          hasForecast = Boolean(parsedForecast?.forecastData?.trim());
+          const parsedForecast = rawForecast
+            ? (JSON.parse(rawForecast) as StoredForecastPayload)
+            : null;
+          hasForecast = isForecastValidForDataset(parsedForecast, datasetKey);
         } catch {
           hasForecast = false;
         }
@@ -258,7 +265,7 @@ export function computeAppNotifications({
         if (!hasForecast) {
           candidates.push({
             id: 'forecast-needed',
-            signature: `forecast-needed:${rows.length}`,
+            signature: `forecast-needed:${datasetKey}`,
             category: 'Forecasting',
             severity: 'info',
             title: 'Run your first demand forecast',
@@ -269,7 +276,7 @@ export function computeAppNotifications({
         } else {
           candidates.push({
             id: 'forecast-ready',
-            signature: `forecast-ready:${rows.length}`,
+            signature: `forecast-ready:${datasetKey}`,
             category: 'Forecasting',
             severity: 'success',
             title: 'Demand forecast ready',
