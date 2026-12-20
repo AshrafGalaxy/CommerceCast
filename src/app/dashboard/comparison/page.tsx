@@ -252,8 +252,9 @@ export default function ComparisonPage() {
 
         // 2. Line Chart Data (Daily Trend Overlay)
         const getDayIndex = (date: Date, start: Date) => {
-            const diffTime = Math.abs(date.getTime() - start.getTime());
-            return Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+            const normDate = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+            const normStart = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
+            return Math.max(1, Math.floor((normDate - normStart) / 86400000) + 1);
         };
 
         const dailyMap = new Map<number, { day: number, A: number, B: number }>();
@@ -446,7 +447,7 @@ export default function ComparisonPage() {
                     </CardHeader>
                     <CardContent className="h-[350px]">
                         <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={[chartData.barData[0]]} margin={{ top: 20, right: 20, left: 20, bottom: 5 }}>
+                            <BarChart data={chartData.barData.length > 0 ? [chartData.barData[0]] : []} margin={{ top: 20, right: 20, left: 20, bottom: 5 }}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                                 <XAxis dataKey="name" tick={false} />
                                 <YAxis orientation="left" stroke="#2563eb" width={60} tickFormatter={(val) => new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: 'short' }).format(val)} />
@@ -467,7 +468,7 @@ export default function ComparisonPage() {
                     </CardHeader>
                     <CardContent className="h-[350px]">
                         <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={[chartData.barData[1]]} margin={{ top: 20, right: 20, left: 20, bottom: 5 }}>
+                            <BarChart data={chartData.barData.length > 1 ? [chartData.barData[1]] : []} margin={{ top: 20, right: 20, left: 20, bottom: 5 }}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                                 <XAxis dataKey="name" tick={false} />
                                 <YAxis orientation="left" stroke="#16a34a" width={60} tickFormatter={(val) => new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: 'short' }).format(val)} />
