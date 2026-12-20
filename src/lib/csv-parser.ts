@@ -118,7 +118,22 @@ const NUMERIC_FIELDS = new Set([
   'predicted_sales',
 ]);
 
-function parseCsvLine(line: string): string[] {
+function detectDelimiter(headerLine: string): ',' | '\t' | ';' {
+  const counts: Record<',' | '\t' | ';', number> = { ',': 0, '\t': 0, ';': 0 };
+  let inQuotes = false;
+  for (let i = 0; i < headerLine.length; i++) {
+    const ch = headerLine[i];
+    if (ch === '"') inQuotes = !inQuotes;
+    else if (!inQuotes && (ch === ',' || ch === '\t' || ch === ';')) {
+      counts[ch]++;
+    }
+  }
+  if (counts['\t'] > counts[','] && counts['\t'] >= counts[';']) return '\t';
+  if (counts[';'] > counts[',']) return ';';
+  return ',';
+}
+
+function parseCsvLine(line: string, delimiter: ',' | '\t' | ';' = ','): string[] {
   const result: string[] = [];
   let current = '';
   let inQuotes = false;
@@ -132,7 +147,7 @@ function parseCsvLine(line: string): string[] {
       } else {
         inQuotes = !inQuotes;
       }
-    } else if (ch === ',' && !inQuotes) {
+    } else if (ch === delimiter && !inQuotes) {
       result.push(current.trim());
       current = '';
     } else {
@@ -141,6 +156,32 @@ function parseCsvLine(line: string): string[] {
   }
   result.push(current.trim());
   return result;
+}
+
+function escapeCsvCell(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  const str = String(value);
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+export function jsonRecordsToCsv(records: Record<string, unknown>[]): string {
+  if (!Array.isArray(records) || records.length === 0) return '';
+  const headerSet = new Set<string>();
+  records.forEach((rec) => {
+    if (rec && typeof rec === 'object') {
+      Object.keys(rec).forEach((k) => headerSet.add(k));
+    }
+  });
+  const headers = Array.from(headerSet);
+  if (headers.length === 0) return '';
+  const lines = [
+    headers.map(escapeCsvCell).join(','),
+    ...records.map((rec) => headers.map((h) => escapeCsvCell(rec?.[h])).join(',')),
+  ];
+  return lines.join('\n');
 }
 
 export function cleanNumericValue(raw: string | number | undefined): number | undefined {
@@ -230,7 +271,8 @@ export function parseCommerceCsv(csv: string): CsvParseResult {
     };
   }
 
-  const rawHeaders = parseCsvLine(rawLines[headerIndex]);
+  const delimiter = detectDelimiter(rawLines[headerIndex]);
+  const rawHeaders = parseCsvLine(rawLines[headerIndex], delimiter);
   const mappedColumns: Record<string, string> = {};
   const canonicalHeaders = rawHeaders.map((raw) => {
     const key = raw.toLowerCase().replace(/['"]/g, '').trim();
@@ -252,7 +294,7 @@ export function parseCommerceCsv(csv: string): CsvParseResult {
   let skippedRows = 0;
 
   for (let i = headerIndex + 1; i < rawLines.length; i++) {
-    const values = parseCsvLine(rawLines[i]);
+    const values = parseCsvLine(rawLines[i], delimiter);
     if (values.every((v) => !v)) continue;
 
     const record: Record<string, string | number | undefined> = {};
