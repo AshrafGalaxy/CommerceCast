@@ -76,12 +76,22 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
 
     setUserAuthState({ user: null, isUserLoading: true, userError: null }); // Reset on auth instance change
 
+    const syncAuthCookie = (isSignedIn: boolean) => {
+      if (typeof document === 'undefined') return;
+      const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = isSignedIn
+        ? `cc_auth=1; path=/; SameSite=Lax; max-age=2592000${secure}`
+        : `cc_auth=; path=/; SameSite=Lax; max-age=0${secure}`;
+    };
+
     const unsubscribe = onAuthStateChanged(
       auth,
       (firebaseUser) => { // Auth state determined
+        syncAuthCookie(!!firebaseUser);
         setUserAuthState({ user: firebaseUser, isUserLoading: false, userError: null });
       },
       (error) => { // Auth listener error
+        syncAuthCookie(false);
         console.error("FirebaseProvider: onAuthStateChanged error:", error);
         setUserAuthState({ user: null, isUserLoading: false, userError: error });
       }
