@@ -88,6 +88,12 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen bg-background font-body antialiased">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:text-primary-foreground focus:shadow-md"
+        >
+          Skip to main content
+        </a>
         {/*
           next-themes ThemeProvider:
           - attribute="class"   → toggles .dark / .light on <html>
@@ -106,7 +112,9 @@ export default function RootLayout({
           <FirebaseClientProvider>
             <CurrencyProvider>
               <NetworkStatusBanner />
-              {children}
+              <div id="main-content" tabIndex={-1} className="outline-none">
+                {children}
+              </div>
             </CurrencyProvider>
           </FirebaseClientProvider>
           <Toaster />
