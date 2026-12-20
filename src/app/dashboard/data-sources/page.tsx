@@ -208,8 +208,8 @@ function normalizeJsonOrTabularToCsv(rawText: string): { csvText: string; error?
         ? parsedJson
         : parsedJson && typeof parsedJson === 'object'
           ? (['data', 'rows', 'items', 'records', 'orders']
-              .map((k) => (parsedJson as Record<string, unknown>)[k])
-              .find((v) => Array.isArray(v)) as unknown[] | undefined)
+            .map((k) => (parsedJson as Record<string, unknown>)[k])
+            .find((v) => Array.isArray(v)) as unknown[] | undefined)
           : undefined;
 
       if (!records || records.length === 0) {
@@ -235,6 +235,7 @@ export default function DataSourcesPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [pastedText, setPastedText] = useState('');
+  const [pasteFormat, setPasteFormat] = useState<'auto' | 'csv' | 'tsv' | 'json'>('auto');
   const [remoteCsvUrl, setRemoteCsvUrl] = useState('');
   const [remoteJsonUrl, setRemoteJsonUrl] = useState('');
   const [isFetchingRemote, setIsFetchingRemote] = useState(false);
@@ -264,7 +265,7 @@ export default function DataSourcesPage() {
   const [isSyncing, setIsSyncing] = useState(false);
 
   const isMounted = useSyncExternalStore(
-    () => () => {},
+    () => () => { },
     () => true,
     () => false
   );
@@ -844,19 +845,86 @@ export default function DataSourcesPage() {
               </TabsContent>
 
               <TabsContent value="paste" className="mt-0 min-h-[176px] flex flex-col justify-between gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="paste-dataset">Paste CSV, Tab-Separated Rows, or JSON Array</Label>
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Label htmlFor="paste-dataset">Paste Data</Label>
+                    <div className="flex items-center gap-1.5">
+                      <Select
+                        value={pasteFormat}
+                        onValueChange={(v) => setPasteFormat(v as 'auto' | 'csv' | 'tsv' | 'json')}
+                      >
+                        <SelectTrigger aria-label="Paste format" className="h-7 w-[112px] text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="auto">Auto-Detect</SelectItem>
+                          <SelectItem value="csv">CSV (,)</SelectItem>
+                          <SelectItem value="tsv">TSV (Tab)</SelectItem>
+                          <SelectItem value="json">JSON Array</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs rounded-md"
+                        onClick={() => {
+                          if (pasteFormat === 'json') {
+                            setPastedText(
+                              JSON.stringify(
+                                [
+                                  { date: '2026-01-01', sales: 12, product_id: 'SKU-101', revenue: 480 },
+                                  { date: '2026-01-02', sales: 18, product_id: 'SKU-102', revenue: 720 },
+                                ],
+                                null,
+                                2
+                              )
+                            );
+                          } else if (pasteFormat === 'tsv') {
+                            setPastedText(
+                              'date\tsales\tproduct_id\trevenue\n2026-01-01\t12\tSKU-101\t480\n2026-01-02\t18\tSKU-102\t720'
+                            );
+                          } else {
+                            setPastedText(
+                              'date,sales,product_id,revenue\n2026-01-01,12,SKU-101,480\n2026-01-02,18,SKU-102,720'
+                            );
+                          }
+                        }}
+                      >
+                        Example
+                      </Button>
+                      {pastedText && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2 text-xs rounded-md text-muted-foreground"
+                          onClick={() => setPastedText('')}
+                        >
+                          Clear
+                        </Button>
+                      )}
+                    </div>
+                  </div>
                   <Textarea
                     id="paste-dataset"
                     value={pastedText}
                     onChange={(e) => setPastedText(e.target.value)}
-                    placeholder={'date,sales,product_id,revenue\n2026-01-01,12,SKU-101,480'}
-                    className="h-[96px] font-mono text-xs resize-none rounded-md"
+                    placeholder={
+                      pasteFormat === 'json'
+                        ? '[{"date":"2026-01-01","sales":12,"product_id":"SKU-101","revenue":480}]'
+                        : pasteFormat === 'tsv'
+                          ? 'date\tsales\tproduct_id\trevenue\n2026-01-01\t12\tSKU-101\t480'
+                          : 'date,sales,product_id,revenue\n2026-01-01,12,SKU-101,480'
+                    }
+                    className="h-[88px] font-mono text-xs resize-none rounded-md"
                   />
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] text-muted-foreground">
-                    Supports Excel/Sheets copy-paste directly
+                    {pastedText.trim()
+                      ? `${pastedText.trim().split('\n').length} line(s) ready`
+                      : 'Supports Excel & Sheets clipboard paste'}
                   </span>
                   <Button
                     size="sm"
@@ -1076,7 +1144,7 @@ export default function DataSourcesPage() {
           </CardHeader>
           <CardContent className="flex-1 flex flex-col justify-between">
             {currentHistory.length > 0 ? (
-              <div className="divide-y divide-border/60 rounded-md border border-border/70 bg-muted/15">
+              <div className="divide-y divide-border/60 rounded-md border border-border/70 bg-muted/15 max-h-[260px] overflow-y-auto">
                 {currentHistory.map((item, index) => {
                   const isActive = item.data === salesDataStorage?.currentData;
                   return (
