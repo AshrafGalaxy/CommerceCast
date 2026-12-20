@@ -18,6 +18,7 @@ import Link from 'next/link';
 import { useAuth, useUser } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
+import { getDefaultAvatarUrl } from '@/lib/avatars';
 
 
 
@@ -70,7 +71,7 @@ export function UserNav() {
         <Button variant="ghost" className="relative h-8 w-8 rounded-full">
           <Avatar className="h-9 w-9">
             <AvatarImage
-              src={localAvatar || user?.photoURL || ''}
+              src={localAvatar || user?.photoURL || getDefaultAvatarUrl(user?.uid || user?.email)}
               alt="User Avatar"
             />
             <AvatarFallback>{getAvatarFallback(user?.displayName)}</AvatarFallback>
