@@ -54,7 +54,7 @@ export type ReportData = {
 
 export const generateReportData = (
     salesData: Array<{ date: string; revenue?: number; sales?: number; product_id?: string; product_category?: string; product_name?: string }>,
-    inventoryData: Array<{ stock_level?: number; unit_cost?: number; unit_price?: number; reorder_point?: number; product_id?: string; product_name?: string }>,
+    inventoryData: Array<{ stock_level?: number; stock_value?: number; unit_cost?: number; unit_price?: number; reorder_point?: number; product_id?: string; product_name?: string }>,
     promoData: Array<{ lift?: number; revenue?: number }>,
     forecastData: Array<{ yhat?: number }>,
     config: ReportConfig
@@ -95,12 +95,21 @@ export const generateReportData = (
 
     // 2. Inventory Data
     if (config.sections.inventory && inventoryData.length > 0) {
-        // Inventory is usually a snapshot, so we take current state
-        const totalStockValue = inventoryData.reduce((sum, d) => sum + ((Number(d.stock_level) || 0) * (Number(d.unit_price) || 0)), 0);
-        const lowStockCount = inventoryData.filter(d => (Number(d.stock_level) || 0) < (Number(d.reorder_point) || 10)).length;
-        const outOfStockCount = inventoryData.filter(d => (Number(d.stock_level) || 0) === 0).length;
+        const totalStockValue = inventoryData.reduce((sum, d) => {
+            if (typeof d.stock_value === 'number' && Number.isFinite(d.stock_value)) {
+                return sum + d.stock_value;
+            }
+            const unitVal = Number(d.unit_cost ?? d.unit_price) || 0;
+            return sum + (Number(d.stock_level) || 0) * unitVal;
+        }, 0);
+        const lowStockCount = inventoryData.filter(d => {
+            const stock = Number(d.stock_level) || 0;
+            const reorder = Number(d.reorder_point ?? 20);
+            return stock > 0 && stock <= reorder;
+        }).length;
+        const outOfStockCount = inventoryData.filter(d => (Number(d.stock_level) || 0) <= 0).length;
         const topLowStock = inventoryData
-            .filter(d => (Number(d.stock_level) || 0) < (Number(d.reorder_point) || 10))
+            .filter(d => (Number(d.stock_level) || 0) <= (Number(d.reorder_point ?? 20)))
             .sort((a, b) => (Number(a.stock_level) || 0) - (Number(b.stock_level) || 0))
             .slice(0, 5)
             .map(d => ({ name: d.product_name || d.product_id || 'Unknown', stock: Number(d.stock_level) || 0 }));
@@ -140,12 +149,16 @@ export const generateReportData = (
         };
     }
 
-    // 5. Forecast Data
+    // 5. Forecast Data (convert forecasted units to projected revenue via historical avg unit price)
     if (config.sections.forecast && forecastData.length > 0) {
-        const predictedRevenue = forecastData.reduce((sum, d) => sum + (Number(d.yhat) || 0), 0);
-        // Calculate growth rate if current revenue is available
+        const predictedUnits = forecastData.reduce((sum, d) => sum + (Number(d.yhat) || 0), 0);
+        const totalHistRevenue = salesData.reduce((sum, d) => sum + (Number(d.revenue) || 0), 0);
+        const totalHistUnits = salesData.reduce((sum, d) => sum + (Number(d.sales) || 0), 0);
+        const avgUnitPrice = totalHistUnits > 0 && totalHistRevenue > 0 ? totalHistRevenue / totalHistUnits : 1;
+        const predictedRevenue = predictedUnits * avgUnitPrice;
+
         let growthRate = 0;
-        if (report.sales?.totalRevenue) {
+        if (report.sales?.totalRevenue && report.sales.totalRevenue > 0) {
             growthRate = ((predictedRevenue - report.sales.totalRevenue) / report.sales.totalRevenue) * 100;
         }
 
