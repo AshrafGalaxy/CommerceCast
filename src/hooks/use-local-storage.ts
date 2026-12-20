@@ -8,7 +8,10 @@ function isBrowser(): boolean {
   return typeof window !== 'undefined';
 }
 
-function useLocalStorage<T>(key: string, initialValue: T): [T, (value: T | ((val: T) => T)) => void] {
+function useLocalStorage<T>(
+  key: string,
+  initialValue: T
+): [T, (value: T | ((val: T) => T)) => void, boolean] {
   // This function will be used to lazily initialize state, so it's only called once.
   const readValue = useCallback((): T => {
     if (!isBrowser()) {
@@ -25,10 +28,14 @@ function useLocalStorage<T>(key: string, initialValue: T): [T, (value: T | ((val
 
   // Use a lazy initializer for useState to read from localStorage only on the first render.
   const [storedValue, setStoredValue] = useState<T>(initialValue);
+  const [isHydrated, setIsHydrated] = useState(false);
 
   // This effect runs once on the client to sync the state with localStorage.
   useEffect(() => {
-    const id = window.setTimeout(() => setStoredValue(readValue()), 0);
+    const id = window.setTimeout(() => {
+      setStoredValue(readValue());
+      setIsHydrated(true);
+    }, 0);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -85,7 +92,7 @@ function useLocalStorage<T>(key: string, initialValue: T): [T, (value: T | ((val
   }, [key, readValue]);
 
 
-  return [storedValue, setValue];
+  return [storedValue, setValue, isHydrated];
 }
 
 export default useLocalStorage;

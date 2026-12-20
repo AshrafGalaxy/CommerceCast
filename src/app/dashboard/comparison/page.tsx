@@ -13,6 +13,7 @@ import { format, subDays } from 'date-fns';
 import { DateRangePicker, type DateRangePreset } from '@/components/ui/date-range-picker';
 import { DateRange } from 'react-day-picker';
 import { DatasetEmptyState, buildDemoSalesStorage } from '@/components/dataset-empty-state';
+import { ComparisonSkeleton } from '@/components/page-skeletons';
 import { cn } from '@/lib/utils';
 import {
     BarChart,
@@ -96,7 +97,7 @@ export default function ComparisonPage() {
     const { toast } = useToast();
     const { currency, symbol, formatCurrency } = useCurrency();
     const locale = currencyMap[currency]?.locale ?? 'en-IN';
-    const [salesStorage, setSalesStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
+    const [salesStorage, setSalesStorage, isSalesHydrated] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
 
     // --- State ---
     const [comparisonMode, setComparisonMode] = useState<'internal' | 'external'>('internal');
@@ -578,7 +579,9 @@ export default function ComparisonPage() {
                 </div>
             </div>
 
-            {mainData.length === 0 ? (
+            {!isSalesHydrated ? (
+                <ComparisonSkeleton />
+            ) : mainData.length === 0 ? (
                 <DatasetEmptyState
                     title="No comparison data yet"
                     description="Upload your sales dataset in Data Sources or load the demo dataset to compare periods and benchmarks."

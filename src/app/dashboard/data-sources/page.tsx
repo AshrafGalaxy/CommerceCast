@@ -36,6 +36,7 @@ import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { authorize, getGoogleSheet } from '@/ai/flows/google-sheets-flow';
 import { Skeleton } from '@/components/ui/skeleton';
+import { DataSourcesSkeleton } from '@/components/page-skeletons';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
@@ -261,7 +262,7 @@ export default function DataSourcesPage() {
   const { toast } = useToast();
   const firestore = useFirestore();
   const { user } = useUser();
-  const [salesDataStorage, setSalesDataStorage] = useLocalStorage<SalesDataStorage>('sales-data', {
+  const [salesDataStorage, setSalesDataStorage, isSalesHydrated] = useLocalStorage<SalesDataStorage>('sales-data', {
     currentData: '',
     history: [],
   });
@@ -837,6 +838,10 @@ export default function DataSourcesPage() {
 
       {renderStatusAlert()}
 
+      {!isMounted || !isSalesHydrated ? (
+        <DataSourcesSkeleton />
+      ) : (
+      <>
       {/* Balanced 2x2 Row-Aligned Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         {/* ROW 1 LEFT: Import Dataset */}
@@ -1442,6 +1447,8 @@ export default function DataSourcesPage() {
           </CardContent>
         </Card>
       </div>
+      </>
+      )}
     </div>
   );
 }

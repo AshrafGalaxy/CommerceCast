@@ -19,6 +19,7 @@ import { parseCommerceCsv } from '@/lib/csv-parser';
 import { computeDatasetKey, isForecastValidForDataset, type StoredForecastPayload } from '@/lib/dataset-fingerprint';
 import { useCurrency } from '@/contexts/currency-context';
 import { DatasetEmptyState, buildDemoSalesStorage } from '@/components/dataset-empty-state';
+import { ReportsSkeleton } from '@/components/page-skeletons';
 import { FileText, Loader2 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import jsPDF from 'jspdf';
@@ -34,7 +35,7 @@ const parseYmdLocal = (ymd: string): Date => {
 export default function ReportsPage() {
   const { toast } = useToast();
   const { currency } = useCurrency();
-  const [salesStorage, setSalesStorage] = useLocalStorage<{ currentData: string; history: unknown[] }>('sales-data', { currentData: '', history: [] });
+  const [salesStorage, setSalesStorage, isSalesHydrated] = useLocalStorage<{ currentData: string; history: unknown[] }>('sales-data', { currentData: '', history: [] });
   // Inventory is stored as 'inventory-data' which is an array of items
   const [inventoryStorage] = useLocalStorage<Record<string, unknown>[]>('inventory-data', []);
   const [forecastStorage] = useLocalStorage<StoredForecastPayload & { forecastData: string }>('forecast-data', { forecastData: '' });
@@ -306,7 +307,9 @@ export default function ReportsPage() {
         <p className="text-sm text-muted-foreground">Generate executive PDF reports and export structured workspace data.</p>
       </div>
 
-      {parsedSales.length === 0 ? (
+      {!isSalesHydrated ? (
+        <ReportsSkeleton />
+      ) : parsedSales.length === 0 ? (
         <DatasetEmptyState
           title="No report data yet"
           description="Upload your sales dataset in Data Sources or load the demo dataset to generate executive reports."

@@ -36,6 +36,7 @@ import { Slider } from '@/components/ui/slider';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DatasetEmptyState, buildDemoSalesStorage } from '@/components/dataset-empty-state';
+import { PromotionsSkeleton } from '@/components/page-skeletons';
 import { cn } from '@/lib/utils';
 
 type SalesDataStorage = {
@@ -64,7 +65,7 @@ function parseCsv(csv: string): SalesRecord[] {
 export default function PromotionsPage() {
   const { toast } = useToast();
   const { symbol, formatCurrency } = useCurrency();
-  const [salesStorage, setSalesStorage] = useLocalStorage<SalesDataStorage>('sales-data', {
+  const [salesStorage, setSalesStorage, isSalesHydrated] = useLocalStorage<SalesDataStorage>('sales-data', {
     currentData: '',
     history: [],
   });
@@ -420,7 +421,9 @@ export default function PromotionsPage() {
         )}
       </div>
 
-      {!historicalSalesData ? (
+      {!isSalesHydrated ? (
+        <PromotionsSkeleton />
+      ) : !historicalSalesData ? (
         <DatasetEmptyState
           title="No dataset for promotions"
           description="Upload a sales CSV in Data Sources or load the 60-day demo store dataset to surface overstock clearance and campaign lift opportunities."

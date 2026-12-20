@@ -29,6 +29,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { DatasetEmptyState, buildDemoSalesStorage } from '@/components/dataset-empty-state';
+import { InventorySkeleton } from '@/components/page-skeletons';
 import { computeDatasetKey, isForecastValidForDataset, type StoredForecastPayload } from '@/lib/dataset-fingerprint';
 
 type SalesDataStorage = {
@@ -60,7 +61,7 @@ function SortIcon({
 export default function InventoryPage() {
   const { toast } = useToast();
   const { formatCurrency } = useCurrency();
-  const [salesStorage, setSalesStorage] = useLocalStorage<SalesDataStorage>('sales-data', {
+  const [salesStorage, setSalesStorage, isSalesHydrated] = useLocalStorage<SalesDataStorage>('sales-data', {
     currentData: '',
     history: [],
   });
@@ -275,7 +276,9 @@ export default function InventoryPage() {
         )}
       </div>
 
-      {inventoryData.length === 0 ? (
+      {!isSalesHydrated ? (
+        <InventorySkeleton />
+      ) : inventoryData.length === 0 ? (
         <DatasetEmptyState
           title="No inventory data yet"
           description="Upload a sales CSV with stock_level and reorder_point columns in Data Sources or load the 60-day demo store dataset."

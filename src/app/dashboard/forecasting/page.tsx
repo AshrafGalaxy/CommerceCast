@@ -49,6 +49,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { addDays, format } from 'date-fns';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { DatasetEmptyState, buildDemoSalesStorage } from '@/components/dataset-empty-state';
+import { ForecastingSkeleton } from '@/components/page-skeletons';
 import { parseCommerceCsv } from '@/lib/csv-parser';
 import { computeDatasetKey } from '@/lib/dataset-fingerprint';
 import { cn } from '@/lib/utils';
@@ -235,7 +236,7 @@ function Markdown({ content }: { content: string }) {
 
 export default function ForecastingPage() {
   const { toast } = useToast();
-  const [salesStorage, setSalesStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
+  const [salesStorage, setSalesStorage, isSalesHydrated] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
   const [, setForecastStorage] = useLocalStorage<ForecastDataStorage>('forecast-data', { forecastData: '' });
 
   const allData = useMemo(() => {
@@ -676,7 +677,9 @@ export default function ForecastingPage() {
         </div>
       </div>
 
-      {dataSourceStatus === 'empty' ? (
+      {!isSalesHydrated ? (
+        <ForecastingSkeleton />
+      ) : dataSourceStatus === 'empty' ? (
         <DatasetEmptyState
           title="No dataset for forecasting"
           description="Upload your historical sales CSV in Data Sources or load the 60-day demo store dataset to run statistical and ML forecasts."

@@ -9,6 +9,7 @@ import useLocalStorage from '@/hooks/use-local-storage';
 import { toast } from '@/hooks/use-toast';
 import { useCurrency } from '@/contexts/currency-context';
 import { DatasetEmptyState, buildDemoSalesStorage } from '@/components/dataset-empty-state';
+import { DashboardSkeleton } from '@/components/page-skeletons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -191,7 +192,7 @@ function getRecentSales(data: SalesDataRow[], formatCurrency: (amount: number) =
 
 
 export default function DashboardPage() {
-  const [salesStorage, setSalesStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
+  const [salesStorage, setSalesStorage, isSalesHydrated] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
   const [dataSourceStatus, setDataSourceStatus] = useState<'empty' | 'synced'>('empty');
   const [companyName, setCompanyName] = useState<string | null>(null);
   const { formatCurrency, symbol } = useCurrency();
@@ -844,7 +845,9 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {dataSourceStatus === 'empty' ? (
+      {!isSalesHydrated ? (
+        <DashboardSkeleton />
+      ) : dataSourceStatus === 'empty' ? (
         <DatasetEmptyState
           title="No sales data yet"
           description="Upload a sales CSV in Data Sources or load the 60-day demo store dataset to populate your KPIs, charts, and AI insights."
