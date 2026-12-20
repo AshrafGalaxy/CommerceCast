@@ -1,4 +1,6 @@
 
+import { OVERSTOCK_DAYS_THRESHOLD } from '@/lib/inventory-health';
+
 export type PromotionMetric = {
     product_id: string;
     category?: string;
@@ -99,7 +101,7 @@ export function calculatePromotionMetrics(
         let status: 'Overstock' | 'Healthy' | 'Low Stock' = 'Healthy';
         let recommendation = 'Standard Promotion';
 
-        if (daysOfSupply > 60) {
+        if (daysOfSupply > OVERSTOCK_DAYS_THRESHOLD) {
             status = 'Overstock';
             recommendation = 'Clearance Sale (20-50% Off)';
         } else if (daysOfSupply < 14) {

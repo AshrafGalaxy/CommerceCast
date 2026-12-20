@@ -1,5 +1,6 @@
 import type { User } from 'firebase/auth';
 import { parseCommerceCsv } from '@/lib/csv-parser';
+import { computeInventoryHealth } from '@/lib/inventory-health';
 
 export type NotificationSeverity = 'critical' | 'warning' | 'info' | 'success';
 
@@ -193,25 +194,17 @@ export function computeAppNotifications({
       });
     } else {
       const { rows } = parseCommerceCsv(csv);
-      if (rows.length > 0) {
-        const latestStock = new Map<string, { stock: number; reorder: number }>();
-        for (const row of rows) {
-          if (row.product_id && row.stock_level !== undefined) {
-            latestStock.set(row.product_id, {
-              stock: row.stock_level,
-              reorder: row.reorder_point ?? 30,
-            });
-          }
-        }
-
+      if (rows.length > 0 && rows.some((r) => r.stock_level !== undefined)) {
+        const healthItems = computeInventoryHealth(rows);
         const outOfStock: string[] = [];
         const lowStock: string[] = [];
         const overStock: string[] = [];
-        latestStock.forEach((v, pid) => {
-          if (v.stock <= 0) outOfStock.push(pid);
-          else if (v.stock <= v.reorder) lowStock.push(pid);
-          else if (v.stock > v.reorder * 4) overStock.push(pid);
-        });
+
+        for (const item of healthItems) {
+          if (item.status === 'Out of Stock') outOfStock.push(item.product_id);
+          else if (item.status === 'Low Stock') lowStock.push(item.product_id);
+          else if (item.is_overstocked) overStock.push(item.product_id);
+        }
 
         if (outOfStock.length > 0) {
           candidates.push({

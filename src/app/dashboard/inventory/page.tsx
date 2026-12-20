@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   AlertTriangle,
@@ -18,6 +18,11 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { parseCommerceCsv } from '@/lib/csv-parser';
+import {
+  computeInventoryHealth,
+  OVERSTOCK_DAYS_THRESHOLD,
+  type SkuHealthItem,
+} from '@/lib/inventory-health';
 import useLocalStorage from '@/hooks/use-local-storage';
 import { useCurrency } from '@/contexts/currency-context';
 import { useToast } from '@/hooks/use-toast';
@@ -25,34 +30,22 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/components/ui/button';
 import { DatasetEmptyState, buildDemoSalesStorage } from '@/components/dataset-empty-state';
 
-type InventoryItem = {
-  product_id: string;
-  product_name: string;
-  category: string;
-  stock_level: number;
-  reorder_point: number;
-  unit_cost: number;
-  stock_value: number;
-  total_sales_window: number;
-  daily_sales_velocity: number;
-  days_supply: number;
-  suggested_reorder: number;
-  status: 'In Stock' | 'Low Stock' | 'Out of Stock';
-  is_overstocked: boolean;
-  stock_to_sales_ratio: number;
-};
-
 type SalesDataStorage = {
   currentData: string;
   history: unknown[];
+};
+
+type ForecastDataStorage = {
+  forecastData: string;
+  scope?: { sku?: string; category?: string; region?: string };
 };
 
 function SortIcon({
   column,
   sortConfig,
 }: {
-  column: keyof InventoryItem;
-  sortConfig: { key: keyof InventoryItem; direction: 'asc' | 'desc' } | null;
+  column: keyof SkuHealthItem;
+  sortConfig: { key: keyof SkuHealthItem; direction: 'asc' | 'desc' } | null;
 }) {
   if (sortConfig?.key !== column) {
     return <ArrowUpDown className="ml-1.5 h-3.5 w-3.5 text-muted-foreground/50" />;
@@ -71,12 +64,15 @@ export default function InventoryPage() {
     currentData: '',
     history: [],
   });
+  const [forecastStorage] = useLocalStorage<ForecastDataStorage>('forecast-data', {
+    forecastData: '',
+  });
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [targetCoverDays, setTargetCoverDays] = useState(30);
   const [sortConfig, setSortConfig] = useState<{
-    key: keyof InventoryItem;
+    key: keyof SkuHealthItem;
     direction: 'asc' | 'desc';
   } | null>(null);
   const [visibleCount, setVisibleCount] = useState(10);
@@ -99,112 +95,47 @@ export default function InventoryPage() {
     });
   };
 
-  const inventoryData = useMemo<InventoryItem[]>(() => {
+  const { forecastTotal30d, useForecastShare } = useMemo(() => {
+    if (!forecastStorage?.forecastData) return { forecastTotal30d: 0, useForecastShare: false };
+    const scope = forecastStorage.scope;
+    const isAggregate =
+      !scope ||
+      ((!scope.sku || scope.sku === 'all') &&
+        (!scope.category || scope.category === 'all') &&
+        (!scope.region || scope.region === 'all'));
+    if (!isAggregate) return { forecastTotal30d: 0, useForecastShare: false };
+
+    try {
+      const parsed = JSON.parse(forecastStorage.forecastData);
+      if (!Array.isArray(parsed)) return { forecastTotal30d: 0, useForecastShare: false };
+      const sum = parsed
+        .slice(0, 30)
+        .reduce((acc, row) => acc + (Number(row?.predicted_sales ?? row?.yhat ?? 0) || 0), 0);
+      return { forecastTotal30d: sum, useForecastShare: sum > 0 };
+    } catch {
+      return { forecastTotal30d: 0, useForecastShare: false };
+    }
+  }, [forecastStorage]);
+
+  const inventoryData = useMemo<SkuHealthItem[]>(() => {
     if (!salesStorage.currentData) return [];
-
     const { rows } = parseCommerceCsv(salesStorage.currentData);
-    if (rows.length === 0) return [];
-
-    const productMap = new Map<
-      string,
-      {
-        stock: number;
-        reorder: number;
-        cost: number;
-        cat: string;
-        sales_window: number;
-        revenue_window: number;
-        latest_date: number;
-      }
-    >();
-
-    let maxDate = 0;
-    let minDate = Number.POSITIVE_INFINITY;
-    rows.forEach((row) => {
-      const t = new Date(row.date).getTime();
-      if (!isNaN(t)) {
-        if (t > maxDate) maxDate = t;
-        if (t < minDate) minDate = t;
-      }
+    return computeInventoryHealth(rows, {
+      targetCoverDays,
+      forecastTotal30d,
+      useForecastShare,
     });
+  }, [salesStorage.currentData, targetCoverDays, forecastTotal30d, useForecastShare]);
 
-    const latestDateObj = maxDate > 0 ? new Date(maxDate) : new Date();
-    const ninetyDaysAgo = new Date(latestDateObj);
-    ninetyDaysAgo.setDate(latestDateObj.getDate() - 90);
-    const windowStart = Math.max(ninetyDaysAgo.getTime(), Number.isFinite(minDate) ? minDate : 0);
-    const observedSpanDays =
-      maxDate > windowStart ? Math.max(1, Math.min(90, Math.round((maxDate - windowStart) / 86400000) + 1)) : 1;
-
-    rows.forEach((row) => {
-      const pid = row.product_id;
-      if (!pid) return;
-
-      const date = new Date(row.date).getTime() || 0;
-      const sales = row.sales || 0;
-      const revenue = row.revenue || 0;
-
-      const current = productMap.get(pid) || {
-        stock: 0,
-        reorder: 30,
-        cost: 0,
-        cat: 'Uncategorized',
-        sales_window: 0,
-        revenue_window: 0,
-        latest_date: 0,
-      };
-
-      if (date >= current.latest_date) {
-        if (row.stock_level !== undefined) current.stock = row.stock_level;
-        if (row.reorder_point !== undefined) current.reorder = row.reorder_point;
-        if (row.unit_cost !== undefined) current.cost = row.unit_cost;
-        if (row.product_category) current.cat = row.product_category;
-        current.latest_date = date;
-      }
-
-      if (date >= ninetyDaysAgo.getTime()) {
-        current.sales_window += sales;
-        current.revenue_window += revenue;
-      }
-
-      productMap.set(pid, current);
-    });
-
-    return Array.from(productMap.entries()).map(([pid, data]) => {
-      const dailySales = data.sales_window / observedSpanDays;
-      const daysSupply = dailySales > 0 ? data.stock / dailySales : data.stock > 0 ? 999 : 0;
-      const isOverstocked = daysSupply > 90 && data.stock > 0;
-
-      const stockValue = data.stock * data.cost;
-      const ratio = data.revenue_window > 0 ? stockValue / data.revenue_window : 0;
-
-      let status: InventoryItem['status'] = 'In Stock';
-      if (data.stock <= 0) status = 'Out of Stock';
-      else if (data.stock <= data.reorder) status = 'Low Stock';
-
-      const targetUnits = Math.ceil(dailySales * targetCoverDays);
-      const suggestedReorder =
-        status === 'Out of Stock' || status === 'Low Stock'
-          ? Math.max(Math.max(1, data.reorder - data.stock), targetUnits - data.stock)
-          : 0;
-
-      return {
-        product_id: pid,
-        product_name: pid,
-        category: data.cat,
-        stock_level: data.stock,
-        reorder_point: data.reorder,
-        unit_cost: data.cost,
-        stock_value: stockValue,
-        total_sales_window: data.sales_window,
-        daily_sales_velocity: dailySales,
-        days_supply: daysSupply,
-        suggested_reorder: Math.max(0, suggestedReorder),
-        status,
-        is_overstocked: isOverstocked,
-        stock_to_sales_ratio: ratio,
-      };
-    });
-  }, [salesStorage.currentData, targetCoverDays]);
+  // Sync normalized inventory snapshot to localStorage for Reports
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem('inventory-data', JSON.stringify(inventoryData));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [inventoryData]);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -242,7 +173,7 @@ export default function InventoryPage() {
     return items;
   }, [inventoryData, searchTerm, statusFilter, categoryFilter, sortConfig]);
 
-  const handleSort = (key: keyof InventoryItem) => {
+  const handleSort = (key: keyof SkuHealthItem) => {
     setSortConfig((current) => {
       if (current?.key === key) {
         return { key, direction: current.direction === 'asc' ? 'desc' : 'asc' };
@@ -267,6 +198,7 @@ export default function InventoryPage() {
       Status: item.status,
       'Stock Level': item.stock_level,
       'Reorder Point': item.reorder_point,
+      '30d Demand': item.forecasted_demand_30d,
       'Daily Velocity': item.daily_sales_velocity.toFixed(2),
       'Days Supply': item.days_supply >= 999 ? '>999' : Math.round(item.days_supply),
       [`Suggested Reorder (${targetCoverDays}d)`]: item.suggested_reorder,
@@ -339,7 +271,9 @@ export default function InventoryPage() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold tabular-nums">{metrics.overstock}</div>
-                <p className="text-xs text-muted-foreground">Excess stock (&gt;90 days supply)</p>
+                <p className="text-xs text-muted-foreground">
+                  Excess stock (&gt;{OVERSTOCK_DAYS_THRESHOLD} days supply)
+                </p>
               </CardContent>
             </Card>
 
@@ -360,13 +294,22 @@ export default function InventoryPage() {
           {/* Filters & Table */}
           <Card className="rounded-lg border-border/70">
             <CardHeader className="pb-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Stock Health
-              </p>
-              <CardTitle className="text-base">SKU Replenishment Matrix</CardTitle>
-              <CardDescription>
-                Sort by stock level, days of supply, or suggested reorder quantity based on your target coverage window.
-              </CardDescription>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Stock Health
+                  </p>
+                  <CardTitle className="text-base">SKU Replenishment Matrix</CardTitle>
+                  <CardDescription>
+                    Sort by stock level, days of supply, or suggested reorder quantity based on your target coverage window.
+                  </CardDescription>
+                </div>
+                {useForecastShare && (
+                  <Badge variant="outline" className="rounded-full text-[11px] border-primary/30 bg-primary/5 text-primary">
+                    Using 30d Forecast Demand
+                  </Badge>
+                )}
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex flex-wrap gap-3 items-center justify-between">
@@ -438,10 +381,10 @@ export default function InventoryPage() {
                       </TableHead>
                       <TableHead
                         className="text-right cursor-pointer hover:bg-muted/50 transition-colors"
-                        onClick={() => handleSort('reorder_point')}
+                        onClick={() => handleSort('forecasted_demand_30d')}
                       >
                         <div className="flex items-center justify-end">
-                          Reorder Pt <SortIcon column="reorder_point" sortConfig={sortConfig} />
+                          30d Demand <SortIcon column="forecasted_demand_30d" sortConfig={sortConfig} />
                         </div>
                       </TableHead>
                       <TableHead>Status</TableHead>
@@ -479,7 +422,7 @@ export default function InventoryPage() {
                           <TableCell>{item.category}</TableCell>
                           <TableCell className="text-right tabular-nums">{item.stock_level.toLocaleString()}</TableCell>
                           <TableCell className="text-right text-muted-foreground tabular-nums">
-                            {item.reorder_point.toLocaleString()}
+                            {item.forecasted_demand_30d.toLocaleString()}
                           </TableCell>
                           <TableCell>
                             <div className="flex flex-wrap items-center gap-1.5">
