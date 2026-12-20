@@ -170,6 +170,8 @@ function getRecentSales(data: SalesDataRow[], formatCurrency: (amount: number) =
         age: sale.customer_age,
         category: sale.product_category,
         region: sale.region,
+        product: sale.product_id,
+        payment_method: sale.payment_method !== 'N/A' ? sale.payment_method : undefined,
         date: sale.date,
         amount: formatCurrency(sale.revenue || 0),
         avatar: `https://picsum.photos/seed/${seed}/40/40`,
