@@ -50,15 +50,27 @@ export default function SettingsPage() {
     const handleChangePassword = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!user || !auth?.currentUser || !user.email) {
-            toast({ variant: 'destructive', title: 'Not authenticated or email missing.' });
+            toast({
+                variant: 'destructive',
+                title: 'Sign-In Required',
+                description: 'Please sign in again before updating your password.',
+            });
             return;
         }
         if (newPassword !== confirmPassword) {
-            toast({ variant: 'destructive', title: 'Passwords do not match.' });
+            toast({
+                variant: 'destructive',
+                title: "Passwords Don't Match",
+                description: 'Make sure your new password and confirmation match.',
+            });
             return;
         }
         if (newPassword.length < 6) {
-            toast({ variant: 'destructive', title: 'Password must be at least 6 characters.' });
+            toast({
+                variant: 'destructive',
+                title: 'Password Too Short',
+                description: 'Choose a new password with at least 6 characters.',
+            });
             return;
         }
 
@@ -86,7 +98,11 @@ export default function SettingsPage() {
 
     const handleDeleteAccount = async () => {
         if (!user) {
-            toast({ variant: 'destructive', title: 'Not Authenticated' });
+            toast({
+                variant: 'destructive',
+                title: 'Sign-In Required',
+                description: 'Please sign in before managing your account.',
+            });
             return;
         }
 
@@ -144,7 +160,14 @@ export default function SettingsPage() {
                         <Switch
                             id="theme-toggle"
                             checked={theme === 'dark'}
-                            onCheckedChange={(checked: boolean) => setTheme(checked ? 'dark' : 'light')}
+                            onCheckedChange={(checked: boolean) => {
+                                const nextTheme = checked ? 'dark' : 'light';
+                                setTheme(nextTheme);
+                                toast({
+                                    title: 'Appearance Updated',
+                                    description: `Switched workspace theme to ${nextTheme} mode.`,
+                                });
+                            }}
                         />
                     </div>
 

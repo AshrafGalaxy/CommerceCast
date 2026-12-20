@@ -162,8 +162,8 @@ function SignupForm() {
     if (!auth) {
       toast({
         variant: 'destructive',
-        title: 'Authentication Error',
-        description: 'Firebase Auth is currently not available.',
+        title: 'Sign-Up Unavailable',
+        description: "We couldn't connect to the sign-up service. Please refresh the page and try again.",
       });
       return;
     }

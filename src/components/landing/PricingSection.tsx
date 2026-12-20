@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { useState } from 'react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
+import { useToast } from '@/hooks/use-toast';
 
 const freeFeatures = [
   'Unlimited SKUs (beta)',
@@ -34,10 +35,18 @@ export function PricingSection() {
   const [submitted, setSubmitted] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const firestore = useFirestore();
+  const { toast } = useToast();
 
   const handleWaitlistSubmit = async () => {
     const email = notifyEmail.trim();
-    if (!email || !email.includes('@')) return;
+    if (!email || !email.includes('@')) {
+      toast({
+        variant: 'destructive',
+        title: 'Invalid Email',
+        description: 'Please enter a valid email address to join the waitlist.',
+      });
+      return;
+    }
     setIsSaving(true);
     try {
       if (firestore) {
@@ -51,11 +60,19 @@ export function PricingSection() {
         window.localStorage.setItem('pro-waitlist-email', email);
       }
       setSubmitted(true);
+      toast({
+        title: 'Added to Waitlist',
+        description: "We'll notify you as soon as CommerceCast Pro launches.",
+      });
     } catch {
       if (typeof window !== 'undefined') {
         window.localStorage.setItem('pro-waitlist-email', email);
       }
       setSubmitted(true);
+      toast({
+        title: 'Added to Waitlist',
+        description: "We'll notify you as soon as CommerceCast Pro launches.",
+      });
     } finally {
       setIsSaving(false);
     }

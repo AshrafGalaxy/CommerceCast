@@ -87,8 +87,8 @@ export default function DataSourcesPage() {
     if (!selectedFile) {
       toast({
         variant: "destructive",
-        title: "No file selected",
-        description: "Please select a file to upload.",
+        title: "No File Selected",
+        description: "Choose a CSV file from your computer before uploading.",
       });
       return;
     }
@@ -198,8 +198,8 @@ export default function DataSourcesPage() {
     setGoogleAuthStorage({ accessToken: null });
     window.dispatchEvent(new Event('commercecast:data-updated'));
     toast({
-      title: "Data Cleared",
-      description: "The current sales data has been cleared. The dashboard will now use sample data.",
+      title: "Dataset Cleared",
+      description: "Your uploaded dataset was removed. Sample store data is now displayed.",
     });
   };
 
@@ -253,7 +253,7 @@ export default function DataSourcesPage() {
 
   const handleGoogleConnect = async () => {
     if (!auth) {
-      toast({ variant: 'destructive', title: 'Auth service not available', description: 'Firebase Auth is not initialized.' });
+      toast({ variant: 'destructive', title: 'Connection Unavailable', description: 'Unable to start Google sign-in right now. Please refresh and try again.' });
       return;
     }
     setIsConnecting(true);

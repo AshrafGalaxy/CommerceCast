@@ -81,6 +81,10 @@ export default function PromotionsPage() {
 
     import('@/utils/export-utils').then(({ exportToCSV }) => {
       exportToCSV(pastPromotions, `promotions_history_${new Date().toISOString().split('T')[0]}`);
+      toast({
+        title: 'Promotions Exported',
+        description: 'Your campaign history CSV has been downloaded.',
+      });
     });
   };
 

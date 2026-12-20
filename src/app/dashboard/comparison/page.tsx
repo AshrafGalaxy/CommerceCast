@@ -111,7 +111,11 @@ export default function ComparisonPage() {
                 setExternalName(file.name.replace('.csv', ''));
                 toast({ title: 'Competitor Data Loaded', description: `Loaded ${parsed.length} records.` });
             } else {
-                toast({ variant: 'destructive', title: 'Error', description: 'Could not parse CSV.' });
+                toast({
+                    variant: 'destructive',
+                    title: 'Could Not Read File',
+                    description: 'Please upload a valid CSV containing date and sales columns.',
+                });
             }
         };
         reader.readAsText(file);

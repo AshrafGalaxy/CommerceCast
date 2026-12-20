@@ -155,10 +155,10 @@ export default function ReportsPage() {
       }
 
       pdf.save('CommerceCast_Report.pdf');
-      toast({ title: 'Success', description: 'Report downloaded successfully.' });
+      toast({ title: 'Report Downloaded', description: 'Your executive PDF report has been saved.' });
     } catch (error) {
       console.error('PDF Generation Error:', error);
-      toast({ variant: 'destructive', title: 'Error', description: 'Failed to generate PDF.' });
+      toast({ variant: 'destructive', title: 'PDF Export Failed', description: 'Unable to generate the PDF right now. Please try again.' });
     } finally {
       setIsGenerating(false);
     }

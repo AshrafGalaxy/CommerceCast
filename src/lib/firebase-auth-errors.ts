@@ -1,46 +1,47 @@
 /**
- * Maps Firebase Auth error codes to clear, actionable user-facing messages
- * while preserving the error code in logs and fallback descriptions.
+ * Maps authentication error codes to clear, user-friendly messages
+ * while preserving diagnostic codes in console warnings.
  */
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
   'auth/email-already-in-use':
-    'An account with this email already exists. Please sign in instead.',
+    'An account with this email already exists. Try signing in instead.',
   'auth/invalid-email': 'Please enter a valid work email address.',
-  'auth/weak-password': 'Password does not meet security requirements.',
+  'auth/weak-password':
+    'Please choose a stronger password that meets all security requirements.',
   'auth/invalid-credential':
-    'Invalid email or password. Please verify your credentials.',
+    'Incorrect email or password. Please double-check and try again.',
   'auth/user-not-found':
-    'Invalid email or password. Please verify your credentials.',
+    'Incorrect email or password. Please double-check and try again.',
   'auth/wrong-password':
-    'Invalid email or password. Please verify your credentials.',
+    'Incorrect email or password. Please double-check and try again.',
   'auth/too-many-requests':
-    'Access temporarily locked due to multiple attempts. Please try again later.',
+    'Too many attempts. Please wait a few minutes before trying again.',
   'auth/user-disabled':
-    'This account has been deactivated. Please contact support.',
+    'This account has been deactivated. Please contact support for help.',
   'auth/operation-not-allowed':
-    'Email/Password sign-in is not enabled in Firebase Authentication.',
+    'This sign-in method is currently unavailable. Please try another option or contact support.',
   'auth/configuration-not-found':
-    'Firebase Authentication is not configured for this project yet.',
+    'Sign-in is not configured yet. Please try again later or contact support.',
   'auth/unauthorized-domain':
-    'This domain is not authorized in Firebase Authentication settings.',
+    'Sign-in is not available from this web address. Please contact support.',
   'auth/network-request-failed':
-    'Network error while contacting Firebase. Check your connection and try again.',
+    'Unable to connect right now. Please check your internet connection and try again.',
   'auth/invalid-api-key':
-    'Firebase API key is invalid or the Firebase project was deleted.',
+    'Sign-in service is temporarily unavailable. Please try again later.',
   'auth/api-key-not-valid.-please-pass-a-valid-api-key.':
-    'Firebase API key is invalid or the Firebase project was deleted.',
+    'Sign-in service is temporarily unavailable. Please try again later.',
   'auth/popup-blocked':
-    'Sign-in popup was blocked by your browser. Please allow popups and try again.',
+    'The sign-in window was blocked by your browser. Please allow popups and try again.',
   'auth/account-exists-with-different-credential':
     'An account already exists with this email using a different sign-in method.',
   'auth/requires-recent-login':
-    'For security, please sign out and sign back in to complete this action.',
+    'For your security, please sign out and sign back in before making this change.',
   'auth/user-token-expired':
-    'Your session has expired. Please sign in again.',
+    'Your session has expired. Please sign in again to continue.',
   'auth/internal-error':
-    'Authentication service encountered a temporary error. Please try again.',
+    'The sign-in service hit a temporary issue. Please try again in a moment.',
   'auth/quota-exceeded':
-    'Authentication quota exceeded. Please try again later.',
+    'Too many sign-in requests right now. Please try again shortly.',
   'auth/expired-action-code':
     'This verification or reset link has expired. Please request a new one.',
   'auth/invalid-action-code':
@@ -54,15 +55,11 @@ export function getFirebaseAuthErrorMessage(
   const err = error as { code?: string; message?: string } | null;
   const code = err?.code;
 
-  console.warn(`[Firebase Auth:${context}]`, code ?? 'unknown-error', err?.message ?? error);
+  console.warn(`[Auth:${context}]`, code ?? 'unknown-error', err?.message ?? error);
 
   if (code && AUTH_ERROR_MESSAGES[code]) {
     return AUTH_ERROR_MESSAGES[code];
   }
 
-  if (code) {
-    return `Authentication failed (${code}). Please verify your Firebase project configuration.`;
-  }
-
-  return err?.message || 'An unexpected error occurred. Please try again.';
+  return "We couldn't complete your request right now. Please try again.";
 }

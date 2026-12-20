@@ -2,6 +2,7 @@ import React from 'react';
 import { Button } from '@/components/ui/button';
 import { FileSpreadsheet } from 'lucide-react';
 import { ReportData } from '@/utils/report-engine';
+import { toast } from '@/hooks/use-toast';
 
 interface ExportActionsProps {
     data: ReportData;
@@ -18,6 +19,10 @@ export const ExportActions: React.FC<ExportActionsProps> = ({ data }) => {
                 Revenue: d.value
             }));
             exportToCSV(exportData, 'sales_report');
+            toast({
+                title: 'Sales Data Exported',
+                description: 'Your sales report CSV has been downloaded.',
+            });
         });
     };
 
@@ -30,6 +35,10 @@ export const ExportActions: React.FC<ExportActionsProps> = ({ data }) => {
                 'Stock Level': d.stock
             }));
             exportToCSV(exportData, 'inventory_low_stock');
+            toast({
+                title: 'Inventory Report Exported',
+                description: 'Your low-stock inventory CSV has been downloaded.',
+            });
         });
     };
 

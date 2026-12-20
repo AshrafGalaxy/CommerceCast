@@ -6,6 +6,7 @@ import { SalesOverTime } from '@/components/dashboard/sales-over-time';
 import { RecentSales } from '@/components/dashboard/recent-sales';
 import { AIInsights } from '@/components/dashboard/ai-insights';
 import useLocalStorage from '@/hooks/use-local-storage';
+import { toast } from '@/hooks/use-toast';
 import { useCurrency } from '@/contexts/currency-context';
 import { salesData as defaultSalesData } from '@/lib/data';
 import { Button } from '@/components/ui/button';
@@ -215,7 +216,12 @@ export default function DashboardPage() {
         parsedData = result.data;
         parsedCompanyName = result.companyName;
       } catch (error) {
-        console.error("Failed to parse CSV data:", error);
+        console.warn("Failed to parse CSV data:", error);
+        toast({
+          variant: 'destructive',
+          title: 'Could Not Load Dataset',
+          description: 'Showing sample data because your saved file could not be read.',
+        });
         parsedData = [];
       }
     }

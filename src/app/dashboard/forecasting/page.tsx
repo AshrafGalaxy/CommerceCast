@@ -405,8 +405,8 @@ export default function ForecastingPage() {
             reasoning: 'Python ML service unavailable; used in-browser DES fallback.',
           };
           toast({
-            title: 'Using In-Browser Forecast Fallback',
-            description: `Python ML service was unreachable for ${backendModelName}; generated Holt's DES forecast locally.`,
+            title: 'Local Forecast Generated',
+            description: 'Our cloud forecasting engine is temporarily busy, so we generated a trend-based forecast locally.',
           });
         }
       } else {
@@ -507,7 +507,7 @@ export default function ForecastingPage() {
       setComparisonResult(result);
     } catch (err: unknown) {
       console.error("Comparison failed", err);
-      const msg = err instanceof Error ? err.message : 'Failed to compare models. Ensure the ML backend is running.';
+      const msg = err instanceof Error ? err.message : 'Unable to run model comparison right now. Please try again shortly.';
       setComparisonError(msg);
       toast({
         variant: 'destructive',

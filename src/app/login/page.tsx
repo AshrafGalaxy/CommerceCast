@@ -99,8 +99,8 @@ function LoginForm() {
     if (!auth) {
       toast({
         variant: 'destructive',
-        title: 'Authentication Error',
-        description: 'Firebase Auth is currently not initialized.',
+        title: 'Sign-In Unavailable',
+        description: "We couldn't connect to the sign-in service. Please refresh the page and try again.",
       });
       return;
     }
@@ -108,7 +108,7 @@ function LoginForm() {
     if (!email || !password) {
       toast({
         variant: 'destructive',
-        title: 'Missing fields',
+        title: 'Missing Details',
         description: 'Please enter both your email address and password.',
       });
       return;
