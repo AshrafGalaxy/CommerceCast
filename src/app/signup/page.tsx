@@ -189,12 +189,12 @@ function SignupForm() {
       await initiateGoogleSignIn(auth);
     } catch (error: unknown) {
       setIsGoogleLoading(false);
-      const err = error as { code?: string; message?: string };
+      const err = error as { code?: string };
       if (err.code !== 'auth/popup-closed-by-user' && err.code !== 'auth/cancelled-popup-request') {
         toast({
           variant: 'destructive',
           title: 'Google Sign-Up Failed',
-          description: err.message || 'Unable to authenticate with Google.',
+          description: getFirebaseAuthErrorMessage(error, 'signup'),
         });
       }
     }

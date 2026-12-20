@@ -219,7 +219,12 @@ export function OnboardingModal() {
         window.location.reload();
       }
     } catch (e) {
-      console.error('Onboarding error', e);
+      console.warn('Onboarding error:', e);
+      toast({
+        variant: 'destructive',
+        title: 'Workspace Setup Failed',
+        description: 'Could not save your workspace preferences. Please try again.',
+      });
     } finally {
       setIsSubmitting(false);
     }

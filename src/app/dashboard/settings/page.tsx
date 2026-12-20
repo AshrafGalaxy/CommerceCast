@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
+import { getFirebaseAuthErrorMessage } from '@/lib/firebase-auth-errors';
 import useLocalStorage from '@/hooks/use-local-storage';
 import { Loader2 } from 'lucide-react';
 import {
@@ -73,18 +74,10 @@ export default function SettingsPage() {
             setConfirmPassword('');
 
         } catch (error: unknown) {
-            const errCode = (error as { code?: string })?.code;
-            console.error("Password change error:", error);
-            let description = 'An unexpected error occurred.';
-            if (errCode === 'auth/wrong-password' || errCode === 'auth/invalid-credential') {
-                description = 'The current password you entered is incorrect. Please try again.';
-            } else if (errCode === 'auth/too-many-requests') {
-                description = 'Too many attempts. Please try again later.';
-            }
             toast({
                 variant: 'destructive',
                 title: 'Password Change Failed',
-                description: description,
+                description: getFirebaseAuthErrorMessage(error, 'signin'),
             });
         } finally {
             setIsChangingPassword(false);
@@ -121,15 +114,10 @@ export default function SettingsPage() {
                 description: 'Your account has been permanently deleted.',
             });
         } catch (error: unknown) {
-            const code = (error as { code?: string })?.code;
-            console.error('Account deletion error:', error);
             toast({
                 variant: 'destructive',
                 title: 'Deletion Failed',
-                description:
-                    code === 'auth/requires-recent-login'
-                        ? 'For security, please sign out and sign back in before deleting your account.'
-                        : 'There was an error deleting your account. Please try again.',
+                description: getFirebaseAuthErrorMessage(error, 'signin'),
             });
         }
     };

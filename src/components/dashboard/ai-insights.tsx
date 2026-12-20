@@ -91,8 +91,8 @@ export function AIInsights({ dashboardData }: AIInsightsProps) {
       const result = await generateBusinessInsights({ dashboardData: dataString });
       setInsights(result);
     } catch (e) {
-      setError('Failed to generate insights. Please try again.');
-      console.error(e);
+      console.warn('AI insights unavailable:', e);
+      setError('AI insights are currently unavailable. Check your Gemini API key configuration and try again.');
     } finally {
       setIsLoading(false);
     }

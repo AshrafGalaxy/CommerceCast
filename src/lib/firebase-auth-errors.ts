@@ -29,6 +29,22 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
     'Firebase API key is invalid or the Firebase project was deleted.',
   'auth/api-key-not-valid.-please-pass-a-valid-api-key.':
     'Firebase API key is invalid or the Firebase project was deleted.',
+  'auth/popup-blocked':
+    'Sign-in popup was blocked by your browser. Please allow popups and try again.',
+  'auth/account-exists-with-different-credential':
+    'An account already exists with this email using a different sign-in method.',
+  'auth/requires-recent-login':
+    'For security, please sign out and sign back in to complete this action.',
+  'auth/user-token-expired':
+    'Your session has expired. Please sign in again.',
+  'auth/internal-error':
+    'Authentication service encountered a temporary error. Please try again.',
+  'auth/quota-exceeded':
+    'Authentication quota exceeded. Please try again later.',
+  'auth/expired-action-code':
+    'This verification or reset link has expired. Please request a new one.',
+  'auth/invalid-action-code':
+    'This verification or reset link is invalid. Please request a new one.',
 };
 
 export function getFirebaseAuthErrorMessage(
@@ -38,7 +54,7 @@ export function getFirebaseAuthErrorMessage(
   const err = error as { code?: string; message?: string } | null;
   const code = err?.code;
 
-  console.error(`[Firebase Auth:${context}]`, code ?? 'unknown-error', err?.message ?? error);
+  console.warn(`[Firebase Auth:${context}]`, code ?? 'unknown-error', err?.message ?? error);
 
   if (code && AUTH_ERROR_MESSAGES[code]) {
     return AUTH_ERROR_MESSAGES[code];
