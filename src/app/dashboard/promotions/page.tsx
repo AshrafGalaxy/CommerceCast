@@ -517,9 +517,9 @@ export default function PromotionsPage() {
           </div>
 
           {/* Promotion Builder + Live Simulator */}
-          <div id="promo-builder" className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-            <div className="lg:col-span-2">
-              <Card className="rounded-lg border-border/70">
+          <div id="promo-builder" className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+            <div className="lg:col-span-2 flex">
+              <Card className="rounded-lg border-border/70 w-full flex flex-col lg:min-h-[470px]">
                 <CardHeader className="pb-4">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Builder
@@ -527,39 +527,41 @@ export default function PromotionsPage() {
                   <CardTitle className="text-base">Promotion Builder</CardTitle>
                   <CardDescription>Step {builderStep} of 4</CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="flex-1 flex flex-col">
                   {builderStep === 1 && (
-                    <div className="space-y-4">
-                      <Label>Step 1: Select campaign objective</Label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <button
-                          type="button"
-                          onClick={() => setPromoGoal('boost_revenue')}
-                          className={cn(
-                            'p-4 border rounded-lg text-left transition-colors hover:bg-muted/40',
-                            promoGoal === 'boost_revenue' ? 'border-primary bg-primary/5' : 'border-border/70'
-                          )}
-                        >
-                          <TrendingUp className="h-5 w-5 mb-2 text-emerald-500" />
-                          <h3 className="text-sm font-semibold">Boost Revenue</h3>
-                          <p className="text-xs text-muted-foreground mt-0.5">
-                            Maximize sales volume for high-demand items.
-                          </p>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setPromoGoal('clear_inventory')}
-                          className={cn(
-                            'p-4 border rounded-lg text-left transition-colors hover:bg-muted/40',
-                            promoGoal === 'clear_inventory' ? 'border-primary bg-primary/5' : 'border-border/70'
-                          )}
-                        >
-                          <AlertTriangle className="h-5 w-5 mb-2 text-destructive" />
-                          <h3 className="text-sm font-semibold">Clear Inventory</h3>
-                          <p className="text-xs text-muted-foreground mt-0.5">
-                            Liquidate slow-moving stock to free up working capital.
-                          </p>
-                        </button>
+                    <div className="flex-1 flex flex-col justify-between space-y-4">
+                      <div className="space-y-4">
+                        <Label>Step 1: Select campaign objective</Label>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <button
+                            type="button"
+                            onClick={() => setPromoGoal('boost_revenue')}
+                            className={cn(
+                              'p-4 border rounded-lg text-left transition-colors hover:bg-muted/40',
+                              promoGoal === 'boost_revenue' ? 'border-primary bg-primary/5' : 'border-border/70'
+                            )}
+                          >
+                            <TrendingUp className="h-5 w-5 mb-2 text-emerald-500" />
+                            <h3 className="text-sm font-semibold">Boost Revenue</h3>
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                              Maximize sales volume for high-demand items.
+                            </p>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPromoGoal('clear_inventory')}
+                            className={cn(
+                              'p-4 border rounded-lg text-left transition-colors hover:bg-muted/40',
+                              promoGoal === 'clear_inventory' ? 'border-primary bg-primary/5' : 'border-border/70'
+                            )}
+                          >
+                            <AlertTriangle className="h-5 w-5 mb-2 text-destructive" />
+                            <h3 className="text-sm font-semibold">Clear Inventory</h3>
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                              Liquidate slow-moving stock to free up working capital.
+                            </p>
+                          </button>
+                        </div>
                       </div>
                       <div className="flex justify-end pt-2">
                         <Button size="sm" onClick={() => setBuilderStep(2)} disabled={!promoGoal} className="rounded-md">
@@ -769,7 +771,7 @@ export default function PromotionsPage() {
                   )}
 
                   {builderStep === 4 && (
-                    <div className="space-y-4 text-center py-4">
+                    <div className="flex-1 flex flex-col justify-center space-y-4 text-center py-4">
                       <CheckCircle className="h-10 w-10 text-emerald-500 mx-auto" />
                       <div className="space-y-1">
                         <h3 className="text-base font-semibold">Ready to Launch</h3>
@@ -793,7 +795,7 @@ export default function PromotionsPage() {
             </div>
 
             {/* Simulator */}
-            <Card className="rounded-lg border-border/70 bg-muted/20 sticky top-20">
+            <Card className="rounded-lg border-border/70 bg-muted/20 h-full flex flex-col lg:min-h-[470px]">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between gap-2">
                   <CardTitle className="text-base flex items-center gap-2">
@@ -807,22 +809,31 @@ export default function PromotionsPage() {
                   )}
                 </div>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="flex-1 flex flex-col justify-between space-y-4">
                 {simulationResult ? (
                   <>
-                    {simulationResult.margin_warning && (
-                      <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive space-y-1">
-                        <p className="font-semibold">Margin Erosion Warning</p>
-                        <p>
-                          {simulationResult.break_even_lift_percent === null
-                            ? `Your ${simulationResult.effective_discount_percent}% effective discount meets or exceeds the ${simulationResult.gross_margin_percent}% gross margin — every unit sold loses contribution profit.`
-                            : `Requires +${simulationResult.break_even_lift_percent}% volume lift to break even, but projected lift is +${simulationResult.projected_lift_percent}%.`}
-                        </p>
-                      </div>
-                    )}
+                    <div className="space-y-4">
+                      {simulationResult.margin_warning ? (
+                        <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive space-y-1">
+                          <p className="font-semibold">Margin Erosion Warning</p>
+                          <p>
+                            {simulationResult.break_even_lift_percent === null
+                              ? `Your ${simulationResult.effective_discount_percent}% effective discount meets or exceeds the ${simulationResult.gross_margin_percent}% gross margin — every unit sold loses contribution profit.`
+                              : `Requires +${simulationResult.break_even_lift_percent}% volume lift to break even, but projected lift is +${simulationResult.projected_lift_percent}%.`}
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-700 dark:text-emerald-300 space-y-1">
+                          <p className="font-semibold">Margin Healthy</p>
+                          <p>
+                            Projected +{simulationResult.projected_lift_percent}% volume lift clears the{' '}
+                            +{simulationResult.break_even_lift_percent ?? 0}% break-even threshold.
+                          </p>
+                        </div>
+                      )}
 
-                    <div>
-                      <p className="text-xs text-muted-foreground">Incremental Profit vs. Baseline</p>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Incremental Profit vs. Baseline</p>
                       <div
                         className={cn(
                           'text-2xl font-bold tabular-nums',
@@ -867,9 +878,11 @@ export default function PromotionsPage() {
                             : `+${simulationResult.break_even_lift_percent}%`}
                         </div>
                       </div>
+                      </div>
                     </div>
 
-                    <div className="pt-3 border-t border-border/60 space-y-1.5 text-xs">
+                    <div className="space-y-3">
+                      <div className="pt-3 border-t border-border/60 space-y-1.5 text-xs">
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">Projected Volume Lift</span>
                         <span className="font-medium tabular-nums">+{simulationResult.projected_lift_percent}%</span>
@@ -900,11 +913,17 @@ export default function PromotionsPage() {
                         unit lift in your dataset.
                       </div>
                     )}
+                    </div>
                   </>
                 ) : (
-                  <p className="text-center text-xs text-muted-foreground py-8">
-                    Select products and discount parameters to compute break-even lift and contribution profit.
-                  </p>
+                  <div className="flex-1 flex flex-col items-center justify-center text-center px-4 py-8 space-y-2">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-md border border-border/70 bg-background/60 text-muted-foreground">
+                      <Calculator className="h-5 w-5" />
+                    </div>
+                    <p className="text-xs text-muted-foreground max-w-[240px]">
+                      Select products and discount parameters to compute break-even lift and contribution profit.
+                    </p>
+                  </div>
                 )}
               </CardContent>
             </Card>
