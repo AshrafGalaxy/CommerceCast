@@ -51,8 +51,8 @@ import {
 import { UserNav } from '@/components/user-nav';
 
 const navItems = [
-  { href: '/dashboard/data-sources', icon: Database, label: 'Data Sources' },
   { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+  { href: '/dashboard/data-sources', icon: Database, label: 'Data Sources' },
   { href: '/dashboard/forecasting', icon: AreaChart, label: 'Forecasting' },
   { href: '/dashboard/promotions', icon: Gift, label: 'Promotions' },
   { href: '/dashboard/inventory', icon: Package, label: 'Inventory' },

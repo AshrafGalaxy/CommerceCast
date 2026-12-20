@@ -1,10 +1,21 @@
-
 'use client';
 
-import { useState, useSyncExternalStore } from 'react';
-import { Upload, Sheet, FileUp, Trash2, History, RotateCw, Loader2, Download, Database } from 'lucide-react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  Upload,
+  Sheet,
+  Trash2,
+  History,
+  RotateCw,
+  Loader2,
+  Download,
+  Database,
+  Search,
+  X,
+} from 'lucide-react';
 import { generateCsvTemplate, generateDemoStoreCsv } from '@/lib/sample-dataset';
 import { parseCommerceCsv } from '@/lib/csv-parser';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -19,13 +30,14 @@ import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { authorize, getGoogleSheet } from '@/ai/flows/google-sheets-flow';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 
 type SalesDataHistoryItem = {
   fileName: string;
   uploadDate: string;
   size: number;
   recordCount: number;
-  data: string; // The raw CSV data
+  data: string;
 };
 
 type SalesDataStorage = {
@@ -35,32 +47,170 @@ type SalesDataStorage = {
 
 type GoogleAuthStorage = {
   accessToken: string | null;
-}
+};
 
 type SyncConfig = {
-  interval: number; // in minutes, 0 = manual
-  lastSynced: string | null; // ISO date
+  interval: number;
+  lastSynced: string | null;
   sheetId: string;
   sheetName: string;
 };
 
+type SchemaFieldDoc = {
+  field: string;
+  group: 'Required' | 'Revenue & Cost' | 'Product & Geography' | 'Customer & Payment' | 'Inventory, Promo & Forecast';
+  aliases: string[];
+  description: string;
+};
+
+const SCHEMA_FIELDS: SchemaFieldDoc[] = [
+  {
+    field: 'date',
+    group: 'Required',
+    aliases: ['order_date', 'sale_date', 'transaction_date', 'created_at', 'timestamp', 'ds'],
+    description: 'Transaction or order date (ISO, DD/MM/YYYY, or MM/DD/YYYY).',
+  },
+  {
+    field: 'sales',
+    group: 'Required',
+    aliases: ['quantity', 'qty', 'units', 'units_sold', 'order_qty', 'sold'],
+    description: 'Units sold per row or order line.',
+  },
+  {
+    field: 'product_id',
+    group: 'Required',
+    aliases: ['product id', 'sku', 'item_id', 'product', 'product_name'],
+    description: 'Unique product identifier or SKU.',
+  },
+  {
+    field: 'revenue',
+    group: 'Revenue & Cost',
+    aliases: ['total', 'amount', 'gross_sales', 'net_sales', 'total_price', 'sales_amount'],
+    description: 'Line revenue; auto-calculated from sales × unit_price if omitted.',
+  },
+  {
+    field: 'unit_price',
+    group: 'Revenue & Cost',
+    aliases: ['price'],
+    description: 'Selling price per unit.',
+  },
+  {
+    field: 'unit_cost',
+    group: 'Revenue & Cost',
+    aliases: ['cost', 'cogs'],
+    description: 'Unit cost used for gross margin, COGS, and net profit KPIs.',
+  },
+  {
+    field: 'predicted_sales',
+    group: 'Revenue & Cost',
+    aliases: ['yhat'],
+    description: 'Optional baseline forecast values for backtesting or comparison.',
+  },
+  {
+    field: 'product_category',
+    group: 'Product & Geography',
+    aliases: ['product category', 'category'],
+    description: 'Top-level category for filtering and category breakdowns.',
+  },
+  {
+    field: 'product_sub_category',
+    group: 'Product & Geography',
+    aliases: ['product_subcategory', 'sub category', 'subcategory'],
+    description: 'Sub-category drilldown dimension.',
+  },
+  {
+    field: 'region',
+    group: 'Product & Geography',
+    aliases: ['state', 'country'],
+    description: 'Primary sales region or territory.',
+  },
+  {
+    field: 'sub_region',
+    group: 'Product & Geography',
+    aliases: ['city'],
+    description: 'City or secondary regional breakdown.',
+  },
+  {
+    field: 'customer_id',
+    group: 'Customer & Payment',
+    aliases: [],
+    description: 'Customer identifier used for CLV, repeat rate, and churn.',
+  },
+  {
+    field: 'customer_age',
+    group: 'Customer & Payment',
+    aliases: ['age'],
+    description: 'Customer age for demographic bracket charts.',
+  },
+  {
+    field: 'customer_gender',
+    group: 'Customer & Payment',
+    aliases: ['gender'],
+    description: 'Customer gender for segment distribution.',
+  },
+  {
+    field: 'payment_method',
+    group: 'Customer & Payment',
+    aliases: ['payment'],
+    description: 'Payment type (Card, UPI, Cash, NetBanking, etc.).',
+  },
+  {
+    field: 'stock_level',
+    group: 'Inventory, Promo & Forecast',
+    aliases: ['stock level', 'stock', 'inventory', 'on_hand'],
+    description: 'Current units on hand for stockout & reorder alerts.',
+  },
+  {
+    field: 'reorder_point',
+    group: 'Inventory, Promo & Forecast',
+    aliases: ['reorder point', 'reorder_level'],
+    description: 'Minimum stock threshold before triggering restock alerts.',
+  },
+  {
+    field: 'promotion_id',
+    group: 'Inventory, Promo & Forecast',
+    aliases: ['promo_id', 'promo', 'discount_code'],
+    description: 'Campaign or coupon tag for promotional lift analysis.',
+  },
+];
+
+const SCHEMA_GROUPS: SchemaFieldDoc['group'][] = [
+  'Required',
+  'Revenue & Cost',
+  'Product & Geography',
+  'Customer & Payment',
+  'Inventory, Promo & Forecast',
+];
+
+function formatUploadDateSafe(iso: string): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return 'Unknown date';
+  return format(parsed, 'MMM d, yyyy, p');
+}
+
 export default function DataSourcesPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [schemaQuery, setSchemaQuery] = useState('');
   const { toast } = useToast();
   const firestore = useFirestore();
   const { user } = useUser();
-  const [salesDataStorage, setSalesDataStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
-  const [googleAuthStorage, setGoogleAuthStorage] = useLocalStorage<GoogleAuthStorage>('google-auth-token', { accessToken: null });
+  const [salesDataStorage, setSalesDataStorage] = useLocalStorage<SalesDataStorage>('sales-data', {
+    currentData: '',
+    history: [],
+  });
+  const [googleAuthStorage, setGoogleAuthStorage] = useLocalStorage<GoogleAuthStorage>('google-auth-token', {
+    accessToken: null,
+  });
   const [syncConfig, setSyncConfig] = useLocalStorage<SyncConfig>('google-sheet-sync-config', {
     interval: 0,
     lastSynced: null,
     sheetId: '',
-    sheetName: 'Sheet1'
+    sheetName: 'Sheet1',
   });
 
   const auth = useAuth();
   const [isConnecting, setIsConnecting] = useState(false);
-  // Use syncConfig for state to persist inputs
   const sheetId = syncConfig.sheetId;
   const sheetName = syncConfig.sheetName;
   const [isSyncing, setIsSyncing] = useState(false);
@@ -73,22 +223,62 @@ export default function DataSourcesPage() {
 
   const isSheetConnected = !!googleAuthStorage.accessToken;
 
+  const activeDatasetStats = useMemo(() => {
+    const csv = salesDataStorage?.currentData;
+    if (!csv || !csv.trim()) return null;
+    const parsed = parseCommerceCsv(csv);
+    if (parsed.rows.length === 0) return null;
+    const skus = new Set(parsed.rows.map((r) => r.product_id).filter(Boolean));
+    const dates = parsed.rows.map((r) => r.date).filter(Boolean).sort();
+    return {
+      records: parsed.rows.length,
+      skus: skus.size,
+      mappedCount: Object.keys(parsed.mappedColumns).length,
+      dateSpan: dates.length > 0 ? `${dates[0]} → ${dates[dates.length - 1]}` : 'N/A',
+    };
+  }, [salesDataStorage?.currentData]);
+
+  const filteredSchemaFields = useMemo(() => {
+    const q = schemaQuery.trim().toLowerCase();
+    if (!q) return SCHEMA_FIELDS;
+    return SCHEMA_FIELDS.filter(
+      (item) =>
+        item.field.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q) ||
+        item.group.toLowerCase().includes(q) ||
+        item.aliases.some((a) => a.toLowerCase().includes(q))
+    );
+  }, [schemaQuery]);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    setSelectedFile(file || null);
+  };
+
+  const handleDrop = (event: React.DragEvent<HTMLLabelElement>) => {
+    event.preventDefault();
+    setIsDragging(false);
+    const file = event.dataTransfer.files?.[0];
     if (file) {
       setSelectedFile(file);
-    } else {
-      setSelectedFile(null);
     }
   };
 
   const handleUpload = () => {
     if (!selectedFile) {
       toast({
-        variant: "destructive",
-        title: "No File Selected",
-        description: "Choose a CSV file from your computer before uploading.",
+        variant: 'destructive',
+        title: 'No File Selected',
+        description: 'Choose a CSV file from your computer before uploading.',
+      });
+      return;
+    }
+
+    if (!(selectedFile.type === 'text/csv' || selectedFile.name.endsWith('.csv'))) {
+      toast({
+        variant: 'destructive',
+        title: 'File Type Not Supported',
+        description: `Currently, only CSV files are supported. ${selectedFile.name} was not processed.`,
       });
       return;
     }
@@ -96,101 +286,83 @@ export default function DataSourcesPage() {
     const reader = new FileReader();
     reader.onload = (e) => {
       const text = e.target?.result as string;
+      const parsed = parseCommerceCsv(text);
 
-      if (selectedFile.type === 'text/csv' || selectedFile.name.endsWith('.csv')) {
-        const parsed = parseCommerceCsv(text);
+      if (parsed.totalRows === 0) {
+        toast({
+          variant: 'destructive',
+          title: 'Empty CSV File',
+          description: 'The uploaded file contains no data rows.',
+        });
+        return;
+      }
 
-        if (parsed.totalRows === 0) {
-          toast({
-            variant: 'destructive',
-            title: 'Empty CSV File',
-            description: 'The uploaded file contains no data rows.',
-          });
-          return;
-        }
+      if (parsed.missingRequired.length > 0) {
+        toast({
+          variant: 'destructive',
+          title: 'Missing Required Columns',
+          description: `Could not find: ${parsed.missingRequired.join(', ')}. Supported aliases include order_date, qty/units_sold, and sku.`,
+        });
+        return;
+      }
 
-        if (parsed.missingRequired.length > 0) {
-          toast({
-            variant: 'destructive',
-            title: 'Missing Required Columns',
-            description: `Could not find: ${parsed.missingRequired.join(', ')}. Supported aliases include order_date, qty/units_sold, and sku.`,
-          });
-          return;
-        }
+      if (parsed.rows.length === 0) {
+        toast({
+          variant: 'destructive',
+          title: 'No Valid Rows Found',
+          description: 'Every row had an invalid or missing date. Use YYYY-MM-DD, DD/MM/YYYY, or MM/DD/YYYY.',
+        });
+        return;
+      }
 
-        if (parsed.rows.length === 0) {
-          toast({
-            variant: 'destructive',
-            title: 'No Valid Rows Found',
-            description: 'Every row had an invalid or missing date. Use YYYY-MM-DD, DD/MM/YYYY, or MM/DD/YYYY.',
-          });
-          return;
-        }
+      const newHistoryItem: SalesDataHistoryItem = {
+        fileName: selectedFile.name,
+        uploadDate: new Date().toISOString(),
+        size: selectedFile.size,
+        recordCount: parsed.rows.length,
+        data: text,
+      };
 
-        const newHistoryItem: SalesDataHistoryItem = {
+      setSalesDataStorage((prev) => ({
+        currentData: text,
+        history: [newHistoryItem, ...(prev?.history || [])].slice(0, 10),
+      }));
+      window.dispatchEvent(new Event('commercecast:data-updated'));
+
+      if (firestore && user && (typeof navigator === 'undefined' || navigator.onLine)) {
+        addDoc(collection(firestore, 'users', user.uid, 'datasets'), {
+          userId: user.uid,
           fileName: selectedFile.name,
-          uploadDate: new Date().toISOString(),
           size: selectedFile.size,
           recordCount: parsed.rows.length,
-          data: text,
-        };
-
-        setSalesDataStorage((prev) => ({
-          currentData: text,
-          history: [newHistoryItem, ...(prev?.history || [])].slice(0, 10),
-        }));
-        window.dispatchEvent(new Event('commercecast:data-updated'));
-
-        if (firestore && user && (typeof navigator === 'undefined' || navigator.onLine)) {
-          addDoc(collection(firestore, 'users', user.uid, 'datasets'), {
-            userId: user.uid,
-            fileName: selectedFile.name,
-            size: selectedFile.size,
-            recordCount: parsed.rows.length,
-            skippedRows: parsed.skippedRows,
-            uploadedAt: serverTimestamp(),
-          }).catch(() => {
-            // Keep localStorage persistence if Firestore write is offline/unprovisioned
-          });
-        }
-
-        const aliasEntries = Object.entries(parsed.mappedColumns)
-          .slice(0, 3)
-          .map(([from, to]) => `${from} → ${to}`);
-        const details: string[] = [`Imported ${parsed.rows.length} rows from ${selectedFile.name}.`];
-        if (aliasEntries.length > 0) details.push(`Mapped: ${aliasEntries.join(', ')}.`);
-        if (parsed.skippedRows > 0) details.push(`Skipped ${parsed.skippedRows} invalid row(s).`);
-
-        toast({
-          title: parsed.skippedRows > 0 ? 'Uploaded with Warnings' : 'File Uploaded Successfully',
-          description: details.join(' '),
-        });
-        setSelectedFile(null);
-
-      } else {
-        toast({
-          title: "File Type Not Supported",
-          description: `Currently, only CSV files are processed. ${selectedFile.name} was not processed.`,
+          skippedRows: parsed.skippedRows,
+          uploadedAt: serverTimestamp(),
+        }).catch(() => {
+          // Keep localStorage persistence if Firestore write is offline/unprovisioned
         });
       }
-    };
-    reader.onerror = (e) => {
-      console.error("FileReader error:", e);
-      toast({
-        variant: "destructive",
-        title: "Error Reading File",
-        description: "There was a problem reading the file.",
-      });
-    };
 
-    if (selectedFile.type === 'text/csv' || selectedFile.name.endsWith('.csv')) {
-      reader.readAsText(selectedFile);
-    } else {
+      const aliasEntries = Object.entries(parsed.mappedColumns)
+        .slice(0, 3)
+        .map(([from, to]) => `${from} → ${to}`);
+      const details: string[] = [`Imported ${parsed.rows.length} rows from ${selectedFile.name}.`];
+      if (aliasEntries.length > 0) details.push(`Mapped: ${aliasEntries.join(', ')}.`);
+      if (parsed.skippedRows > 0) details.push(`Skipped ${parsed.skippedRows} invalid row(s).`);
+
       toast({
-        title: "File Type Not Supported",
-        description: `Currently, only CSV files are processed. ${selectedFile.name} was not processed.`,
+        title: parsed.skippedRows > 0 ? 'Uploaded with Warnings' : 'File Uploaded Successfully',
+        description: details.join(' '),
       });
-    }
+      setSelectedFile(null);
+    };
+    reader.onerror = () => {
+      toast({
+        variant: 'destructive',
+        title: 'Error Reading File',
+        description: 'There was a problem reading the selected CSV file.',
+      });
+    };
+    reader.readAsText(selectedFile);
   };
 
   const handleClearData = () => {
@@ -198,20 +370,31 @@ export default function DataSourcesPage() {
     setGoogleAuthStorage({ accessToken: null });
     window.dispatchEvent(new Event('commercecast:data-updated'));
     toast({
-      title: "Dataset Cleared",
-      description: "Your uploaded dataset was removed. Sample store data is now displayed.",
+      title: 'Dataset Cleared',
+      description: 'Your active dataset, history, and local Google Sheets token were cleared.',
     });
   };
 
   const handleReloadHistory = (itemToReload: SalesDataHistoryItem) => {
-    setSalesDataStorage(prev => ({
+    setSalesDataStorage((prev) => ({
       ...(prev || { currentData: '', history: [] }),
       currentData: itemToReload.data,
     }));
     window.dispatchEvent(new Event('commercecast:data-updated'));
     toast({
-      title: "Data Reloaded",
+      title: 'Data Reloaded',
       description: `${itemToReload.fileName} is now the active dataset.`,
+    });
+  };
+
+  const handleDeleteHistoryItem = (indexToRemove: number) => {
+    setSalesDataStorage((prev) => ({
+      currentData: prev?.currentData || '',
+      history: (prev?.history || []).filter((_, idx) => idx !== indexToRemove),
+    }));
+    toast({
+      title: 'History Entry Removed',
+      description: 'Removed that snapshot from your upload history.',
     });
   };
 
@@ -253,7 +436,11 @@ export default function DataSourcesPage() {
 
   const handleGoogleConnect = async () => {
     if (!auth) {
-      toast({ variant: 'destructive', title: 'Connection Unavailable', description: 'Unable to start Google sign-in right now. Please refresh and try again.' });
+      toast({
+        variant: 'destructive',
+        title: 'Connection Unavailable',
+        description: 'Unable to start Google sign-in right now. Please refresh and try again.',
+      });
       return;
     }
     setIsConnecting(true);
@@ -266,26 +453,31 @@ export default function DataSourcesPage() {
       const token = credential?.accessToken;
 
       if (token) {
-        authorize({ token }).then((accessToken) => {
-          setGoogleAuthStorage({ accessToken });
-          toast({
-            title: 'Google Account Connected',
-            description: 'You can now sync data from a Google Sheet.',
+        authorize({ token })
+          .then((accessToken) => {
+            setGoogleAuthStorage({ accessToken });
+            window.dispatchEvent(new Event('commercecast:data-updated'));
+            toast({
+              title: 'Google Account Connected',
+              description: 'You can now sync data from a Google Sheet.',
+            });
+          })
+          .catch((e) => {
+            toast({
+              variant: 'destructive',
+              title: 'Connection Failed',
+              description: e instanceof Error ? e.message : 'Could not verify connection with Google.',
+            });
           });
-        }).catch((e) => {
-          console.error("Authorization flow error:", e);
-          toast({
-            variant: 'destructive',
-            title: 'Connection Failed',
-            description: e.message || 'Could not verify connection with Google.',
-          });
-        });
       } else {
-        toast({ variant: 'destructive', title: 'Connection Failed', description: 'Could not retrieve access token from Google.' });
+        toast({
+          variant: 'destructive',
+          title: 'Connection Failed',
+          description: 'Could not retrieve access token from Google.',
+        });
       }
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : 'Could not connect to your Google account.';
-      console.error("Google sign-in popup error:", error);
       toast({
         variant: 'destructive',
         title: 'Connection Failed',
@@ -298,87 +490,119 @@ export default function DataSourcesPage() {
 
   const handleSheetSync = async (isAuto = false) => {
     if (!sheetId || !sheetName) {
-      if (!isAuto) toast({ variant: 'destructive', title: 'Missing Information', description: 'Please provide both Sheet ID and Sheet Name.' });
+      if (!isAuto) {
+        toast({
+          variant: 'destructive',
+          title: 'Missing Information',
+          description: 'Please provide both Sheet ID and Sheet Name.',
+        });
+      }
       return;
     }
     if (!googleAuthStorage.accessToken) {
-      if (!isAuto) toast({ variant: 'destructive', title: 'Not Connected', description: 'Google account is not connected. Please connect first.' });
+      if (!isAuto) {
+        toast({
+          variant: 'destructive',
+          title: 'Not Connected',
+          description: 'Google account is not connected. Please connect first.',
+        });
+      }
       return;
     }
     setIsSyncing(true);
     try {
-      const result = await getGoogleSheet({ sheetId, sheetName, accessToken: googleAuthStorage.accessToken });
+      const result = await getGoogleSheet({
+        sheetId,
+        sheetName,
+        accessToken: googleAuthStorage.accessToken,
+      });
       const newHistoryItem: SalesDataHistoryItem = {
         fileName: `Google Sheet: ${sheetId.substring(0, 12)}...`,
         uploadDate: new Date().toISOString(),
         size: result.length,
-        recordCount: result.trim().split('\n').length - 1,
+        recordCount: Math.max(0, result.trim().split('\n').length - 1),
         data: result,
       };
 
-      setSalesDataStorage(prev => ({
+      setSalesDataStorage((prev) => ({
         currentData: result,
-        history: [newHistoryItem, ...(prev?.history || [])].slice(0, 10)
+        history: [newHistoryItem, ...(prev?.history || [])].slice(0, 10),
       }));
+      setSyncConfig((prev) => ({ ...prev, lastSynced: new Date().toISOString() }));
+      window.dispatchEvent(new Event('commercecast:data-updated'));
 
-      // Update last synced time
-      setSyncConfig(prev => ({ ...prev, lastSynced: new Date().toISOString() }));
-
-      if (!isAuto) {
-        toast({ title: 'Sync Successful', description: 'Your dashboard is now updated with data from the Google Sheet.' });
-      } else {
-        toast({ title: 'Auto-Sync Complete', description: 'Background sync from Google Sheets finished.' });
-      }
-
+      toast({
+        title: isAuto ? 'Auto-Sync Complete' : 'Sync Successful',
+        description: isAuto
+          ? 'Background sync from Google Sheets finished.'
+          : 'Your dashboard is now updated with data from the Google Sheet.',
+      });
     } catch (error: unknown) {
-      const msg = error instanceof Error ? error.message : 'Could not fetch data from the Google Sheet. Check the ID, name, and permissions.';
-      console.error("Google Sheet sync error:", error);
-      if (!isAuto) toast({ variant: 'destructive', title: 'Sync Failed', description: msg });
+      const msg =
+        error instanceof Error
+          ? error.message
+          : 'Could not fetch data from the Google Sheet. Check the ID, name, and permissions.';
+      if (!isAuto) {
+        toast({ variant: 'destructive', title: 'Sync Failed', description: msg });
+      }
     } finally {
       setIsSyncing(false);
     }
   };
 
-
   const currentHistory = salesDataStorage?.history || [];
 
   const renderStatusAlert = () => {
     if (!isMounted) {
-      return <Skeleton className="h-20 w-full" />;
+      return <Skeleton className="h-20 w-full rounded-lg" />;
     }
 
     if (salesDataStorage?.currentData) {
       return (
         <Alert variant="default" className="rounded-lg bg-emerald-500/10 border-emerald-500/30">
-          <Upload className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+          <Database className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           <AlertTitle className="text-emerald-900 dark:text-emerald-200">Dataset Active</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center justify-between gap-3 text-emerald-800 dark:text-emerald-300">
-            <span>Your workspace is synced with your uploaded dataset.</span>
-            <Button variant="destructive" size="sm" onClick={handleClearData}>
+            <div className="space-y-1">
+              <p>Your workspace is synced and ready across Dashboard, Inventory, and Forecasting.</p>
+              {activeDatasetStats && (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <Badge variant="outline" className="rounded-full border-emerald-500/40 bg-emerald-500/10">
+                    {activeDatasetStats.records.toLocaleString()} records
+                  </Badge>
+                  <Badge variant="outline" className="rounded-full border-emerald-500/40 bg-emerald-500/10">
+                    {activeDatasetStats.skus.toLocaleString()} SKUs
+                  </Badge>
+                  <Badge variant="outline" className="rounded-full border-emerald-500/40 bg-emerald-500/10">
+                    {activeDatasetStats.dateSpan}
+                  </Badge>
+                </div>
+              )}
+            </div>
+            <Button variant="destructive" size="sm" onClick={handleClearData} className="rounded-md">
               <Trash2 className="h-3.5 w-3.5" />
               Clear Data &amp; Connections
             </Button>
           </AlertDescription>
         </Alert>
       );
-    } else {
-      return (
-        <Alert variant="default" className="rounded-lg bg-amber-500/10 border-amber-500/30">
-          <Upload className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-          <AlertTitle className="text-amber-900 dark:text-amber-200">Sample Store Mode</AlertTitle>
-          <AlertDescription className="text-amber-800 dark:text-amber-300">
-            No custom dataset uploaded yet. Upload a CSV file or load the 60-day demo store dataset below.
-          </AlertDescription>
-        </Alert>
-      );
     }
+
+    return (
+      <Alert variant="default" className="rounded-lg bg-amber-500/10 border-amber-500/30">
+        <Upload className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+        <AlertTitle className="text-amber-900 dark:text-amber-200">No Dataset Loaded</AlertTitle>
+        <AlertDescription className="text-amber-800 dark:text-amber-300">
+          Upload a sales CSV file, connect Google Sheets, or load the 60-day demo store dataset below to populate your workspace.
+        </AlertDescription>
+      </Alert>
+    );
   };
 
-
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold tracking-tight font-headline">Import &amp; Sync Datasets</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Import &amp; Sync Datasets</h1>
         <p className="text-sm text-muted-foreground">
           Upload sales CSV files, test with the 60-day demo store dataset, or connect Google Sheets.
         </p>
@@ -387,31 +611,46 @@ export default function DataSourcesPage() {
       {renderStatusAlert()}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Upload CSV Card */}
         <Card className="rounded-lg border-border/70">
-          <CardHeader>
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary">
-                <FileUp className="h-4 w-4" />
-              </div>
-              <div>
-                <CardTitle className="text-base">Upload a File</CardTitle>
-                <CardDescription>
-                  Upload historical sales records from any standard CSV export.
-                </CardDescription>
-              </div>
-            </div>
+          <CardHeader className="pb-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Import
+            </p>
+            <CardTitle className="text-base">Upload a File</CardTitle>
+            <CardDescription>
+              Drag and drop or browse historical sales records from any standard CSV export.
+            </CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="grid w-full max-w-sm items-center gap-2">
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
               <Label htmlFor="sales-file">Select file (.csv)</Label>
               <label
                 htmlFor="sales-file"
-                className="flex items-center justify-between gap-3 h-10 px-3 rounded-md border border-dashed border-border/80 bg-muted/20 hover:bg-muted/40 cursor-pointer text-xs transition-colors"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={handleDrop}
+                className={cn(
+                  'flex items-center justify-between gap-3 min-h-[52px] px-3.5 py-2.5 rounded-md border border-dashed cursor-pointer text-xs transition-colors',
+                  isDragging
+                    ? 'border-primary bg-primary/5'
+                    : 'border-border/80 bg-muted/20 hover:bg-muted/40'
+                )}
               >
-                <span className="truncate text-foreground font-medium">
-                  {selectedFile ? selectedFile.name : 'Choose CSV file...'}
-                </span>
-                <span className="shrink-0 px-2 py-1 rounded-md bg-background border border-border/60 text-[11px] font-medium text-muted-foreground">
+                <div className="min-w-0">
+                  <p className="truncate text-foreground font-medium">
+                    {selectedFile ? selectedFile.name : 'Drop CSV file here or click to browse...'}
+                  </p>
+                  {selectedFile && (
+                    <p className="text-[11px] text-muted-foreground">
+                      {(selectedFile.size / 1024).toFixed(1)} KB
+                    </p>
+                  )}
+                </div>
+                <span className="shrink-0 px-2.5 py-1 rounded-md bg-background border border-border/60 text-[11px] font-medium text-muted-foreground">
                   Browse
                 </span>
               </label>
@@ -423,221 +662,264 @@ export default function DataSourcesPage() {
                 className="hidden"
               />
             </div>
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <Button onClick={handleUpload} disabled={!selectedFile}>
-                <Upload className="h-4 w-4" />
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" onClick={handleUpload} disabled={!selectedFile} className="rounded-md">
+                <Upload className="h-3.5 w-3.5" />
                 Upload File
               </Button>
-              <Button variant="outline" type="button" onClick={handleLoadDemoDataset}>
-                <Database className="h-4 w-4" />
+              <Button variant="outline" size="sm" type="button" onClick={handleLoadDemoDataset} className="rounded-md">
+                <Database className="h-3.5 w-3.5" />
                 Load Demo Dataset
               </Button>
-              <Button variant="ghost" type="button" onClick={handleDownloadTemplate}>
-                <Download className="h-4 w-4" />
+              <Button variant="ghost" size="sm" type="button" onClick={handleDownloadTemplate} className="rounded-md">
+                <Download className="h-3.5 w-3.5" />
                 CSV Template
               </Button>
             </div>
           </CardContent>
         </Card>
 
+        {/* Connect Google Sheets Card */}
         <Card className="rounded-lg border-border/70">
-          <CardHeader>
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-md border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                <Sheet className="h-4 w-4" />
-              </div>
-              <div>
-                <CardTitle className="text-base">Connect Google Sheet</CardTitle>
-                <CardDescription>
-                  Sync live order data directly from a connected Google Sheet.
-                </CardDescription>
-              </div>
-            </div>
+          <CardHeader className="pb-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Cloud Sync
+            </p>
+            <CardTitle className="text-base">Connect Google Sheet</CardTitle>
+            <CardDescription>
+              Sync live order data directly from a connected Google Sheet.
+            </CardDescription>
           </CardHeader>
           <CardContent>
             {!isMounted ? (
-              <Skeleton className="h-10 w-48" />
+              <Skeleton className="h-10 w-48 rounded-md" />
             ) : !isSheetConnected ? (
-              <Button onClick={handleGoogleConnect} disabled={isConnecting}>
-                {isConnecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sheet className="h-4 w-4" />}
+              <Button size="sm" onClick={handleGoogleConnect} disabled={isConnecting} className="rounded-md">
+                {isConnecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sheet className="h-3.5 w-3.5" />}
                 Connect to Google Sheets
               </Button>
             ) : (
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-green-600">Google Account Connected</p>
-                  <Button variant="destructive" size="sm" onClick={() => {
-                    setGoogleAuthStorage({ accessToken: null });
-                    setSyncConfig(prev => ({ ...prev, sheetId: '', sheetName: 'Sheet1', interval: 0, lastSynced: null }));
-                    toast({ title: 'Disconnected', description: 'Google account disconnected and sheet details cleared.' });
-                  }}>
+                <div className="flex items-center justify-between gap-2">
+                  <Badge variant="outline" className="rounded-full border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                    Google Account Connected
+                  </Badge>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    className="rounded-md"
+                    onClick={() => {
+                      setGoogleAuthStorage({ accessToken: null });
+                      setSyncConfig((prev) => ({ ...prev, sheetId: '', sheetName: 'Sheet1', interval: 0, lastSynced: null }));
+                      window.dispatchEvent(new Event('commercecast:data-updated'));
+                      toast({ title: 'Disconnected', description: 'Google account disconnected and sheet details cleared.' });
+                    }}
+                  >
                     Disconnect
                   </Button>
                 </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="sheet-id">Sheet ID or URL</Label>
-                  <Input
-                    id="sheet-id"
-                    value={sheetId}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      // Extract ID if it's a URL
-                      // Format: https://docs.google.com/spreadsheets/d/SPREADSHEET_ID/edit...
-                      const match = val.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-                      if (match && match[1]) {
-                        setSyncConfig(prev => ({ ...prev, sheetId: match[1] }));
-                      } else {
-                        setSyncConfig(prev => ({ ...prev, sheetId: val }));
-                      }
-                    }}
-                    placeholder="Enter Google Sheet ID or Paste URL"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="sheet-id">Sheet ID or URL</Label>
+                    <Input
+                      id="sheet-id"
+                      value={sheetId}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const match = val.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+                        if (match && match[1]) {
+                          setSyncConfig((prev) => ({ ...prev, sheetId: match[1] }));
+                        } else {
+                          setSyncConfig((prev) => ({ ...prev, sheetId: val }));
+                        }
+                      }}
+                      placeholder="Sheet ID or URL"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="sheet-name">Sheet Name</Label>
+                    <Input
+                      id="sheet-name"
+                      value={sheetName}
+                      onChange={(e) => setSyncConfig((prev) => ({ ...prev, sheetName: e.target.value }))}
+                      placeholder="Sheet1"
+                    />
+                  </div>
                 </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="sheet-name">Sheet Name (e.g., Sheet1)</Label>
-                  <Input id="sheet-name" value={sheetName} onChange={(e) => setSyncConfig(prev => ({ ...prev, sheetName: e.target.value }))} placeholder="Enter Sheet Name" />
-                </div>
-                <Button onClick={() => handleSheetSync(false)} disabled={isSyncing}>
-                  {isSyncing ? <Loader2 className=" h-4 w-4 animate-spin" /> : <RotateCw className=" h-4 w-4" />}
-                  Sync Data
-                </Button>
-
-                <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
-                  <h4 className="text-sm font-semibold mb-3">Auto-Sync Settings</h4>
-                  <div className="grid gap-2">
-                    <Label htmlFor="sync-interval">Sync Frequency</Label>
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <Button size="sm" onClick={() => handleSheetSync(false)} disabled={isSyncing} className="rounded-md">
+                    {isSyncing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCw className="h-3.5 w-3.5" />}
+                    Sync Data
+                  </Button>
+                  <div className="w-48">
                     <Select
                       value={syncConfig.interval.toString()}
-                      onValueChange={(val: string) => setSyncConfig(prev => ({ ...prev, interval: parseInt(val) }))}
+                      onValueChange={(val: string) => setSyncConfig((prev) => ({ ...prev, interval: parseInt(val, 10) }))}
                     >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select frequency" />
+                      <SelectTrigger aria-label="Auto-sync frequency">
+                        <SelectValue placeholder="Sync frequency" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="0">Manual (No Auto-Sync)</SelectItem>
+                        <SelectItem value="0">Manual Sync</SelectItem>
                         <SelectItem value="2">Every 2 Minutes</SelectItem>
                         <SelectItem value="5">Every 5 Minutes</SelectItem>
                         <SelectItem value="60">Every 1 Hour</SelectItem>
                         <SelectItem value="360">Every 6 Hours</SelectItem>
                         <SelectItem value="720">Every 12 Hours</SelectItem>
-                        <SelectItem value="1440">Daily (Every 24 Hours)</SelectItem>
+                        <SelectItem value="1440">Daily (24 Hours)</SelectItem>
                       </SelectContent>
                     </Select>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {syncConfig.interval > 0
-                        ? `Data will automatically sync every ${syncConfig.interval < 60 ? `${syncConfig.interval} minutes` : `${syncConfig.interval / 60} hours`} while this page is open.`
-                        : "Data will only sync when you click the button above."}
-                    </p>
                   </div>
-                  {syncConfig.lastSynced && (
-                    <div className="mt-2 text-xs text-slate-500 flex items-center gap-1">
-                      <History className="h-3 w-3" />
-                      Last Synced: {new Date(syncConfig.lastSynced).toLocaleString()}
-                    </div>
-                  )}
                 </div>
+                {syncConfig.lastSynced && (
+                  <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                    <History className="h-3.5 w-3.5" />
+                    Last synced: {formatUploadDateSafe(syncConfig.lastSynced)}
+                  </p>
+                )}
               </div>
             )}
           </CardContent>
         </Card>
 
-        <Card className="rounded-lg border-border/70">
-          <CardHeader>
-            <CardTitle className="text-base">Schema &amp; Supported Column Aliases</CardTitle>
+        {/* Upload History Card */}
+        <Card className="rounded-lg border-border/70 md:col-span-2">
+          <CardHeader className="pb-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              History
+            </p>
+            <CardTitle className="text-base">Upload History</CardTitle>
             <CardDescription>
-              Automatic column mapping supports Shopify, WooCommerce, Amazon, and custom CSV exports.
+              Switch back to or remove any of your recently imported datasets.
             </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5 text-sm">
-            <div className="space-y-2.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Required Columns
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div className="rounded-md border border-border/60 bg-muted/25 p-3 space-y-1">
-                  <code className="font-mono text-xs font-semibold text-primary">date</code>
-                  <p className="text-xs text-muted-foreground">Aliases: order_date, timestamp, created_at</p>
-                </div>
-                <div className="rounded-md border border-border/60 bg-muted/25 p-3 space-y-1">
-                  <code className="font-mono text-xs font-semibold text-primary">sales</code>
-                  <p className="text-xs text-muted-foreground">Aliases: qty, units_sold, quantity</p>
-                </div>
-                <div className="rounded-md border border-border/60 bg-muted/25 p-3 space-y-1">
-                  <code className="font-mono text-xs font-semibold text-primary">product_id</code>
-                  <p className="text-xs text-muted-foreground">Aliases: sku, item_id, product_sku</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Revenue &amp; Segmentation
-                </h3>
-                <ul className="space-y-1.5 text-xs text-muted-foreground">
-                  <li><code className="font-mono px-1.5 py-0.5 bg-muted rounded text-foreground">revenue</code> / amount / total_sales</li>
-                  <li><code className="font-mono px-1.5 py-0.5 bg-muted rounded text-foreground">unit_cost</code> &amp; <code className="font-mono px-1.5 py-0.5 bg-muted rounded text-foreground">unit_price</code></li>
-                  <li><code className="font-mono px-1.5 py-0.5 bg-muted rounded text-foreground">product_category</code> &amp; <code className="font-mono px-1.5 py-0.5 bg-muted rounded text-foreground">region</code></li>
-                  <li><code className="font-mono px-1.5 py-0.5 bg-muted rounded text-foreground">customer_id</code> &amp; <code className="font-mono px-1.5 py-0.5 bg-muted rounded text-foreground">payment_method</code></li>
-                </ul>
-              </div>
-              <div className="space-y-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Inventory &amp; Promotions
-                </h3>
-                <ul className="space-y-1.5 text-xs text-muted-foreground">
-                  <li><code className="font-mono px-1.5 py-0.5 bg-muted rounded text-foreground">stock_level</code> — current units on hand</li>
-                  <li><code className="font-mono px-1.5 py-0.5 bg-muted rounded text-foreground">reorder_point</code> — low-stock threshold</li>
-                  <li><code className="font-mono px-1.5 py-0.5 bg-muted rounded text-foreground">promotion_id</code> — campaign tag for lift tracking</li>
-                </ul>
-              </div>
-            </div>
-
-            <div className="rounded-md border border-border/60 bg-muted/20 p-3 text-xs text-muted-foreground">
-              Currency symbols (<code className="font-mono">$</code>, <code className="font-mono">₹</code>, <code className="font-mono">€</code>, <code className="font-mono">£</code>), thousand separators, and ISO/DD-MM-YYYY/MM-DD-YYYY dates are normalized automatically on import.
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-lg border-border/70">
-          <CardHeader>
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-muted/40 text-muted-foreground">
-                <History className="h-4 w-4" />
-              </div>
-              <div>
-                <CardTitle className="text-base">Upload History</CardTitle>
-                <CardDescription>
-                  Switch back to any of your recently imported datasets.
-                </CardDescription>
-              </div>
-            </div>
           </CardHeader>
           <CardContent>
             {currentHistory.length > 0 ? (
-              <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {currentHistory.map((item, index) => (
-                  <div key={index} className="flex items-center justify-between p-2 rounded-md border bg-muted/50">
-                    <div className="flex flex-col">
-                      <span className="font-semibold text-sm">{item.fileName}</span>
-                      <span className="text-xs text-muted-foreground">
-                        Uploaded on {format(new Date(item.uploadDate), 'MMM d, yyyy, p')} | {item.recordCount} records
-                      </span>
+                  <div
+                    key={`${item.fileName}-${item.uploadDate}-${index}`}
+                    className="flex items-center justify-between gap-3 p-3 rounded-md border border-border/70 bg-muted/30"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-sm truncate">{item.fileName}</p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {formatUploadDateSafe(item.uploadDate)} · {item.recordCount.toLocaleString()} records
+                      </p>
                     </div>
-                    <Button size="sm" variant="outline" onClick={() => handleReloadHistory(item)}>
-                      <RotateCw className=" h-4 w-4" />
-                      Reload
-                    </Button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleReloadHistory(item)}
+                        className="rounded-md"
+                      >
+                        <RotateCw className="h-3.5 w-3.5" />
+                        Reload
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Remove ${item.fileName}`}
+                        onClick={() => handleDeleteHistoryItem(index)}
+                        className="rounded-md text-muted-foreground hover:text-destructive px-2"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground text-center py-8">No upload history yet.</p>
+              <p className="text-sm text-muted-foreground text-center py-6">
+                No upload history yet.
+              </p>
             )}
+          </CardContent>
+        </Card>
+
+        {/* Complete Schema & Column Aliases Card */}
+        <Card className="rounded-lg border-border/70 md:col-span-2">
+          <CardHeader className="pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Schema
+                </p>
+                <CardTitle className="text-base">
+                  Supported Columns &amp; Aliases ({SCHEMA_FIELDS.length} fields)
+                </CardTitle>
+                <CardDescription>
+                  Automatic mapping handles Shopify, WooCommerce, Amazon, and custom CSV exports.
+                </CardDescription>
+              </div>
+              <div className="relative w-full sm:w-64">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={schemaQuery}
+                  onChange={(e) => setSchemaQuery(e.target.value)}
+                  placeholder="Filter columns or aliases..."
+                  className="h-8 pl-8 text-xs rounded-md"
+                />
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-5 text-sm">
+            {filteredSchemaFields.length === 0 ? (
+              <p className="py-6 text-center text-xs text-muted-foreground">
+                No schema fields or aliases match &quot;{schemaQuery}&quot;.
+              </p>
+            ) : (
+              SCHEMA_GROUPS.map((group) => {
+                const items = filteredSchemaFields.filter((f) => f.group === group);
+                if (items.length === 0) return null;
+                return (
+                  <div key={group} className="space-y-2.5">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      {group}
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {items.map((item) => (
+                        <div
+                          key={item.field}
+                          className="rounded-md border border-border/60 bg-muted/25 p-3 space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <code className="font-mono text-xs font-semibold text-primary">
+                              {item.field}
+                            </code>
+                            {item.group === 'Required' && (
+                              <Badge variant="outline" className="rounded-full text-[10px] px-1.5 py-0">
+                                Required
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-xs text-muted-foreground leading-relaxed">
+                            {item.description}
+                          </p>
+                          {item.aliases.length > 0 && (
+                            <p className="text-[11px] text-muted-foreground/90">
+                              Aliases:{' '}
+                              <span className="font-mono text-foreground/80">
+                                {item.aliases.join(', ')}
+                              </span>
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+
+            <div className="rounded-md border border-border/60 bg-muted/20 p-3 text-xs text-muted-foreground">
+              Currency symbols (<code className="font-mono">$</code>, <code className="font-mono">₹</code>, <code className="font-mono">€</code>, <code className="font-mono">£</code>, <code className="font-mono">¥</code>), thousand separators, and ISO / DD-MM-YYYY / MM-DD-YYYY dates are normalized automatically on import.
+            </div>
           </CardContent>
         </Card>
       </div>
     </div>
   );
 }
-
