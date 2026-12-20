@@ -443,7 +443,7 @@ export default function ComparisonPage() {
                 <Card className="col-span-1 lg:col-span-1">
                     <CardHeader>
                         <CardTitle>Total Revenue</CardTitle>
-                        <CardDescription>Period A vs Period B</CardDescription>
+                        <CardDescription>Period A vs {comparisonMode === 'internal' ? 'Period B' : externalName}</CardDescription>
                     </CardHeader>
                     <CardContent className="h-[350px]">
                         <ResponsiveContainer width="100%" height="100%">
@@ -454,7 +454,7 @@ export default function ComparisonPage() {
                                 <Tooltip shared={false} cursor={{ fill: 'transparent' }} formatter={(value) => formatCurrency(Number(value ?? 0), { maximumFractionDigits: 0 })} />
                                 <Legend />
                                 <Bar dataKey="A" name="Period A" fill="#2563eb" radius={[4, 4, 0, 0]} barSize={60} />
-                                <Bar dataKey="B" name="Period B" fill="#94a3b8" radius={[4, 4, 0, 0]} barSize={60} />
+                                <Bar dataKey="B" name={comparisonMode === 'internal' ? 'Period B' : externalName} fill="#94a3b8" radius={[4, 4, 0, 0]} barSize={60} />
                             </BarChart>
                         </ResponsiveContainer>
                     </CardContent>
@@ -464,7 +464,7 @@ export default function ComparisonPage() {
                 <Card className="col-span-1 lg:col-span-1">
                     <CardHeader>
                         <CardTitle>Sales Volume (Units)</CardTitle>
-                        <CardDescription>Period A vs Period B</CardDescription>
+                        <CardDescription>Period A vs {comparisonMode === 'internal' ? 'Period B' : externalName}</CardDescription>
                     </CardHeader>
                     <CardContent className="h-[350px]">
                         <ResponsiveContainer width="100%" height="100%">
@@ -475,7 +475,7 @@ export default function ComparisonPage() {
                                 <Tooltip shared={false} cursor={{ fill: 'transparent' }} />
                                 <Legend />
                                 <Bar dataKey="A" name="Period A" fill="#16a34a" radius={[4, 4, 0, 0]} barSize={60} />
-                                <Bar dataKey="B" name="Period B" fill="#94a3b8" radius={[4, 4, 0, 0]} barSize={60} />
+                                <Bar dataKey="B" name={comparisonMode === 'internal' ? 'Period B' : externalName} fill="#94a3b8" radius={[4, 4, 0, 0]} barSize={60} />
                             </BarChart>
                         </ResponsiveContainer>
                     </CardContent>
