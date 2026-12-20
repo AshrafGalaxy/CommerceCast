@@ -2,7 +2,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Bot, Loader2 } from 'lucide-react';
+import { Compass, Loader2, WandSparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -113,8 +113,10 @@ export function AIInsights({ dashboardData }: AIInsightsProps) {
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" className="rounded-md">
-          <Bot className="h-4 w-4" />
+        <Button size="sm" className="rounded-md gap-2">
+          <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-primary-foreground/15 ring-1 ring-primary-foreground/20">
+            <WandSparkles className="h-3 w-3" />
+          </span>
           Generate AI Insights
         </Button>
       </DialogTrigger>
@@ -130,8 +132,10 @@ export function AIInsights({ dashboardData }: AIInsightsProps) {
           <div className="py-4">
             {!insights && !isLoading && !error && (
               <div className="text-center p-8">
-                <Button onClick={handleGenerateInsights}>
-                  <Bot className=" h-4 w-4" />
+                <Button onClick={handleGenerateInsights} className="rounded-md gap-2">
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-primary-foreground/15 ring-1 ring-primary-foreground/20">
+                    <WandSparkles className="h-3 w-3" />
+                  </span>
                   Analyze My Data
                 </Button>
               </div>
@@ -151,14 +155,14 @@ export function AIInsights({ dashboardData }: AIInsightsProps) {
             {insights && (
               <div className="space-y-6">
                   <Alert>
-                      <Bot className="h-4 w-4"/>
+                      <WandSparkles className="h-4 w-4 text-primary"/>
                       <AlertTitle>Summary</AlertTitle>
                       <AlertDescription>
                            <Markdown content={insights.summary} />
                       </AlertDescription>
                   </Alert>
                   <Alert>
-                      <Bot className="h-4 w-4"/>
+                      <Compass className="h-4 w-4 text-primary"/>
                       <AlertTitle>Actionable Advice</AlertTitle>
                       <AlertDescription>
                            <Markdown content={insights.actionableAdvice} />
