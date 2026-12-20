@@ -1,11 +1,16 @@
 'use client';
 
-import { useEffect, useState, useRef, Suspense } from 'react';
+import { useEffect, useState, useRef, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useUser, useAuth, useFirestore } from '@/firebase';
-import { updateProfile } from 'firebase/auth';
+import {
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  updateProfile,
+} from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -23,6 +28,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import {
   Select,
@@ -31,9 +37,91 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Building2, Check, Loader2, Pencil, RotateCcw, Upload, User as UserIcon } from 'lucide-react';
+import {
+  Check,
+  CheckCircle2,
+  KeyRound,
+  Loader2,
+  MailCheck,
+  Pencil,
+  RotateCcw,
+  ShieldCheck,
+  Upload,
+} from 'lucide-react';
 import { PRESET_AVATARS, getDefaultAvatarUrl } from '@/lib/avatars';
+import { getFirebaseAuthErrorMessage } from '@/lib/firebase-auth-errors';
 import { cn } from '@/lib/utils';
+
+type ProfileFormState = {
+  displayName: string;
+  jobTitle: string;
+  phone: string;
+  timezone: string;
+  bio: string;
+  companyName: string;
+  companyWebsite: string;
+  industry: string;
+  teamSize: string;
+  salesChannel: string;
+  billingEmail: string;
+  country: string;
+  cityAddress: string;
+  vatGst: string;
+};
+
+const COMMON_TIMEZONES = [
+  'UTC',
+  'America/New_York',
+  'America/Chicago',
+  'America/Denver',
+  'America/Los_Angeles',
+  'Europe/London',
+  'Europe/Berlin',
+  'Europe/Paris',
+  'Asia/Dubai',
+  'Asia/Kolkata',
+  'Asia/Singapore',
+  'Asia/Tokyo',
+  'Australia/Sydney',
+];
+
+function getDetectedTimezone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
+
+function createEmptyProfileState(): ProfileFormState {
+  return {
+    displayName: '',
+    jobTitle: '',
+    phone: '',
+    timezone: getDetectedTimezone(),
+    bio: '',
+    companyName: '',
+    companyWebsite: '',
+    industry: '',
+    teamSize: '',
+    salesChannel: '',
+    billingEmail: '',
+    country: '',
+    cityAddress: '',
+    vatGst: '',
+  };
+}
+
+function formatAccountDate(dateStr?: string | null): string {
+  if (!dateStr) return 'Unavailable';
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return 'Unavailable';
+  return parsed.toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+}
 
 function ProfileContent() {
   const { toast } = useToast();
@@ -43,23 +131,33 @@ function ProfileContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const [displayName, setDisplayName] = useState('');
+  const [form, setForm] = useState<ProfileFormState>(createEmptyProfileState);
+  const [savedSnapshot, setSavedSnapshot] = useState<ProfileFormState>(createEmptyProfileState);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [companyName, setCompanyName] = useState('');
-  const [companyWebsite, setCompanyWebsite] = useState('');
-  const [industry, setIndustry] = useState('');
-  const [country, setCountry] = useState('');
-  const [vatGst, setVatGst] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
+  const [isSendingVerification, setIsSendingVerification] = useState(false);
+  const [isSendingReset, setIsSendingReset] = useState(false);
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
+
+  const timezoneOptions = useMemo(() => {
+    const detected = getDetectedTimezone();
+    const list = new Set(COMMON_TIMEZONES);
+    if (detected) list.add(detected);
+    if (form.timezone) list.add(form.timezone);
+    return Array.from(list);
+  }, [form.timezone]);
 
   useEffect(() => {
     let active = true;
     const syncId = window.setTimeout(() => {
       if (!active) return;
       if (user) {
-        setDisplayName(user.displayName || '');
+        const nextState: ProfileFormState = {
+          ...createEmptyProfileState(),
+          displayName: user.displayName || '',
+        };
+
         const savedAvatar =
           typeof window !== 'undefined'
             ? window.localStorage.getItem(`commercecast_avatar_${user.uid}`)
@@ -71,35 +169,64 @@ function ProfileContent() {
           if (raw) {
             try {
               const parsed = JSON.parse(raw);
-              setCompanyName(parsed.companyName || '');
-              setCompanyWebsite(parsed.companyWebsite || '');
-              setIndustry(parsed.industry || '');
-              setCountry(parsed.country || '');
-              setVatGst(parsed.vatGst || '');
+              nextState.jobTitle = parsed.jobTitle || '';
+              nextState.phone = parsed.phone || '';
+              nextState.timezone = parsed.timezone || nextState.timezone;
+              nextState.bio = parsed.bio || '';
+              nextState.companyName = parsed.companyName || '';
+              nextState.companyWebsite = parsed.companyWebsite || '';
+              nextState.industry = parsed.industry || '';
+              nextState.teamSize = parsed.teamSize || '';
+              nextState.salesChannel = parsed.salesChannel || '';
+              nextState.billingEmail = parsed.billingEmail || '';
+              nextState.country = parsed.country || '';
+              nextState.cityAddress = parsed.cityAddress || '';
+              nextState.vatGst = parsed.vatGst || '';
             } catch {
               // ignore malformed saved profile
             }
           }
         }
+
+        setForm(nextState);
+        setSavedSnapshot(nextState);
+
         const isOnline = typeof navigator === 'undefined' || navigator.onLine;
         if (firestore && isOnline) {
           getDoc(doc(firestore, 'users', user.uid))
             .then((snap) => {
               if (!active || !snap.exists()) return;
               const data = snap.data();
-              if (data.displayName) setDisplayName(String(data.displayName));
-              if (data.companyName) setCompanyName(String(data.companyName));
-              if (data.companyWebsite) setCompanyWebsite(String(data.companyWebsite));
-              if (data.industry) setIndustry(String(data.industry));
-              if (data.country) setCountry(String(data.country));
-              if (data.vatGst) setVatGst(String(data.vatGst));
+              const merged: ProfileFormState = {
+                displayName: data.displayName ? String(data.displayName) : nextState.displayName,
+                jobTitle: data.jobTitle ? String(data.jobTitle) : nextState.jobTitle,
+                phone: data.phone ? String(data.phone) : nextState.phone,
+                timezone: data.timezone ? String(data.timezone) : nextState.timezone,
+                bio: data.bio ? String(data.bio) : nextState.bio,
+                companyName: data.companyName ? String(data.companyName) : nextState.companyName,
+                companyWebsite: data.companyWebsite ? String(data.companyWebsite) : nextState.companyWebsite,
+                industry: data.industry ? String(data.industry) : nextState.industry,
+                teamSize: data.teamSize ? String(data.teamSize) : nextState.teamSize,
+                salesChannel: data.salesChannel ? String(data.salesChannel) : nextState.salesChannel,
+                billingEmail: data.billingEmail ? String(data.billingEmail) : nextState.billingEmail,
+                country: data.country ? String(data.country) : nextState.country,
+                cityAddress: data.cityAddress ? String(data.cityAddress) : nextState.cityAddress,
+                vatGst: data.vatGst ? String(data.vatGst) : nextState.vatGst,
+              };
+              setForm(merged);
+              setSavedSnapshot(merged);
+              if (!savedAvatar && data.avatarUrl) {
+                setAvatarUrl(String(data.avatarUrl));
+              }
             })
             .catch(() => {
               // Firestore rules/network fallback: localStorage state remains active
             });
         }
       } else if (!isUserLoading) {
-        setDisplayName('');
+        const empty = createEmptyProfileState();
+        setForm(empty);
+        setSavedSnapshot(empty);
         setAvatarUrl(null);
       }
     }, 0);
@@ -110,12 +237,42 @@ function ProfileContent() {
     };
   }, [user, isUserLoading, firestore]);
 
-  const applyAvatar = (dataUrl: string, description: string) => {
+  const isDirty = useMemo(
+    () => JSON.stringify(form) !== JSON.stringify(savedSnapshot),
+    [form, savedSnapshot]
+  );
+
+  const updateField = <K extends keyof ProfileFormState>(key: K, value: ProfileFormState[K]) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const applyAvatar = async (nextUrl: string, description: string) => {
     if (!user) return;
-    setAvatarUrl(dataUrl);
-    window.localStorage.setItem(`commercecast_avatar_${user.uid}`, dataUrl);
-    window.dispatchEvent(new Event('commercecast:profile-updated'));
+    setAvatarUrl(nextUrl);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(`commercecast_avatar_${user.uid}`, nextUrl);
+      window.dispatchEvent(new Event('commercecast:profile-updated'));
+    }
     setIsAvatarModalOpen(false);
+
+    // Sync hosted URLs (like DiceBear presets) to Firebase Auth + Firestore; keep large base64 uploads local
+    const isRemoteUrl = nextUrl.startsWith('https://');
+    if (isRemoteUrl && auth?.currentUser) {
+      updateProfile(auth.currentUser, { photoURL: nextUrl }).catch(() => {
+        // Non-blocking sync
+      });
+    }
+    const isOnline = typeof navigator === 'undefined' || navigator.onLine;
+    if (isRemoteUrl && firestore && isOnline) {
+      setDoc(
+        doc(firestore, 'users', user.uid),
+        { avatarUrl: nextUrl, updatedAt: serverTimestamp() },
+        { merge: true }
+      ).catch(() => {
+        // Ignore offline/rules fallback
+      });
+    }
+
     toast({
       title: 'Avatar Updated',
       description,
@@ -140,7 +297,7 @@ function ProfileContent() {
         const sy = (img.height - minSide) / 2;
         ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
         const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-        applyAvatar(dataUrl, 'Your profile picture has been updated.');
+        void applyAvatar(dataUrl, 'Your profile picture has been updated.');
       };
       img.src = reader.result as string;
     };
@@ -158,23 +315,55 @@ function ProfileContent() {
       return;
     }
 
+    const trimmedWebsite = form.companyWebsite.trim();
+    if (trimmedWebsite && !/^https?:\/\/.+/i.test(trimmedWebsite)) {
+      toast({
+        variant: 'destructive',
+        title: 'Invalid Website URL',
+        description: 'Please include http:// or https:// in your company website.',
+      });
+      return;
+    }
+
+    const trimmedBillingEmail = form.billingEmail.trim();
+    if (trimmedBillingEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedBillingEmail)) {
+      toast({
+        variant: 'destructive',
+        title: 'Invalid Billing Email',
+        description: 'Please enter a valid billing or support email address.',
+      });
+      return;
+    }
+
     setIsUpdating(true);
     try {
+      const cleaned: ProfileFormState = {
+        displayName: form.displayName.trim(),
+        jobTitle: form.jobTitle.trim(),
+        phone: form.phone.trim(),
+        timezone: form.timezone,
+        bio: form.bio.trim(),
+        companyName: form.companyName.trim(),
+        companyWebsite: trimmedWebsite,
+        industry: form.industry,
+        teamSize: form.teamSize,
+        salesChannel: form.salesChannel,
+        billingEmail: trimmedBillingEmail,
+        country: form.country.trim(),
+        cityAddress: form.cityAddress.trim(),
+        vatGst: form.vatGst.trim(),
+      };
+
       await updateProfile(auth.currentUser, {
-        displayName: displayName.trim(),
+        displayName: cleaned.displayName,
       });
 
       if (typeof window !== 'undefined') {
-        const payload = {
-          companyName: companyName.trim(),
-          companyWebsite: companyWebsite.trim(),
-          industry,
-          country: country.trim(),
-          vatGst: vatGst.trim(),
-        };
-        window.localStorage.setItem(`commercecast_profile_${user.uid}`, JSON.stringify(payload));
-        if (payload.companyName) {
-          window.localStorage.setItem('companyName', payload.companyName);
+        const { displayName: _dn, ...profilePayload } = cleaned;
+        void _dn;
+        window.localStorage.setItem(`commercecast_profile_${user.uid}`, JSON.stringify(profilePayload));
+        if (cleaned.companyName) {
+          window.localStorage.setItem('companyName', cleaned.companyName);
         }
         window.dispatchEvent(new Event('commercecast:profile-updated'));
 
@@ -184,8 +373,7 @@ function ProfileContent() {
             doc(firestore, 'users', user.uid),
             {
               uid: user.uid,
-              displayName: displayName.trim(),
-              ...payload,
+              ...cleaned,
               updatedAt: serverTimestamp(),
             },
             { merge: true }
@@ -194,6 +382,9 @@ function ProfileContent() {
           });
         }
       }
+
+      setForm(cleaned);
+      setSavedSnapshot(cleaned);
 
       toast({
         title: 'Profile Updated',
@@ -221,10 +412,10 @@ function ProfileContent() {
     if (!user || !auth?.currentUser) return;
     setIsUpdating(true);
     try {
-      await updateProfile(auth.currentUser, { photoURL: '' });
+      const defaultAvatar = getDefaultAvatarUrl(user.uid || user.email);
+      await updateProfile(auth.currentUser, { photoURL: defaultAvatar });
       window.localStorage.removeItem(`commercecast_avatar_${user.uid}`);
-      const defaultPeep = getDefaultAvatarUrl(user.uid || user.email);
-      setAvatarUrl(defaultPeep);
+      setAvatarUrl(defaultAvatar);
       window.dispatchEvent(new Event('commercecast:profile-updated'));
       setIsAvatarModalOpen(false);
       toast({
@@ -243,9 +434,56 @@ function ProfileContent() {
     }
   };
 
+  const handleSendVerification = async () => {
+    if (!auth?.currentUser) return;
+    setIsSendingVerification(true);
+    try {
+      await sendEmailVerification(auth.currentUser);
+      toast({
+        title: 'Verification Email Sent',
+        description: `Check ${auth.currentUser.email} for your verification link.`,
+      });
+    } catch (error) {
+      const message = getFirebaseAuthErrorMessage(error, 'signin');
+      toast({
+        variant: 'destructive',
+        title: 'Could Not Send Verification',
+        description: message,
+      });
+    } finally {
+      setIsSendingVerification(false);
+    }
+  };
+
+  const handleSendPasswordReset = async () => {
+    if (!auth || !user?.email) return;
+    setIsSendingReset(true);
+    try {
+      await sendPasswordResetEmail(auth, user.email);
+      toast({
+        title: 'Password Reset Sent',
+        description: `We sent a reset link to ${user.email}.`,
+      });
+    } catch (error) {
+      const message = getFirebaseAuthErrorMessage(error, 'reset');
+      toast({
+        variant: 'destructive',
+        title: 'Reset Request Failed',
+        description: message,
+      });
+    } finally {
+      setIsSendingReset(false);
+    }
+  };
+
   const getAvatarFallback = (name: string | null | undefined) => {
     if (!name) return 'U';
-    return name.split(' ').map(n => n[0]).join('').toUpperCase();
+    return name
+      .split(' ')
+      .filter(Boolean)
+      .map((n) => n[0])
+      .join('')
+      .toUpperCase();
   };
 
   if (isUserLoading) {
@@ -257,177 +495,393 @@ function ProfileContent() {
   }
 
   const effectiveAvatar = avatarUrl || getDefaultAvatarUrl(user?.uid || user?.email);
+  const providerLabel =
+    user?.providerData?.some((p) => p.providerId === 'google.com')
+      ? 'Google Account'
+      : 'Email & Password';
 
   return (
-    <div className="max-w-4xl space-y-6">
-      <div className="flex flex-col gap-1">
-        <p className="text-sm text-muted-foreground">
-          Manage your profile portrait, contact details, and organization settings.
-        </p>
+    <div className="mx-auto max-w-6xl space-y-6">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Profile</h1>
+          <p className="text-sm text-muted-foreground">
+            Manage your portrait, role details, organization profile, and account security.
+          </p>
+        </div>
+        {isDirty && (
+          <Badge variant="outline" className="w-fit rounded-full border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400">
+            Unsaved changes
+          </Badge>
+        )}
       </div>
 
-      <form onSubmit={handleProfileUpdate} className="space-y-6">
-        {/* Identity & Avatar Card */}
-        <Card className="rounded-lg border-border/70">
-          <CardHeader className="pb-4">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary">
-                <UserIcon className="h-4 w-4" />
-              </div>
-              <div>
-                <CardTitle className="text-base">Personal Details</CardTitle>
-                <CardDescription>
-                  Your name, account email, and workspace avatar.
-                </CardDescription>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-lg border border-border/60 bg-muted/25 p-4">
-              <div className="flex items-center gap-4">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+        {/* Left Column: Portrait Summary & Account Security */}
+        <div className="space-y-6 lg:col-span-4">
+          <Card className="rounded-lg border-border/70">
+            <CardContent className="pt-6 space-y-5">
+              <div className="flex flex-col items-center text-center space-y-3">
                 <button
                   type="button"
                   onClick={() => setIsAvatarModalOpen(true)}
                   aria-label="Edit profile picture"
-                  className="group/avatar relative h-16 w-16 shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  className="group/avatar relative h-24 w-24 shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
-                  <Avatar className="h-16 w-16 border border-border/80 shadow-sm">
+                  <Avatar className="h-24 w-24 border border-border/80 shadow-sm">
                     <AvatarImage src={effectiveAvatar} alt="User Avatar" />
-                    <AvatarFallback>{getAvatarFallback(displayName)}</AvatarFallback>
+                    <AvatarFallback className="text-lg">{getAvatarFallback(form.displayName)}</AvatarFallback>
                   </Avatar>
                   <span className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-black/55 opacity-0 transition-opacity duration-150 group-hover/avatar:opacity-100">
-                    <Pencil className="h-4 w-4 text-white" />
+                    <Pencil className="h-5 w-5 text-white" />
                   </span>
                 </button>
-                <div className="space-y-0.5 min-w-0">
-                  <p className="text-sm font-semibold text-foreground truncate">
-                    {displayName || 'Workspace Owner'}
+
+                <div className="space-y-1 min-w-0 w-full">
+                  <p className="text-base font-semibold text-foreground truncate">
+                    {form.displayName || 'Workspace Owner'}
                   </p>
+                  {(form.jobTitle || form.companyName) && (
+                    <p className="text-xs font-medium text-muted-foreground truncate">
+                      {[form.jobTitle, form.companyName].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
                   <p className="text-xs text-muted-foreground truncate">
                     {user?.email || 'Not signed in'}
                   </p>
-                  <p className="text-[11px] text-muted-foreground/80">
-                    Hover or click portrait to customize
-                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  {user?.emailVerified ? (
+                    <Badge variant="outline" className="rounded-full border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                      <CheckCircle2 className="mr-1 h-3 w-3" />
+                      Email Verified
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline" className="rounded-full border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                      Unverified Email
+                    </Badge>
+                  )}
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-col gap-2 pt-3 border-t border-border/50">
                 <Button
                   variant="outline"
                   size="sm"
                   type="button"
                   onClick={() => setIsAvatarModalOpen(true)}
                   disabled={isUpdating}
+                  className="w-full rounded-md"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                   Change Avatar
                 </Button>
+                {user && !user.emailVerified && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    onClick={handleSendVerification}
+                    disabled={isSendingVerification}
+                    className="w-full rounded-md"
+                  >
+                    {isSendingVerification ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <MailCheck className="h-3.5 w-3.5" />
+                    )}
+                    Resend Verification Email
+                  </Button>
+                )}
               </div>
-            </div>
+            </CardContent>
+          </Card>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-border/50">
-              <div className="space-y-2">
-                <Label htmlFor="name">Full Name</Label>
-                <Input
-                  id="name"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Your Name"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="email">Account Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  value={user?.email || ''}
-                  disabled
-                  className="bg-muted/40 text-muted-foreground"
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+          <Card className="rounded-lg border-border/70">
+            <CardHeader className="pb-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Security
+              </p>
+              <CardTitle className="text-base">Account Metadata</CardTitle>
+              <CardDescription>
+                Sign-in method and quick credential recovery.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <dl className="space-y-2.5 text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-muted-foreground">Sign-in Method</dt>
+                  <dd className="font-medium text-foreground flex items-center gap-1.5">
+                    <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+                    {providerLabel}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-muted-foreground">Member Since</dt>
+                  <dd className="font-medium text-foreground">
+                    {formatAccountDate(user?.metadata?.creationTime)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-muted-foreground">Last Sign-In</dt>
+                  <dd className="font-medium text-foreground">
+                    {formatAccountDate(user?.metadata?.lastSignInTime)}
+                  </dd>
+                </div>
+              </dl>
 
-        {/* Organization Card */}
-        <Card className="rounded-lg border-border/70">
-          <CardHeader className="pb-4">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary">
-                <Building2 className="h-4 w-4" />
+              <div className="pt-3 border-t border-border/50">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleSendPasswordReset}
+                  disabled={isSendingReset || !user?.email}
+                  className="w-full rounded-md"
+                >
+                  {isSendingReset ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <KeyRound className="h-3.5 w-3.5" />
+                  )}
+                  Send Password Reset Email
+                </Button>
               </div>
-              <div>
-                <CardTitle className="text-base">Organization &amp; Billing</CardTitle>
-                <CardDescription>
-                  Used across executive reports, workspace headers, and tax summaries.
-                </CardDescription>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="company-name">Company Name</Label>
-                <Input
-                  id="company-name"
-                  value={companyName}
-                  onChange={(e) => setCompanyName(e.target.value)}
-                  placeholder="e.g., Acme Innovations"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="company-website">Company Website</Label>
-                <Input
-                  id="company-website"
-                  value={companyWebsite}
-                  onChange={(e) => setCompanyWebsite(e.target.value)}
-                  placeholder="e.g., https://acme.com"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="business-industry">Business Industry</Label>
-                <Select value={industry} onValueChange={setIndustry}>
-                  <SelectTrigger id="business-industry">
-                    <SelectValue placeholder="Select an industry" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ecommerce">E-commerce</SelectItem>
-                    <SelectItem value="retail">Retail</SelectItem>
-                    <SelectItem value="manufacturing">Manufacturing</SelectItem>
-                    <SelectItem value="other">Other</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="country">Country</Label>
-                <Input
-                  id="country"
-                  value={country}
-                  onChange={(e) => setCountry(e.target.value)}
-                  placeholder="e.g., India"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="vat-gst">VAT / GST Number</Label>
-                <Input
-                  id="vat-gst"
-                  value={vatGst}
-                  onChange={(e) => setVatGst(e.target.value)}
-                  placeholder="e.g., 22AAAAA0000A1Z5"
-                />
-              </div>
-            </div>
+            </CardContent>
+          </Card>
+        </div>
 
-            <div className="flex items-center justify-end pt-4 border-t border-border/50">
-              <Button type="submit" disabled={isUpdating}>
-                {isUpdating && <Loader2 className="h-4 w-4 animate-spin" />}
-                Save Profile
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </form>
+        {/* Right Column: Personal Details & Organization Forms */}
+        <form onSubmit={handleProfileUpdate} className="space-y-6 lg:col-span-8">
+          <Card className="rounded-lg border-border/70">
+            <CardHeader className="pb-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Account
+              </p>
+              <CardTitle className="text-base">Personal Details</CardTitle>
+              <CardDescription>
+                Your name, role, contact info, and preferred timezone.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="name">Full Name</Label>
+                  <Input
+                    id="name"
+                    value={form.displayName}
+                    onChange={(e) => updateField('displayName', e.target.value)}
+                    placeholder="Your Name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="email">Account Email</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    value={user?.email || ''}
+                    disabled
+                    className="bg-muted/40 text-muted-foreground"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="job-title">Job Title / Role</Label>
+                  <Input
+                    id="job-title"
+                    value={form.jobTitle}
+                    onChange={(e) => updateField('jobTitle', e.target.value)}
+                    placeholder="e.g., Founder, Operations Lead"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="phone">Phone Number</Label>
+                  <Input
+                    id="phone"
+                    type="tel"
+                    value={form.phone}
+                    onChange={(e) => updateField('phone', e.target.value)}
+                    placeholder="e.g., +91 98765 43210"
+                  />
+                </div>
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="timezone">Timezone</Label>
+                  <Select
+                    value={form.timezone}
+                    onValueChange={(value) => updateField('timezone', value)}
+                  >
+                    <SelectTrigger id="timezone">
+                      <SelectValue placeholder="Select timezone" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {timezoneOptions.map((tz) => (
+                        <SelectItem key={tz} value={tz}>
+                          {tz}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="bio">Bio / Workspace Role Note</Label>
+                <Textarea
+                  id="bio"
+                  value={form.bio}
+                  onChange={(e) => updateField('bio', e.target.value)}
+                  placeholder="Briefly describe your role or forecasting focus..."
+                  className="min-h-[84px] resize-y"
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-lg border-border/70">
+            <CardHeader className="pb-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Workspace
+              </p>
+              <CardTitle className="text-base">Organization &amp; Billing</CardTitle>
+              <CardDescription>
+                Used across executive reports, workspace headers, and tax summaries.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="company-name">Company Name</Label>
+                  <Input
+                    id="company-name"
+                    value={form.companyName}
+                    onChange={(e) => updateField('companyName', e.target.value)}
+                    placeholder="e.g., Acme Innovations"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="company-website">Company Website</Label>
+                  <Input
+                    id="company-website"
+                    value={form.companyWebsite}
+                    onChange={(e) => updateField('companyWebsite', e.target.value)}
+                    placeholder="https://acme.com"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="business-industry">Business Industry</Label>
+                  <Select
+                    value={form.industry}
+                    onValueChange={(value) => updateField('industry', value)}
+                  >
+                    <SelectTrigger id="business-industry">
+                      <SelectValue placeholder="Select an industry" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ecommerce">E-commerce</SelectItem>
+                      <SelectItem value="retail">Retail</SelectItem>
+                      <SelectItem value="wholesale">Wholesale</SelectItem>
+                      <SelectItem value="manufacturing">Manufacturing</SelectItem>
+                      <SelectItem value="saas">SaaS / Digital</SelectItem>
+                      <SelectItem value="other">Other</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="team-size">Team Size</Label>
+                  <Select
+                    value={form.teamSize}
+                    onValueChange={(value) => updateField('teamSize', value)}
+                  >
+                    <SelectTrigger id="team-size">
+                      <SelectValue placeholder="Select team size" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="1-5">1 - 5 people</SelectItem>
+                      <SelectItem value="6-20">6 - 20 people</SelectItem>
+                      <SelectItem value="21-50">21 - 50 people</SelectItem>
+                      <SelectItem value="51-200">51 - 200 people</SelectItem>
+                      <SelectItem value="200+">200+ people</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="sales-channel">Primary Sales Channel</Label>
+                  <Select
+                    value={form.salesChannel}
+                    onValueChange={(value) => updateField('salesChannel', value)}
+                  >
+                    <SelectTrigger id="sales-channel">
+                      <SelectValue placeholder="Select primary channel" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="shopify">Shopify</SelectItem>
+                      <SelectItem value="amazon">Amazon</SelectItem>
+                      <SelectItem value="woocommerce">WooCommerce</SelectItem>
+                      <SelectItem value="omnichannel">Omnichannel</SelectItem>
+                      <SelectItem value="other">Other</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="billing-email">Billing / Support Email</Label>
+                  <Input
+                    id="billing-email"
+                    type="email"
+                    value={form.billingEmail}
+                    onChange={(e) => updateField('billingEmail', e.target.value)}
+                    placeholder="billing@acme.com"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="country">Country</Label>
+                  <Input
+                    id="country"
+                    value={form.country}
+                    onChange={(e) => updateField('country', e.target.value)}
+                    placeholder="e.g., India"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="vat-gst">VAT / GST Number</Label>
+                  <Input
+                    id="vat-gst"
+                    value={form.vatGst}
+                    onChange={(e) => updateField('vatGst', e.target.value)}
+                    placeholder="e.g., 22AAAAA0000A1Z5"
+                  />
+                </div>
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="city-address">City / Business Address</Label>
+                  <Input
+                    id="city-address"
+                    value={form.cityAddress}
+                    onChange={(e) => updateField('cityAddress', e.target.value)}
+                    placeholder="e.g., Bengaluru, Karnataka"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-4 border-t border-border/50">
+                {isDirty && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setForm(savedSnapshot)}
+                    disabled={isUpdating}
+                    className="rounded-md"
+                  >
+                    Reset
+                  </Button>
+                )}
+                <Button type="submit" disabled={isUpdating} className="rounded-md">
+                  {isUpdating && <Loader2 className="h-4 w-4 animate-spin" />}
+                  Save Profile
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </form>
+      </div>
 
       {/* Avatar Picker Modal */}
       <Dialog open={isAvatarModalOpen} onOpenChange={setIsAvatarModalOpen}>
@@ -435,7 +889,7 @@ function ProfileContent() {
           <DialogHeader>
             <DialogTitle>Customize Profile Portrait</DialogTitle>
             <DialogDescription>
-              Upload your own photo or pick one of the workspace portraits below.
+              Upload your own photo or pick a Notionist portrait matching your workspace.
             </DialogDescription>
           </DialogHeader>
 
@@ -481,7 +935,7 @@ function ProfileContent() {
             <div className="flex flex-col sm:flex-row gap-2 pt-3 border-t border-border/60">
               <Button
                 type="button"
-                className="flex-1"
+                className="flex-1 rounded-md"
                 onClick={() => avatarInputRef.current?.click()}
                 disabled={isUpdating}
               >
@@ -493,6 +947,7 @@ function ProfileContent() {
                 variant="outline"
                 onClick={handleResetAvatar}
                 disabled={isUpdating}
+                className="rounded-md"
               >
                 <RotateCcw className="h-4 w-4" />
                 Reset Default
