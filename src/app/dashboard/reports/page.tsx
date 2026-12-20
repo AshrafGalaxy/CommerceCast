@@ -43,7 +43,10 @@ export default function ReportsPage() {
   // --- State ---
   const [reportTitle, setReportTitle] = useState('CommerceCast Executive Report');
   const [companyName, setCompanyName] = useState<string>('');
-  const [previewZoom, setPreviewZoom] = useState<'75' | '90' | '100'>('90');
+  const [previewZoom, setPreviewZoom] = useState<'fit' | '100' | '125'>('fit');
+  const [fitScale, setFitScale] = useState<number>(0.85);
+  const [templateHeight, setTemplateHeight] = useState<number>(1123);
+  const previewViewportRef = useRef<HTMLDivElement>(null);
   const [rangeState, setRangeState] = useState<{ datasetKey: string; range?: DateRange }>({
     datasetKey: '',
   });
@@ -75,6 +78,26 @@ export default function ReportsPage() {
 
   const [isGenerating, setIsGenerating] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const A4_WIDTH_PX = 794;
+    const updateDimensions = () => {
+      const vp = previewViewportRef.current;
+      if (vp) {
+        const available = Math.max(240, vp.clientWidth - 8);
+        setFitScale(Math.min(1, Number((available / A4_WIDTH_PX).toFixed(3))));
+      }
+      if (reportRef.current) {
+        setTemplateHeight(Math.max(1123, reportRef.current.scrollHeight));
+      }
+    };
+    updateDimensions();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(updateDimensions);
+    if (previewViewportRef.current) observer.observe(previewViewportRef.current);
+    if (reportRef.current) observer.observe(reportRef.current);
+    return () => observer.disconnect();
+  }, [sections, previewZoom]);
 
   const parsedSales = useMemo(
     () =>
@@ -424,51 +447,83 @@ export default function ReportsPage() {
           </Card>
         </div>
 
-        {/* Live Preview (Scaled Down) */}
-        <div className="lg:col-span-2 bg-muted/30 p-5 sm:p-6 rounded-lg overflow-auto max-h-[860px] border border-border/70">
+        {/* Live Preview (Auto-Fit & Zoomable) */}
+        <div className="lg:col-span-2 bg-muted/30 p-5 sm:p-6 rounded-lg border border-border/70 flex flex-col">
           <div className="mb-4 flex flex-wrap justify-between items-center gap-3">
             <div>
               <h3 className="text-sm font-semibold text-foreground">Live Preview (A4 Layout)</h3>
-              <p className="text-xs text-muted-foreground">Exact capture used for your exported PDF</p>
+              <p className="text-xs text-muted-foreground">
+                {previewZoom === 'fit'
+                  ? `Auto-fitted (${Math.round(fitScale * 100)}%) · exact capture used for PDF`
+                  : `Zoomed to ${previewZoom}% · scroll horizontally or vertically to inspect`}
+              </p>
             </div>
             <div className="flex items-center gap-1 rounded-md border border-border/70 bg-background p-0.5">
-              {(['75', '90', '100'] as const).map((z) => (
+              {([
+                { id: 'fit', label: 'Fit' },
+                { id: '100', label: '100%' },
+                { id: '125', label: '125%' },
+              ] as const).map((z) => (
                 <Button
-                  key={z}
+                  key={z.id}
                   type="button"
                   size="sm"
-                  variant={previewZoom === z ? 'default' : 'ghost'}
+                  variant={previewZoom === z.id ? 'default' : 'ghost'}
                   className="h-7 px-2.5 text-xs rounded-md"
-                  onClick={() => setPreviewZoom(z)}
+                  onClick={() => setPreviewZoom(z.id)}
                 >
-                  {z}%
+                  {z.label}
                 </Button>
               ))}
             </div>
           </div>
 
-          <div
-            className="origin-top-left transition-transform"
-            style={{
-              transform: `scale(${Number(previewZoom) / 100})`,
-              width: `${10000 / Number(previewZoom)}%`,
-            }}
-          >
-            <ReportTemplate
-              ref={reportRef}
-              data={reportData}
-              config={{
-                sections,
-                dateRange: {
-                  from: dateRange?.from ?? startOfMonth(new Date()),
-                  to: dateRange?.to ?? endOfMonth(new Date()),
-                },
-                title: reportTitle.trim() || 'CommerceCast Executive Report',
-                companyName: companyName || undefined,
-                currency,
-              }}
-            />
-          </div>
+          {(() => {
+            const activeScale = previewZoom === 'fit' ? fitScale : Number(previewZoom) / 100;
+            const scaledWidth = Math.round(794 * activeScale);
+            const scaledHeight = Math.round(templateHeight * activeScale);
+            return (
+              <div
+                ref={previewViewportRef}
+                className={
+                  previewZoom === 'fit'
+                    ? 'max-h-[820px] overflow-y-auto overflow-x-hidden flex justify-center'
+                    : 'max-h-[820px] overflow-y-auto overflow-x-auto'
+                }
+              >
+                <div
+                  className="shrink-0 overflow-hidden"
+                  style={{
+                    width: `${scaledWidth}px`,
+                    height: `${scaledHeight}px`,
+                  }}
+                >
+                  <div
+                    className="origin-top-left"
+                    style={{
+                      width: '210mm',
+                      transform: `scale(${activeScale})`,
+                    }}
+                  >
+                    <ReportTemplate
+                      ref={reportRef}
+                      data={reportData}
+                      config={{
+                        sections,
+                        dateRange: {
+                          from: dateRange?.from ?? startOfMonth(new Date()),
+                          to: dateRange?.to ?? endOfMonth(new Date()),
+                        },
+                        title: reportTitle.trim() || 'CommerceCast Executive Report',
+                        companyName: companyName || undefined,
+                        currency,
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
       )}
