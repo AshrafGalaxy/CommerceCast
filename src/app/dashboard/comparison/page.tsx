@@ -101,6 +101,23 @@ export default function ComparisonPage() {
     // --- State ---
     const [comparisonMode, setComparisonMode] = useState<'internal' | 'external'>('internal');
 
+    const [hoveredBarPos, setHoveredBarPos] = useState<{
+        chart: 'revenue' | 'volume';
+        x: number;
+        y: number;
+    } | null>(null);
+
+    const handleBarChartMouseMove = (
+        chart: 'revenue' | 'volume',
+        e: React.MouseEvent<HTMLDivElement>
+    ) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const relX = e.clientX - rect.left;
+        const relY = e.clientY - rect.top;
+        const x = relX + 230 > rect.width ? Math.max(8, relX - 224) : relX + 14;
+        const y = Math.max(8, Math.min(rect.height - 96, relY - 36));
+        setHoveredBarPos({ chart, x, y });
+    };
     // User-selected date ranges keyed to current dataset so new uploads auto-reset overrides
     const [selectionOverride, setSelectionOverride] = useState<{
         datasetKey: string;
@@ -915,13 +932,26 @@ export default function ComparisonPage() {
                             {periodARangeLabel} ({aDays}d) vs {comparisonMode === 'internal' ? `${periodBRangeLabel} (${bDays}d)` : `${externalName} (${bDays}d)`}
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="h-[320px]">
+                    <CardContent
+                        className="h-[320px]"
+                        onMouseMove={(e) => handleBarChartMouseMove('revenue', e)}
+                        onMouseLeave={() => setHoveredBarPos(null)}
+                    >
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={chartData.barData.length > 0 ? [chartData.barData[0]] : []} margin={{ top: 16, right: 20, left: 16, bottom: 8 }}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                                 <XAxis dataKey="name" tick={false} axisLine={false} tickLine={false} />
                                 <YAxis orientation="left" stroke="#2563eb" width={60} axisLine={false} tickLine={false} tickFormatter={(val) => new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: 'short' }).format(val)} />
-                                <Tooltip shared={false} cursor={{ fill: 'transparent' }} content={renderBarTooltip('Total Revenue', 'currency', '#2563eb')} />
+                                <Tooltip
+                                    shared={false}
+                                    cursor={{ fill: 'transparent' }}
+                                    position={
+                                        hoveredBarPos?.chart === 'revenue'
+                                            ? { x: hoveredBarPos.x, y: hoveredBarPos.y }
+                                            : undefined
+                                    }
+                                    content={renderBarTooltip('Total Revenue', 'currency', '#2563eb')}
+                                />
                                 <Legend verticalAlign="top" align="right" height={32} iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
                                 <Bar dataKey="A" name="Period A" fill="#2563eb" radius={[4, 4, 0, 0]} barSize={60} />
                                 <Bar dataKey="B" name={comparisonMode === 'internal' ? 'Period B' : externalName} fill="#94a3b8" radius={[4, 4, 0, 0]} barSize={60} />
@@ -938,13 +968,26 @@ export default function ComparisonPage() {
                             {periodARangeLabel} ({aDays}d) vs {comparisonMode === 'internal' ? `${periodBRangeLabel} (${bDays}d)` : `${externalName} (${bDays}d)`}
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="h-[320px]">
+                    <CardContent
+                        className="h-[320px]"
+                        onMouseMove={(e) => handleBarChartMouseMove('volume', e)}
+                        onMouseLeave={() => setHoveredBarPos(null)}
+                    >
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={chartData.barData.length > 1 ? [chartData.barData[1]] : []} margin={{ top: 16, right: 20, left: 16, bottom: 8 }}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                                 <XAxis dataKey="name" tick={false} axisLine={false} tickLine={false} />
                                 <YAxis orientation="left" stroke="#16a34a" width={60} axisLine={false} tickLine={false} tickFormatter={(val) => new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: 'short' }).format(val)} />
-                                <Tooltip shared={false} cursor={{ fill: 'transparent' }} content={renderBarTooltip('Sales Volume (Units)', 'number', '#16a34a')} />
+                                <Tooltip
+                                    shared={false}
+                                    cursor={{ fill: 'transparent' }}
+                                    position={
+                                        hoveredBarPos?.chart === 'volume'
+                                            ? { x: hoveredBarPos.x, y: hoveredBarPos.y }
+                                            : undefined
+                                    }
+                                    content={renderBarTooltip('Sales Volume (Units)', 'number', '#16a34a')}
+                                />
                                 <Legend verticalAlign="top" align="right" height={32} iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
                                 <Bar dataKey="A" name="Period A" fill="#16a34a" radius={[4, 4, 0, 0]} barSize={60} />
                                 <Bar dataKey="B" name={comparisonMode === 'internal' ? 'Period B' : externalName} fill="#94a3b8" radius={[4, 4, 0, 0]} barSize={60} />
