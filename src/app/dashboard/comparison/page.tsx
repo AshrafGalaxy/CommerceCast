@@ -322,7 +322,7 @@ export default function ComparisonPage() {
             return Math.max(1, Math.floor((normDate - normStart) / 86400000) + 1);
         };
 
-        const dailyMap = new Map<number, { day: number, A: number, B: number }>();
+        const dailyMap = new Map<number, { day: number; A: number; B: number; dateA?: string; dateB?: string }>();
 
         const processDaily = (data: SalesDataRow[], periodStart: Date, key: 'A' | 'B') => {
             data.forEach(d => {
@@ -331,6 +331,9 @@ export default function ComparisonPage() {
                 if (!dailyMap.has(dayIdx)) dailyMap.set(dayIdx, { day: dayIdx, A: 0, B: 0 });
                 const entry = dailyMap.get(dayIdx)!;
                 entry[key] += d.revenue;
+                const formattedDate = format(date, 'MMM d, yyyy');
+                if (key === 'A') entry.dateA = formattedDate;
+                else entry.dateB = formattedDate;
             });
         };
 
@@ -644,8 +647,41 @@ export default function ComparisonPage() {
                                     tick={{ fontSize: 12 }}
                                 />
                                 <Tooltip
-                                    formatter={(value) => formatValue(Number(value ?? 0), 'currency')}
-                                    labelFormatter={(label) => `Day ${label}`}
+                                    content={({ active, payload }) => {
+                                        if (!active || !payload || payload.length === 0) return null;
+                                        const point = payload[0]?.payload as {
+                                            day: number;
+                                            A: number;
+                                            B: number;
+                                            dateA?: string;
+                                            dateB?: string;
+                                        } | undefined;
+                                        if (!point) return null;
+                                        const labelB = comparisonMode === 'internal' ? 'Period B' : externalName;
+                                        return (
+                                            <div className="rounded-lg border border-border/70 bg-popover px-3 py-2 text-xs shadow-md space-y-1.5">
+                                                <p className="font-semibold text-foreground">Day {point.day}</p>
+                                                <div className="flex items-center justify-between gap-4">
+                                                    <span className="flex items-center gap-1.5 text-muted-foreground">
+                                                        <span className="h-2 w-2 rounded-full bg-[#2563eb]" />
+                                                        Period A{point.dateA ? ` (${point.dateA})` : ''}
+                                                    </span>
+                                                    <span className="font-medium tabular-nums text-foreground">
+                                                        {formatValue(point.A, 'currency')}
+                                                    </span>
+                                                </div>
+                                                <div className="flex items-center justify-between gap-4">
+                                                    <span className="flex items-center gap-1.5 text-muted-foreground">
+                                                        <span className="h-2 w-2 rounded-full bg-[#94a3b8]" />
+                                                        {labelB}{point.dateB ? ` (${point.dateB})` : ''}
+                                                    </span>
+                                                    <span className="font-medium tabular-nums text-foreground">
+                                                        {formatValue(point.B, 'currency')}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        );
+                                    }}
                                 />
                                 <Legend
                                     verticalAlign="top"

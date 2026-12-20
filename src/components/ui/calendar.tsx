@@ -47,8 +47,8 @@ function Calendar({
           "bg-primary text-primary-foreground rounded-md [&>button]:hover:bg-primary [&>button]:hover:text-primary-foreground",
         today: "[&>button]:border [&>button]:border-primary/50 [&>button]:font-semibold",
         outside:
-          "text-muted-foreground/40 opacity-50 aria-selected:bg-primary/10 aria-selected:text-muted-foreground",
-        disabled: "text-muted-foreground/30 opacity-40 pointer-events-none",
+          "text-muted-foreground/60 opacity-75 aria-selected:bg-primary/10 aria-selected:text-muted-foreground",
+        disabled: "text-muted-foreground/55 opacity-70 pointer-events-none",
         range_middle:
           "bg-primary/15 text-foreground rounded-none [&>button]:bg-transparent [&>button]:text-foreground [&>button]:hover:bg-primary/25 [&>button]:hover:text-foreground",
         hidden: "invisible",
