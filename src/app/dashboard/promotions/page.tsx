@@ -529,10 +529,10 @@ export default function PromotionsPage() {
                 </CardHeader>
                 <CardContent className="flex-1 flex flex-col">
                   {builderStep === 1 && (
-                    <div className="flex-1 flex flex-col justify-between space-y-4">
+                    <div className="flex-1 flex flex-col justify-between space-y-5">
                       <div className="space-y-4">
                         <Label>Step 1: Select campaign objective</Label>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                           <button
                             type="button"
                             onClick={() => setPromoGoal('boost_revenue')}
@@ -544,7 +544,7 @@ export default function PromotionsPage() {
                             <TrendingUp className="h-5 w-5 mb-2 text-emerald-500" />
                             <h3 className="text-sm font-semibold">Boost Revenue</h3>
                             <p className="text-xs text-muted-foreground mt-0.5">
-                              Maximize sales volume for high-demand items.
+                              Maximize volume for high-demand items.
                             </p>
                           </button>
                           <button
@@ -558,9 +558,63 @@ export default function PromotionsPage() {
                             <AlertTriangle className="h-5 w-5 mb-2 text-destructive" />
                             <h3 className="text-sm font-semibold">Clear Inventory</h3>
                             <p className="text-xs text-muted-foreground mt-0.5">
-                              Liquidate slow-moving stock to free up working capital.
+                              Liquidate overstock to free working capital.
                             </p>
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => setPromoGoal('new_launch')}
+                            className={cn(
+                              'p-4 border rounded-lg text-left transition-colors hover:bg-muted/40',
+                              promoGoal === 'new_launch' ? 'border-primary bg-primary/5' : 'border-border/70'
+                            )}
+                          >
+                            <Bot className="h-5 w-5 mb-2 text-primary" />
+                            <h3 className="text-sm font-semibold">Accelerate Slow Movers</h3>
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                              Lift trial and velocity on low-turn SKUs.
+                            </p>
+                          </button>
+                        </div>
+
+                        <div className="rounded-lg border border-border/70 bg-muted/20 p-4 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                              Catalog Readiness
+                            </p>
+                            <span className="text-xs text-muted-foreground tabular-nums">
+                              {promotionMetrics.length} SKUs analyzed
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-3 gap-3 text-xs">
+                            <div className="rounded-md border border-border/60 bg-background/60 p-2.5">
+                              <p className="text-muted-foreground">Overstock</p>
+                              <p className="text-base font-bold tabular-nums text-destructive mt-0.5">
+                                {promotionMetrics.filter((m) => m.status === 'Overstock').length}
+                              </p>
+                            </div>
+                            <div className="rounded-md border border-border/60 bg-background/60 p-2.5">
+                              <p className="text-muted-foreground">Healthy</p>
+                              <p className="text-base font-bold tabular-nums text-emerald-600 dark:text-emerald-400 mt-0.5">
+                                {promotionMetrics.filter((m) => m.status === 'Healthy').length}
+                              </p>
+                            </div>
+                            <div className="rounded-md border border-border/60 bg-background/60 p-2.5">
+                              <p className="text-muted-foreground">Low Stock</p>
+                              <p className="text-base font-bold tabular-nums text-amber-600 dark:text-amber-400 mt-0.5">
+                                {promotionMetrics.filter((m) => m.status === 'Low Stock').length}
+                              </p>
+                            </div>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            {promoGoal === 'clear_inventory'
+                              ? 'Step 2 will prioritize Overstock SKUs with the highest days of supply first.'
+                              : promoGoal === 'boost_revenue'
+                                ? 'Step 2 will prioritize high-velocity SKUs to maximize top-line lift.'
+                                : promoGoal === 'new_launch'
+                                  ? 'Step 2 will surface slower-moving SKUs that benefit from introductory incentives.'
+                                  : 'Select an objective above to rank eligible SKUs and configure margin guardrails.'}
+                          </p>
                         </div>
                       </div>
                       <div className="flex justify-end pt-2">
@@ -572,7 +626,8 @@ export default function PromotionsPage() {
                   )}
 
                   {builderStep === 2 && (
-                    <div className="space-y-4">
+                    <div className="flex-1 flex flex-col justify-between space-y-4">
+                      <div className="space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <Label>Step 2: Select products ({selectedProducts.length} selected)</Label>
                         <div className="flex items-center gap-1.5">
@@ -652,6 +707,7 @@ export default function PromotionsPage() {
                             </div>
                           ))
                         )}
+                        </div>
                       </div>
 
                       <div className="flex justify-between pt-2">
@@ -671,7 +727,8 @@ export default function PromotionsPage() {
                   )}
 
                   {builderStep === 3 && (
-                    <div className="space-y-5">
+                    <div className="flex-1 flex flex-col justify-between space-y-5">
+                      <div className="space-y-5">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-1.5">
                           <Label htmlFor="campaign-name">Campaign Name (Optional)</Label>
@@ -759,6 +816,7 @@ export default function PromotionsPage() {
                           step={1}
                         />
                       </div>
+                      </div>
                       <div className="flex justify-between pt-2">
                         <Button size="sm" variant="outline" onClick={() => setBuilderStep(2)} className="rounded-md">
                           Back
@@ -771,16 +829,63 @@ export default function PromotionsPage() {
                   )}
 
                   {builderStep === 4 && (
-                    <div className="flex-1 flex flex-col justify-center space-y-4 text-center py-4">
-                      <CheckCircle className="h-10 w-10 text-emerald-500 mx-auto" />
-                      <div className="space-y-1">
-                        <h3 className="text-base font-semibold">Ready to Launch</h3>
-                        <p className="text-xs text-muted-foreground">
-                          Review the projected impact on the right before confirming{' '}
-                          {campaignName.trim() || 'your campaign'}.
-                        </p>
+                    <div className="flex-1 flex flex-col justify-between space-y-5">
+                      <div className="space-y-4">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 items-center justify-center rounded-md border border-emerald-500/30 bg-emerald-500/10 text-emerald-500">
+                            <CheckCircle className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <h3 className="text-base font-semibold">Ready to Launch</h3>
+                            <p className="text-xs text-muted-foreground">
+                              Confirm campaign parameters and unit economics before launching{' '}
+                              {campaignName.trim() || 'your campaign'}.
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-border/70 bg-muted/20 p-4 text-xs">
+                          <div>
+                            <p className="text-muted-foreground">Objective</p>
+                            <p className="font-semibold mt-0.5">
+                              {promoGoal === 'clear_inventory'
+                                ? 'Clear Inventory'
+                                : promoGoal === 'new_launch'
+                                  ? 'Accelerate Slow Movers'
+                                  : 'Boost Revenue'}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Target SKUs ({selectedProducts.length})</p>
+                            <p className="font-semibold font-mono mt-0.5 truncate">
+                              {selectedProducts.slice(0, 3).join(', ')}
+                              {selectedProducts.length > 3 ? ` +${selectedProducts.length - 3} more` : ''}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Discount Strategy</p>
+                            <p className="font-semibold mt-0.5">
+                              {discountType === 'fixed'
+                                ? `${symbol}${discountValue} Off (Fixed)`
+                                : `${discountValue}% Off`}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Duration &amp; Ad Spend</p>
+                            <p className="font-semibold mt-0.5">
+                              {duration} Days · {formatCurrency(adSpend, { maximumFractionDigits: 0 })} Ad Spend
+                            </p>
+                          </div>
+                        </div>
+
+                        {simulationResult?.margin_warning && (
+                          <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+                            This configuration triggers a margin erosion warning. You can still launch it or go back to adjust the discount.
+                          </div>
+                        )}
                       </div>
-                      <div className="flex justify-center gap-3 pt-2">
+
+                      <div className="flex justify-between pt-2">
                         <Button size="sm" variant="outline" onClick={() => setBuilderStep(3)} className="rounded-md">
                           Back
                         </Button>
