@@ -760,459 +760,462 @@ export default function DataSourcesPage() {
 
       {renderStatusAlert()}
 
-      {/* Balanced 2x2 Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        {/* LEFT COLUMN: Import Dataset + Upload History */}
-        <div className="space-y-6">
-          <Card className="rounded-lg border-border/70">
-            <CardHeader className="pb-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Import
-              </p>
-              <CardTitle className="text-base">Import Dataset</CardTitle>
-              <CardDescription>
-                Upload .csv, .tsv, or .json files, or paste tabular rows from Excel or Google Sheets.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Tabs defaultValue="file" className="space-y-4">
-                <TabsList className="grid w-full grid-cols-2 h-9">
-                  <TabsTrigger value="file" className="text-xs">
-                    <Upload className="mr-1.5 h-3.5 w-3.5" />
-                    File Upload
-                  </TabsTrigger>
-                  <TabsTrigger value="paste" className="text-xs">
-                    <ClipboardPaste className="mr-1.5 h-3.5 w-3.5" />
-                    Paste CSV / JSON
-                  </TabsTrigger>
-                </TabsList>
+      {/* Balanced 2x2 Row-Aligned Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+        {/* ROW 1 LEFT: Import Dataset */}
+        <Card className="rounded-lg border-border/70 flex flex-col">
+          <CardHeader className="pb-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Import
+            </p>
+            <CardTitle className="text-base">Import Dataset</CardTitle>
+            <CardDescription>
+              Upload .csv, .tsv, or .json files, or paste tabular rows from Excel or Google Sheets.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex-1 flex flex-col">
+            <Tabs defaultValue="file" className="flex-1 flex flex-col space-y-4">
+              <TabsList className="grid w-full grid-cols-2 h-9">
+                <TabsTrigger value="file" className="text-xs">
+                  <Upload className="mr-1.5 h-3.5 w-3.5" />
+                  File Upload
+                </TabsTrigger>
+                <TabsTrigger value="paste" className="text-xs">
+                  <ClipboardPaste className="mr-1.5 h-3.5 w-3.5" />
+                  Paste CSV / JSON
+                </TabsTrigger>
+              </TabsList>
 
-                <TabsContent value="file" className="space-y-4 mt-0">
-                  <div className="space-y-2">
-                    <Label htmlFor="sales-file">Select file (.csv, .tsv, .json)</Label>
-                    <label
-                      htmlFor="sales-file"
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        setIsDragging(true);
-                      }}
-                      onDragLeave={() => setIsDragging(false)}
-                      onDrop={handleDrop}
-                      className={cn(
-                        'flex items-center justify-between gap-3 min-h-[54px] px-3.5 py-2.5 rounded-md border border-dashed cursor-pointer text-xs transition-colors',
-                        isDragging
-                          ? 'border-primary bg-primary/5'
-                          : 'border-border/80 bg-muted/20 hover:bg-muted/40'
-                      )}
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-foreground font-medium">
-                          {selectedFile ? selectedFile.name : 'Drop CSV, TSV, or JSON here or click to browse...'}
-                        </p>
-                        {selectedFile && (
-                          <p className="text-[11px] text-muted-foreground">
-                            {(selectedFile.size / 1024).toFixed(1)} KB
-                          </p>
-                        )}
-                      </div>
-                      <span className="shrink-0 px-2.5 py-1 rounded-md bg-background border border-border/60 text-[11px] font-medium text-muted-foreground">
-                        Browse
-                      </span>
-                    </label>
-                    <input
-                      id="sales-file"
-                      type="file"
-                      accept=".csv,.tsv,.json,text/csv,text/tab-separated-values,application/json"
-                      onChange={handleFileChange}
-                      className="hidden"
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button size="sm" onClick={handleUpload} disabled={!selectedFile} className="rounded-md">
-                      <Upload className="h-3.5 w-3.5" />
-                      Upload File
-                    </Button>
-                    <Button variant="outline" size="sm" type="button" onClick={handleLoadDemoDataset} className="rounded-md">
-                      <Database className="h-3.5 w-3.5" />
-                      Load Demo Dataset
-                    </Button>
-                    <Button variant="ghost" size="sm" type="button" onClick={handleDownloadTemplate} className="rounded-md">
-                      <Download className="h-3.5 w-3.5" />
-                      CSV Template
-                    </Button>
-                  </div>
-                </TabsContent>
-
-                <TabsContent value="paste" className="space-y-3 mt-0">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="paste-dataset">Paste CSV, Tab-Separated Rows, or JSON Array</Label>
-                    <Textarea
-                      id="paste-dataset"
-                      value={pastedText}
-                      onChange={(e) => setPastedText(e.target.value)}
-                      placeholder={'date,sales,product_id,revenue\n2026-01-01,12,SKU-101,480'}
-                      className="min-h-[112px] font-mono text-xs resize-y rounded-md"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-muted-foreground">
-                      Supports Excel/Sheets copy-paste directly
+              <TabsContent value="file" className="mt-0 min-h-[176px] flex flex-col justify-between gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="sales-file">Select file (.csv, .tsv, .json)</Label>
+                  <label
+                    htmlFor="sales-file"
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDragging(true);
+                    }}
+                    onDragLeave={() => setIsDragging(false)}
+                    onDrop={handleDrop}
+                    className={cn(
+                      'flex items-center justify-between gap-3 min-h-[72px] px-3.5 py-3 rounded-md border border-dashed cursor-pointer text-xs transition-colors',
+                      isDragging
+                        ? 'border-primary bg-primary/5'
+                        : 'border-border/80 bg-muted/20 hover:bg-muted/40'
+                    )}
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-foreground font-medium">
+                        {selectedFile ? selectedFile.name : 'Drop CSV, TSV, or JSON here or click to browse...'}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {selectedFile
+                          ? `${(selectedFile.size / 1024).toFixed(1)} KB ready to import`
+                          : 'Supports .csv, .tsv, and .json exports'}
+                      </p>
+                    </div>
+                    <span className="shrink-0 px-2.5 py-1 rounded-md bg-background border border-border/60 text-[11px] font-medium text-muted-foreground">
+                      Browse
                     </span>
-                    <Button
-                      size="sm"
-                      type="button"
-                      onClick={handleImportPasted}
-                      disabled={!pastedText.trim()}
-                      className="rounded-md"
-                    >
-                      <ClipboardPaste className="h-3.5 w-3.5" />
-                      Import Pasted Data
-                    </Button>
-                  </div>
-                </TabsContent>
-              </Tabs>
-            </CardContent>
-          </Card>
-
-          <Card className="rounded-lg border-border/70">
-            <CardHeader className="pb-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                History
-              </p>
-              <CardTitle className="text-base">Upload History</CardTitle>
-              <CardDescription>
-                Switch back to or remove any of your recently imported datasets.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {currentHistory.length > 0 ? (
-                <div className="divide-y divide-border/60 rounded-md border border-border/70 bg-muted/15">
-                  {currentHistory.map((item, index) => {
-                    const isActive = item.data === salesDataStorage?.currentData;
-                    return (
-                      <div
-                        key={`${item.fileName}-${item.uploadDate}-${index}`}
-                        className="flex items-center justify-between gap-3 px-3.5 py-2.5"
-                      >
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <div className="flex items-center gap-2">
-                            <p className="font-medium text-sm truncate">{item.fileName}</p>
-                            {isActive && (
-                              <Badge variant="outline" className="rounded-full border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] px-1.5 py-0">
-                                Active
-                              </Badge>
-                            )}
-                          </div>
-                          <p className="text-xs text-muted-foreground truncate">
-                            {formatUploadDateSafe(item.uploadDate)} · {item.recordCount.toLocaleString()} records · {(item.size / 1024).toFixed(1)} KB
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={isActive}
-                            onClick={() => handleReloadHistory(item)}
-                            className="rounded-md"
-                          >
-                            <RotateCw className="h-3.5 w-3.5" />
-                            {isActive ? 'Loaded' : 'Reload'}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            aria-label={`Remove ${item.fileName}`}
-                            onClick={() => handleDeleteHistoryItem(index)}
-                            className="rounded-md text-muted-foreground hover:text-destructive px-2"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      </div>
-                    );
-                  })}
+                  </label>
+                  <input
+                    id="sales-file"
+                    type="file"
+                    accept=".csv,.tsv,.json,text/csv,text/tab-separated-values,application/json"
+                    onChange={handleFileChange}
+                    className="hidden"
+                  />
                 </div>
-              ) : (
-                <p className="text-sm text-muted-foreground text-center py-6">
-                  No upload history yet.
-                </p>
-              )}
-            </CardContent>
-          </Card>
-        </div>
 
-        {/* RIGHT COLUMN: Cloud & Remote Sync + Dataset Health & Preview */}
-        <div className="space-y-6">
-          <Card className="rounded-lg border-border/70">
-            <CardHeader className="pb-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Cloud Sync
-              </p>
-              <CardTitle className="text-base">Cloud &amp; Remote Sync</CardTitle>
-              <CardDescription>
-                Connect Google Sheets via OAuth or pull live feeds from any public CSV or JSON URL.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Tabs defaultValue="sheets" className="space-y-4">
-                <TabsList className="grid w-full grid-cols-3 h-9">
-                  <TabsTrigger value="sheets" className="text-xs">Google Sheets</TabsTrigger>
-                  <TabsTrigger value="csv-url" className="text-xs">Public CSV URL</TabsTrigger>
-                  <TabsTrigger value="json-url" className="text-xs">JSON API</TabsTrigger>
-                </TabsList>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Button size="sm" onClick={handleUpload} disabled={!selectedFile} className="rounded-md">
+                    <Upload className="h-3.5 w-3.5" />
+                    Upload File
+                  </Button>
+                  <Button variant="outline" size="sm" type="button" onClick={handleLoadDemoDataset} className="rounded-md">
+                    <Database className="h-3.5 w-3.5" />
+                    Load Demo Dataset
+                  </Button>
+                  <Button variant="ghost" size="sm" type="button" onClick={handleDownloadTemplate} className="rounded-md">
+                    <Download className="h-3.5 w-3.5" />
+                    CSV Template
+                  </Button>
+                </div>
+              </TabsContent>
 
-                <TabsContent value="sheets" className="mt-0">
-                  {!isMounted ? (
-                    <Skeleton className="h-24 w-full rounded-md" />
-                  ) : !isSheetConnected ? (
-                    <div className="space-y-4">
-                      <div className="rounded-md border border-dashed border-border/70 bg-muted/20 p-3.5 space-y-1.5">
-                        <p className="text-xs font-medium text-foreground">OAuth Spreadsheet Sync</p>
-                        <ul className="space-y-1 text-xs text-muted-foreground">
-                          <li>• Read-only access to selected private or shared Google Sheets</li>
-                          <li>• Supports auto-sync intervals from 2 mins to 24 hrs</li>
-                        </ul>
-                      </div>
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-[11px] text-muted-foreground">
-                          Token stays in your browser
-                        </span>
-                        <Button size="sm" onClick={handleGoogleConnect} disabled={isConnecting} className="rounded-md shrink-0">
-                          {isConnecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sheet className="h-3.5 w-3.5" />}
-                          Connect Google Sheets
-                        </Button>
-                      </div>
+              <TabsContent value="paste" className="mt-0 min-h-[176px] flex flex-col justify-between gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="paste-dataset">Paste CSV, Tab-Separated Rows, or JSON Array</Label>
+                  <Textarea
+                    id="paste-dataset"
+                    value={pastedText}
+                    onChange={(e) => setPastedText(e.target.value)}
+                    placeholder={'date,sales,product_id,revenue\n2026-01-01,12,SKU-101,480'}
+                    className="h-[96px] font-mono text-xs resize-none rounded-md"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-muted-foreground">
+                    Supports Excel/Sheets copy-paste directly
+                  </span>
+                  <Button
+                    size="sm"
+                    type="button"
+                    onClick={handleImportPasted}
+                    disabled={!pastedText.trim()}
+                    className="rounded-md"
+                  >
+                    <ClipboardPaste className="h-3.5 w-3.5" />
+                    Import Pasted Data
+                  </Button>
+                </div>
+              </TabsContent>
+            </Tabs>
+          </CardContent>
+        </Card>
+
+        {/* ROW 1 RIGHT: Cloud & Remote Sync */}
+        <Card className="rounded-lg border-border/70 flex flex-col">
+          <CardHeader className="pb-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Cloud Sync
+            </p>
+            <CardTitle className="text-base">Cloud &amp; Remote Sync</CardTitle>
+            <CardDescription>
+              Connect Google Sheets via OAuth or pull live feeds from any public CSV or JSON URL.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex-1 flex flex-col">
+            <Tabs defaultValue="sheets" className="flex-1 flex flex-col space-y-4">
+              <TabsList className="grid w-full grid-cols-3 h-9">
+                <TabsTrigger value="sheets" className="text-xs">Google Sheets</TabsTrigger>
+                <TabsTrigger value="csv-url" className="text-xs">Public CSV URL</TabsTrigger>
+                <TabsTrigger value="json-url" className="text-xs">JSON API</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="sheets" className="mt-0 min-h-[176px] flex flex-col justify-between">
+                {!isMounted ? (
+                  <Skeleton className="h-24 w-full rounded-md" />
+                ) : !isSheetConnected ? (
+                  <div className="flex-1 flex flex-col justify-between gap-4">
+                    <div className="rounded-md border border-dashed border-border/70 bg-muted/20 p-3.5 space-y-1.5">
+                      <p className="text-xs font-medium text-foreground">OAuth Spreadsheet Sync</p>
+                      <ul className="space-y-1 text-xs text-muted-foreground">
+                        <li>• Read-only access to selected private or shared Google Sheets</li>
+                        <li>• Supports auto-sync intervals from 2 mins to 24 hrs</li>
+                      </ul>
                     </div>
-                  ) : (
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <Badge variant="outline" className="rounded-full border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                          Google Account Connected
-                        </Badge>
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          className="rounded-md"
-                          onClick={() => {
-                            setGoogleAuthStorage({ accessToken: null });
-                            setSyncConfig((prev) => ({ ...prev, sheetId: '', sheetName: 'Sheet1', interval: 0, lastSynced: null }));
-                            window.dispatchEvent(new Event('commercecast:data-updated'));
-                            toast({ title: 'Disconnected', description: 'Google account disconnected and sheet details cleared.' });
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[11px] text-muted-foreground">
+                        Token stays in your browser
+                      </span>
+                      <Button size="sm" onClick={handleGoogleConnect} disabled={isConnecting} className="rounded-md shrink-0">
+                        {isConnecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sheet className="h-3.5 w-3.5" />}
+                        Connect Google Sheets
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="outline" className="rounded-full border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                        Google Account Connected
+                      </Badge>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        className="rounded-md"
+                        onClick={() => {
+                          setGoogleAuthStorage({ accessToken: null });
+                          setSyncConfig((prev) => ({ ...prev, sheetId: '', sheetName: 'Sheet1', interval: 0, lastSynced: null }));
+                          window.dispatchEvent(new Event('commercecast:data-updated'));
+                          toast({ title: 'Disconnected', description: 'Google account disconnected and sheet details cleared.' });
+                        }}
+                      >
+                        Disconnect
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="sheet-id">Sheet ID or URL</Label>
+                        <Input
+                          id="sheet-id"
+                          value={sheetId}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            const match = val.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+                            if (match && match[1]) {
+                              setSyncConfig((prev) => ({ ...prev, sheetId: match[1] }));
+                            } else {
+                              setSyncConfig((prev) => ({ ...prev, sheetId: val }));
+                            }
                           }}
-                        >
-                          Disconnect
-                        </Button>
+                          placeholder="Sheet ID or URL"
+                        />
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="space-y-1.5">
-                          <Label htmlFor="sheet-id">Sheet ID or URL</Label>
-                          <Input
-                            id="sheet-id"
-                            value={sheetId}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              const match = val.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-                              if (match && match[1]) {
-                                setSyncConfig((prev) => ({ ...prev, sheetId: match[1] }));
-                              } else {
-                                setSyncConfig((prev) => ({ ...prev, sheetId: val }));
-                              }
-                            }}
-                            placeholder="Sheet ID or URL"
-                          />
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label htmlFor="sheet-name">Sheet Name</Label>
-                          <Input
-                            id="sheet-name"
-                            value={sheetName}
-                            onChange={(e) => setSyncConfig((prev) => ({ ...prev, sheetName: e.target.value }))}
-                            placeholder="Sheet1"
-                          />
-                        </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="sheet-name">Sheet Name</Label>
+                        <Input
+                          id="sheet-name"
+                          value={sheetName}
+                          onChange={(e) => setSyncConfig((prev) => ({ ...prev, sheetName: e.target.value }))}
+                          placeholder="Sheet1"
+                        />
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <Button size="sm" onClick={() => handleSheetSync(false)} disabled={isSyncing} className="rounded-md">
-                          {isSyncing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCw className="h-3.5 w-3.5" />}
-                          Sync Data
-                        </Button>
-                        <div className="w-48">
-                          <Select
-                            value={syncConfig.interval.toString()}
-                            onValueChange={(val: string) => setSyncConfig((prev) => ({ ...prev, interval: parseInt(val, 10) }))}
-                          >
-                            <SelectTrigger aria-label="Auto-sync frequency">
-                              <SelectValue placeholder="Sync frequency" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="0">Manual Sync</SelectItem>
-                              <SelectItem value="2">Every 2 Minutes</SelectItem>
-                              <SelectItem value="5">Every 5 Minutes</SelectItem>
-                              <SelectItem value="60">Every 1 Hour</SelectItem>
-                              <SelectItem value="360">Every 6 Hours</SelectItem>
-                              <SelectItem value="720">Every 12 Hours</SelectItem>
-                              <SelectItem value="1440">Daily (24 Hours)</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      </div>
-                      {syncConfig.lastSynced && (
-                        <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-                          <History className="h-3.5 w-3.5" />
-                          Last synced: {formatUploadDateSafe(syncConfig.lastSynced)}
-                        </p>
-                      )}
                     </div>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <Button size="sm" onClick={() => handleSheetSync(false)} disabled={isSyncing} className="rounded-md">
+                        {isSyncing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCw className="h-3.5 w-3.5" />}
+                        Sync Data
+                      </Button>
+                      <div className="w-48">
+                        <Select
+                          value={syncConfig.interval.toString()}
+                          onValueChange={(val: string) => setSyncConfig((prev) => ({ ...prev, interval: parseInt(val, 10) }))}
+                        >
+                          <SelectTrigger aria-label="Auto-sync frequency">
+                            <SelectValue placeholder="Sync frequency" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="0">Manual Sync</SelectItem>
+                            <SelectItem value="2">Every 2 Minutes</SelectItem>
+                            <SelectItem value="5">Every 5 Minutes</SelectItem>
+                            <SelectItem value="60">Every 1 Hour</SelectItem>
+                            <SelectItem value="360">Every 6 Hours</SelectItem>
+                            <SelectItem value="720">Every 12 Hours</SelectItem>
+                            <SelectItem value="1440">Daily (24 Hours)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    {syncConfig.lastSynced && (
+                      <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                        <History className="h-3.5 w-3.5" />
+                        Last synced: {formatUploadDateSafe(syncConfig.lastSynced)}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </TabsContent>
+
+              <TabsContent value="csv-url" className="mt-0 min-h-[176px] flex flex-col justify-between gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="remote-csv-url">Public CSV or Published Google Sheet URL</Label>
+                  <Input
+                    id="remote-csv-url"
+                    type="url"
+                    value={remoteCsvUrl}
+                    onChange={(e) => setRemoteCsvUrl(e.target.value)}
+                    placeholder="https://docs.google.com/spreadsheets/d/.../pub?output=csv"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    In Google Sheets, use File → Share → Publish to web → Comma-separated values (.csv).
+                  </p>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[11px] text-muted-foreground">
+                    Works without OAuth on any public https:// CSV link
+                  </span>
+                  <Button
+                    size="sm"
+                    type="button"
+                    disabled={isFetchingRemote || !remoteCsvUrl.trim()}
+                    onClick={() => handleFetchRemote('csv')}
+                    className="rounded-md shrink-0"
+                  >
+                    {isFetchingRemote ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
+                    Fetch CSV
+                  </Button>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="json-url" className="mt-0 min-h-[176px] flex flex-col justify-between gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="remote-json-url">Public REST / JSON Feed URL</Label>
+                  <Input
+                    id="remote-json-url"
+                    type="url"
+                    value={remoteJsonUrl}
+                    onChange={(e) => setRemoteJsonUrl(e.target.value)}
+                    placeholder="https://api.example.com/v1/sales-export.json"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Automatically maps JSON object arrays or &#123; data / rows / items &#125; envelopes into CommerceCast columns.
+                  </p>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[11px] text-muted-foreground">
+                    Fetches server-side with a 10s timeout &amp; 5 MB cap
+                  </span>
+                  <Button
+                    size="sm"
+                    type="button"
+                    disabled={isFetchingRemote || !remoteJsonUrl.trim()}
+                    onClick={() => handleFetchRemote('json')}
+                    className="rounded-md shrink-0"
+                  >
+                    {isFetchingRemote ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
+                    Fetch JSON
+                  </Button>
+                </div>
+              </TabsContent>
+            </Tabs>
+          </CardContent>
+        </Card>
+
+        {/* ROW 2 LEFT: Upload History */}
+        <Card className="rounded-lg border-border/70 flex flex-col">
+          <CardHeader className="pb-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              History
+            </p>
+            <CardTitle className="text-base">Upload History</CardTitle>
+            <CardDescription>
+              Switch back to or remove any of your recently imported datasets.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex-1 flex flex-col justify-between">
+            {currentHistory.length > 0 ? (
+              <div className="divide-y divide-border/60 rounded-md border border-border/70 bg-muted/15">
+                {currentHistory.map((item, index) => {
+                  const isActive = item.data === salesDataStorage?.currentData;
+                  return (
+                    <div
+                      key={`${item.fileName}-${item.uploadDate}-${index}`}
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <p className="font-medium text-sm truncate">{item.fileName}</p>
+                          {isActive && (
+                            <Badge variant="outline" className="rounded-full border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] px-1.5 py-0">
+                              Active
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {formatUploadDateSafe(item.uploadDate)} · {item.recordCount.toLocaleString()} records · {(item.size / 1024).toFixed(1)} KB
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={isActive}
+                          onClick={() => handleReloadHistory(item)}
+                          className="rounded-md"
+                        >
+                          <RotateCw className="h-3.5 w-3.5" />
+                          {isActive ? 'Loaded' : 'Reload'}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`Remove ${item.fileName}`}
+                          onClick={() => handleDeleteHistoryItem(index)}
+                          className="rounded-md text-muted-foreground hover:text-destructive px-2"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex-1 flex items-center justify-center rounded-md border border-dashed border-border/60 py-8">
+                <p className="text-sm text-muted-foreground">No upload history yet.</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* ROW 2 RIGHT: Dataset Health & Live Preview */}
+        <Card className="rounded-lg border-border/70 flex flex-col">
+          <CardHeader className="pb-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Diagnostics
+            </p>
+            <CardTitle className="text-base">Dataset Health &amp; Preview</CardTitle>
+            <CardDescription>
+              {activeDatasetStats
+                ? 'Live column mapping diagnostics and sample rows from your active dataset.'
+                : 'Quick readiness checklist before importing your first dataset.'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex-1 space-y-4">
+            {activeDatasetStats ? (
+              <>
+                <div className="flex flex-wrap gap-1.5">
+                  {activeDatasetStats.mappedColumns.length > 0 ? (
+                    activeDatasetStats.mappedColumns.slice(0, 6).map(([from, to]) => (
+                      <Badge key={from} variant="secondary" className="rounded-md text-[11px] font-mono font-normal">
+                        {from} → {to}
+                      </Badge>
+                    ))
+                  ) : (
+                    <Badge variant="secondary" className="rounded-md text-[11px] font-normal">
+                      Canonical schema matched directly
+                    </Badge>
                   )}
-                </TabsContent>
+                  {activeDatasetStats.skippedRows > 0 && (
+                    <Badge variant="outline" className="rounded-md border-amber-500/40 text-amber-600 dark:text-amber-400 text-[11px]">
+                      {activeDatasetStats.skippedRows} skipped row(s)
+                    </Badge>
+                  )}
+                </div>
 
-                <TabsContent value="csv-url" className="space-y-3 mt-0">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="remote-csv-url">Public CSV or Published Google Sheet URL</Label>
-                    <Input
-                      id="remote-csv-url"
-                      type="url"
-                      value={remoteCsvUrl}
-                      onChange={(e) => setRemoteCsvUrl(e.target.value)}
-                      placeholder="https://docs.google.com/spreadsheets/d/.../pub?output=csv"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[11px] text-muted-foreground">
-                      Works without OAuth on any public https:// CSV link
-                    </span>
-                    <Button
-                      size="sm"
-                      type="button"
-                      disabled={isFetchingRemote || !remoteCsvUrl.trim()}
-                      onClick={() => handleFetchRemote('csv')}
-                      className="rounded-md shrink-0"
-                    >
-                      {isFetchingRemote ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
-                      Fetch CSV
-                    </Button>
-                  </div>
-                </TabsContent>
-
-                <TabsContent value="json-url" className="space-y-3 mt-0">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="remote-json-url">Public REST / JSON Feed URL</Label>
-                    <Input
-                      id="remote-json-url"
-                      type="url"
-                      value={remoteJsonUrl}
-                      onChange={(e) => setRemoteJsonUrl(e.target.value)}
-                      placeholder="https://api.example.com/v1/sales-export.json"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[11px] text-muted-foreground">
-                      Accepts JSON arrays or &#123; data / rows / items &#125; payloads
-                    </span>
-                    <Button
-                      size="sm"
-                      type="button"
-                      disabled={isFetchingRemote || !remoteJsonUrl.trim()}
-                      onClick={() => handleFetchRemote('json')}
-                      className="rounded-md shrink-0"
-                    >
-                      {isFetchingRemote ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
-                      Fetch JSON
-                    </Button>
-                  </div>
-                </TabsContent>
-              </Tabs>
-            </CardContent>
-          </Card>
-
-          {/* Dataset Health & Live Preview Card */}
-          <Card className="rounded-lg border-border/70">
-            <CardHeader className="pb-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Diagnostics
-              </p>
-              <CardTitle className="text-base">Dataset Health &amp; Preview</CardTitle>
-              <CardDescription>
-                {activeDatasetStats
-                  ? 'Live column mapping diagnostics and sample rows from your active dataset.'
-                  : 'Quick readiness checklist before importing your first dataset.'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {activeDatasetStats ? (
-                <>
-                  <div className="flex flex-wrap gap-1.5">
-                    {activeDatasetStats.mappedColumns.length > 0 ? (
-                      activeDatasetStats.mappedColumns.slice(0, 6).map(([from, to]) => (
-                        <Badge key={from} variant="secondary" className="rounded-md text-[11px] font-mono font-normal">
-                          {from} → {to}
-                        </Badge>
-                      ))
-                    ) : (
-                      <Badge variant="secondary" className="rounded-md text-[11px] font-normal">
-                        Canonical schema matched directly
-                      </Badge>
-                    )}
-                    {activeDatasetStats.skippedRows > 0 && (
-                      <Badge variant="outline" className="rounded-md border-amber-500/40 text-amber-600 dark:text-amber-400 text-[11px]">
-                        {activeDatasetStats.skippedRows} skipped row(s)
-                      </Badge>
-                    )}
-                  </div>
-
-                  <div className="rounded-md border border-border/70 overflow-x-auto">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead className="h-8 text-xs">Date</TableHead>
-                          <TableHead className="h-8 text-xs">SKU</TableHead>
-                          <TableHead className="h-8 text-xs text-right">Sales</TableHead>
-                          <TableHead className="h-8 text-xs text-right">Revenue</TableHead>
+                <div className="rounded-md border border-border/70 overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="h-8 text-xs">Date</TableHead>
+                        <TableHead className="h-8 text-xs">SKU</TableHead>
+                        <TableHead className="h-8 text-xs text-right">Sales</TableHead>
+                        <TableHead className="h-8 text-xs text-right">Revenue</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {activeDatasetStats.previewRows.map((row, idx) => (
+                        <TableRow key={`${row.date}-${row.product_id}-${idx}`}>
+                          <TableCell className="py-1.5 text-xs font-mono">{row.date}</TableCell>
+                          <TableCell className="py-1.5 text-xs truncate max-w-[120px]">{row.product_id}</TableCell>
+                          <TableCell className="py-1.5 text-xs text-right tabular-nums">{row.sales}</TableCell>
+                          <TableCell className="py-1.5 text-xs text-right tabular-nums">
+                            {row.revenue !== undefined ? row.revenue.toLocaleString() : '—'}
+                          </TableCell>
                         </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {activeDatasetStats.previewRows.map((row, idx) => (
-                          <TableRow key={`${row.date}-${row.product_id}-${idx}`}>
-                            <TableCell className="py-1.5 text-xs font-mono">{row.date}</TableCell>
-                            <TableCell className="py-1.5 text-xs truncate max-w-[120px]">{row.product_id}</TableCell>
-                            <TableCell className="py-1.5 text-xs text-right tabular-nums">{row.sales}</TableCell>
-                            <TableCell className="py-1.5 text-xs text-right tabular-nums">
-                              {row.revenue !== undefined ? row.revenue.toLocaleString() : '—'}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-                </>
-              ) : (
-                <ul className="space-y-2.5 text-xs text-muted-foreground">
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-                    <span>
-                      Required fields: <code className="font-mono text-foreground">date</code>,{' '}
-                      <code className="font-mono text-foreground">sales</code>, and{' '}
-                      <code className="font-mono text-foreground">product_id</code> (or aliases like <code className="font-mono">sku</code>, <code className="font-mono">qty</code>).
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-                    <span>
-                      Accepts CSV, TSV, Excel copy-paste, JSON arrays, OAuth Google Sheets, and public HTTPS feeds.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-                    <span>
-                      Currency symbols and date formats normalize automatically on import.
-                    </span>
-                  </li>
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </>
+            ) : (
+              <ul className="space-y-2.5 text-xs text-muted-foreground">
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                  <span>
+                    Required fields: <code className="font-mono text-foreground">date</code>,{' '}
+                    <code className="font-mono text-foreground">sales</code>, and{' '}
+                    <code className="font-mono text-foreground">product_id</code> (or aliases like <code className="font-mono">sku</code>, <code className="font-mono">qty</code>).
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                  <span>
+                    Accepts CSV, TSV, Excel copy-paste, JSON arrays, OAuth Google Sheets, and public HTTPS feeds.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                  <span>
+                    Currency symbols and date formats normalize automatically on import.
+                  </span>
+                </li>
+              </ul>
+            )}
+          </CardContent>
+        </Card>
 
         {/* Full-Width Schema & Column Aliases Card */}
         <Card className="rounded-lg border-border/70 lg:col-span-2">
