@@ -52,7 +52,7 @@ export function DateRangePicker({
     }, [minDate, maxDate])
 
     return (
-        <div className={cn("grid gap-2", className)}>
+        <div className={cn("inline-flex max-w-full", className)}>
             <Popover open={open} onOpenChange={setOpen}>
                 <PopoverTrigger asChild>
                     <Button

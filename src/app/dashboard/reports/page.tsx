@@ -14,7 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import useLocalStorage from '@/hooks/use-local-storage';
 import { ReportTemplate } from '@/components/reports/ReportTemplate';
 import { ExportActions } from '@/components/reports/ExportActions';
-import { generateReportData, ReportSection } from '@/utils/report-engine';
+import { generateReportData, ReportSection, type ReportDetailLevel } from '@/utils/report-engine';
 import { parseCommerceCsv } from '@/lib/csv-parser';
 import { computeDatasetKey, isForecastValidForDataset, type StoredForecastPayload } from '@/lib/dataset-fingerprint';
 import { useCurrency } from '@/contexts/currency-context';
@@ -42,6 +42,7 @@ export default function ReportsPage() {
 
   // --- State ---
   const [reportTitle, setReportTitle] = useState('CommerceCast Executive Report');
+  const [detailLevel, setDetailLevel] = useState<ReportDetailLevel>('summary');
   const [companyName, setCompanyName] = useState<string>('');
   const [previewZoom, setPreviewZoom] = useState<'fit' | '100' | '125'>('fit');
   const [fitScale, setFitScale] = useState<number>(0.85);
@@ -241,9 +242,10 @@ export default function ReportsPage() {
         title: reportTitle.trim() || 'CommerceCast Executive Report',
         companyName: companyName || undefined,
         currency,
+        detailLevel,
       }
     );
-  }, [parsedSales, inventoryStorage, parsedForecastRows, pastPromotions, sections, dateRange, reportTitle, companyName, currency]);
+  }, [parsedSales, inventoryStorage, parsedForecastRows, pastPromotions, sections, dateRange, reportTitle, companyName, currency, detailLevel]);
 
   // --- Handlers ---
   const toggleSection = (section: ReportSection) => {
@@ -335,13 +337,41 @@ export default function ReportsPage() {
               {/* Date Range */}
               <div className="space-y-2">
                 <Label>Report Period</Label>
-                <DateRangePicker
-                  date={dateRange}
-                  setDate={setDateRangeOverride}
-                  presets={datasetBounds.presets}
-                  minDate={datasetBounds.minDate}
-                  maxDate={datasetBounds.maxDate}
-                />
+                <div>
+                  <DateRangePicker
+                    date={dateRange}
+                    setDate={setDateRangeOverride}
+                    presets={datasetBounds.presets}
+                    minDate={datasetBounds.minDate}
+                    maxDate={datasetBounds.maxDate}
+                    className="w-fit max-w-full"
+                  />
+                </div>
+              </div>
+
+              {/* Detail Level */}
+              <div className="space-y-2">
+                <Label>Report Scope</Label>
+                <div className="grid grid-cols-2 gap-1.5 rounded-md border border-border/70 bg-muted/30 p-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={detailLevel === 'summary' ? 'default' : 'ghost'}
+                    className="h-7 text-xs rounded-md"
+                    onClick={() => setDetailLevel('summary')}
+                  >
+                    1-Page Brief
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={detailLevel === 'detailed' ? 'default' : 'ghost'}
+                    className="h-7 text-xs rounded-md"
+                    onClick={() => setDetailLevel('detailed')}
+                  >
+                    Detailed Multi-Page
+                  </Button>
+                </div>
               </div>
 
               {/* Sections */}
@@ -517,6 +547,7 @@ export default function ReportsPage() {
                         title: reportTitle.trim() || 'CommerceCast Executive Report',
                         companyName: companyName || undefined,
                         currency,
+                        detailLevel,
                       }}
                     />
                   </div>

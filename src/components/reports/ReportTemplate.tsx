@@ -228,8 +228,97 @@ export const ReportTemplate = React.forwardRef<HTMLDivElement, ReportTemplatePro
             </div>
 
             {/* Footer */}
+            {config.detailLevel === 'detailed' && config.sections.sales && data.sales && (
+                <div className="mt-8 pt-6 border-t border-slate-200 space-y-6 break-before-page">
+                    <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                        <h2 className="text-sm font-bold text-slate-800 uppercase">Detailed Appendix · Channel &amp; Regional Breakdown</h2>
+                        <span className="text-[10px] text-slate-400">Detailed Report</span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-6">
+                        {data.sales.categoryBreakdown && data.sales.categoryBreakdown.length > 0 && (
+                            <div>
+                                <h3 className="text-xs font-semibold mb-2 text-slate-700">Revenue by Category</h3>
+                                <table className="w-full text-[10px] text-left">
+                                    <thead className="bg-slate-100 text-slate-600 border-b border-slate-200">
+                                        <tr>
+                                            <th className="p-1.5 font-medium">Category</th>
+                                            <th className="p-1.5 text-right font-medium">Units</th>
+                                            <th className="p-1.5 text-right font-medium">Revenue</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {data.sales.categoryBreakdown.map((c, i) => (
+                                            <tr key={i} className="border-b border-slate-100 last:border-0">
+                                                <td className="p-1.5 font-medium">{c.name}</td>
+                                                <td className="p-1.5 text-right tabular-nums">{c.units.toLocaleString()}</td>
+                                                <td className="p-1.5 text-right font-medium tabular-nums">
+                                                    {formatCurrency(c.revenue, { maximumFractionDigits: 0 })}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+
+                        {data.sales.regionBreakdown && data.sales.regionBreakdown.length > 0 && (
+                            <div>
+                                <h3 className="text-xs font-semibold mb-2 text-slate-700">Revenue by Region</h3>
+                                <table className="w-full text-[10px] text-left">
+                                    <thead className="bg-slate-100 text-slate-600 border-b border-slate-200">
+                                        <tr>
+                                            <th className="p-1.5 font-medium">Region</th>
+                                            <th className="p-1.5 text-right font-medium">Units</th>
+                                            <th className="p-1.5 text-right font-medium">Revenue</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {data.sales.regionBreakdown.map((r, i) => (
+                                            <tr key={i} className="border-b border-slate-100 last:border-0">
+                                                <td className="p-1.5 font-medium">{r.name}</td>
+                                                <td className="p-1.5 text-right tabular-nums">{r.units.toLocaleString()}</td>
+                                                <td className="p-1.5 text-right font-medium tabular-nums">
+                                                    {formatCurrency(r.revenue, { maximumFractionDigits: 0 })}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </div>
+
+                    {data.sales.revenueTrend.length > 0 && (
+                        <div>
+                            <h3 className="text-xs font-semibold mb-2 text-slate-700">
+                                Daily Revenue Ledger (Latest {Math.min(20, data.sales.revenueTrend.length)} Days)
+                            </h3>
+                            <table className="w-full text-[10px] text-left">
+                                <thead className="bg-slate-100 text-slate-600 border-b border-slate-200">
+                                    <tr>
+                                        <th className="p-1.5 font-medium">Date</th>
+                                        <th className="p-1.5 text-right font-medium">Daily Revenue</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {data.sales.revenueTrend.slice(-20).reverse().map((row, idx) => (
+                                        <tr key={idx} className="border-b border-slate-50 last:border-0">
+                                            <td className="p-1.5 font-mono text-slate-600">{row.date}</td>
+                                            <td className="p-1.5 text-right font-medium tabular-nums">
+                                                {formatCurrency(row.value, { maximumFractionDigits: 0 })}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            )}
+
             <div className="mt-8 pt-4 border-t border-slate-100 text-center text-slate-400 text-[8px]">
-                <p>CommerceCast Analytics • Executive Performance Report</p>
+                <p>CommerceCast Analytics • {config.detailLevel === 'detailed' ? 'Detailed Multi-Page Report' : 'Executive Summary Report'}</p>
             </div>
         </div>
     );

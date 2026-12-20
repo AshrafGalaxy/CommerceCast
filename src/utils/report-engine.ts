@@ -18,12 +18,15 @@ const filterSalesByDateRange = <T extends { date: string }>(rows: T[], from: Dat
 
 export type ReportSection = 'executive_summary' | 'sales' | 'inventory' | 'promotions' | 'comparison' | 'forecast';
 
+export type ReportDetailLevel = 'summary' | 'detailed';
+
 export type ReportConfig = {
     sections: Record<ReportSection, boolean>;
     dateRange: { from: Date; to: Date };
     title: string;
     companyName?: string;
     currency?: CurrencyCode;
+    detailLevel?: ReportDetailLevel;
 };
 
 export type ReportData = {
@@ -33,7 +36,9 @@ export type ReportData = {
         transactions: number;
         avgOrderValue: number;
         revenueTrend: { date: string; value: number }[];
-        topProducts: { name: string; revenue: number }[];
+        topProducts: { name: string; revenue: number; units?: number }[];
+        categoryBreakdown?: { name: string; revenue: number; units: number }[];
+        regionBreakdown?: { name: string; revenue: number; units: number }[];
     };
     inventory?: {
         totalStockValue: number;
@@ -41,7 +46,7 @@ export type ReportData = {
         overstockCount: number;
         lowStockCount: number;
         outOfStockCount: number;
-        topLowStock: { name: string; stock: number }[];
+        topLowStock: { name: string; stock: number; reorder?: number; status?: string }[];
     };
     promotions?: {
         activeCampaigns: number;
@@ -67,13 +72,14 @@ export type ReportData = {
 // --- Aggregation Logic ---
 
 export const generateReportData = (
-    salesData: Array<{ date: string; revenue?: number; sales?: number; product_id?: string; product_category?: string; product_name?: string }>,
-    inventoryData: Array<{ stock_level?: number; stock_value?: number; unit_cost?: number; unit_price?: number; reorder_point?: number; is_overstocked?: boolean; product_id?: string; product_name?: string }>,
+    salesData: Array<{ date: string; revenue?: number; sales?: number; product_id?: string; product_category?: string; product_name?: string; region?: string }>,
+    inventoryData: Array<{ stock_level?: number; stock_value?: number; unit_cost?: number; unit_price?: number; reorder_point?: number; is_overstocked?: boolean; status?: string; product_id?: string; product_name?: string }>,
     promoData: Array<{ lift?: number; revenue?: number }>,
     forecastData: Array<{ yhat?: number }>,
     config: ReportConfig
 ): ReportData => {
     const { from, to } = config.dateRange;
+    const isDetailed = config.detailLevel === 'detailed';
     const report: ReportData = {};
 
     // 1. Sales Data
@@ -83,16 +89,46 @@ export const generateReportData = (
         const totalUnits = filteredSales.reduce((sum, d) => sum + (Number(d.sales) || 0), 0);
 
         // Group by product for top products
-        const productMap = new Map<string, number>();
+        const productMap = new Map<string, { revenue: number; units: number }>();
+        const categoryMap = new Map<string, { revenue: number; units: number }>();
+        const regionMap = new Map<string, { revenue: number; units: number }>();
         filteredSales.forEach(d => {
             const pid = d.product_id || d.product_name || 'Unknown';
-            const current = productMap.get(pid) || 0;
-            productMap.set(pid, current + (Number(d.revenue) || 0));
+            const rev = Number(d.revenue) || 0;
+            const qty = Number(d.sales) || 0;
+            const cur = productMap.get(pid) || { revenue: 0, units: 0 };
+            cur.revenue += rev;
+            cur.units += qty;
+            productMap.set(pid, cur);
+
+            if (isDetailed) {
+                const cat = d.product_category || 'Uncategorized';
+                const catCur = categoryMap.get(cat) || { revenue: 0, units: 0 };
+                catCur.revenue += rev;
+                catCur.units += qty;
+                categoryMap.set(cat, catCur);
+
+                const reg = d.region || 'Unknown';
+                const regCur = regionMap.get(reg) || { revenue: 0, units: 0 };
+                regCur.revenue += rev;
+                regCur.units += qty;
+                regionMap.set(reg, regCur);
+            }
         });
         const topProducts = Array.from(productMap.entries())
-            .map(([name, revenue]) => ({ name, revenue }))
+            .map(([name, val]) => ({ name, revenue: val.revenue, units: val.units }))
             .sort((a, b) => b.revenue - a.revenue)
-            .slice(0, 5);
+            .slice(0, isDetailed ? 15 : 5);
+        const categoryBreakdown = isDetailed
+            ? Array.from(categoryMap.entries())
+                .map(([name, val]) => ({ name, revenue: val.revenue, units: val.units }))
+                .sort((a, b) => b.revenue - a.revenue)
+            : undefined;
+        const regionBreakdown = isDetailed
+            ? Array.from(regionMap.entries())
+                .map(([name, val]) => ({ name, revenue: val.revenue, units: val.units }))
+                .sort((a, b) => b.revenue - a.revenue)
+            : undefined;
 
         // Daily trend
         const trendMap = new Map<string, number>();
@@ -114,6 +150,8 @@ export const generateReportData = (
             avgOrderValue,
             topProducts,
             revenueTrend,
+            categoryBreakdown,
+            regionBreakdown,
         };
     }
 
@@ -135,10 +173,15 @@ export const generateReportData = (
         }).length;
         const outOfStockCount = inventoryData.filter(d => (Number(d.stock_level) || 0) <= 0).length;
         const topLowStock = inventoryData
-            .filter(d => (Number(d.stock_level) || 0) <= (Number(d.reorder_point ?? 20)))
+            .filter(d => isDetailed || (Number(d.stock_level) || 0) <= (Number(d.reorder_point ?? 20)))
             .sort((a, b) => (Number(a.stock_level) || 0) - (Number(b.stock_level) || 0))
-            .slice(0, 5)
-            .map(d => ({ name: d.product_name || d.product_id || 'Unknown', stock: Number(d.stock_level) || 0 }));
+            .slice(0, isDetailed ? 15 : 5)
+            .map(d => ({
+                name: d.product_name || d.product_id || 'Unknown',
+                stock: Number(d.stock_level) || 0,
+                reorder: Number(d.reorder_point ?? 20),
+                status: d.status,
+            }));
 
         report.inventory = {
             totalStockValue,
