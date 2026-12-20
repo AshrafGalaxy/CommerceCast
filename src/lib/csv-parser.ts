@@ -193,16 +193,33 @@ export function cleanNumericValue(raw: string | number | undefined): number | un
   return Number.isFinite(num) ? num : undefined;
 }
 
-export function normalizeDateString(raw: string | undefined): string | null {
+function isValidCalendarYmd(y: number, m: number, d: number): boolean {
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return false;
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const probe = new Date(Date.UTC(y, m - 1, d));
+  return (
+    probe.getUTCFullYear() === y &&
+    probe.getUTCMonth() === m - 1 &&
+    probe.getUTCDate() === d
+  );
+}
+
+export function normalizeDateString(
+  raw: string | undefined,
+  preferDayFirst: boolean = false
+): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
 
   // Already YYYY-MM-DD (or ISO timestamp starting with YYYY-MM-DD)
-  const isoMatch = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  const isoMatch = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|T|\s)/);
   if (isoMatch) {
-    const [, y, m, d] = isoMatch;
-    return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+    const y = Number(isoMatch[1]);
+    const m = Number(isoMatch[2]);
+    const d = Number(isoMatch[3]);
+    if (!isValidCalendarYmd(y, m, d)) return null;
+    return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   }
 
   // DD/MM/YYYY or DD-MM-YYYY or MM/DD/YYYY
@@ -210,17 +227,22 @@ export function normalizeDateString(raw: string | undefined): string | null {
   if (slashMatch) {
     const a = Number(slashMatch[1]);
     const b = Number(slashMatch[2]);
-    const y = slashMatch[3];
-    // If first part > 12, it's definitely DD/MM/YYYY; otherwise default MM/DD/YYYY unless second > 12
-    const [m, d] = a > 12 ? [b, a] : [a, b];
-    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
-      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const y = Number(slashMatch[3]);
+    const [m, d] = a > 12 ? [b, a] : b > 12 ? [a, b] : preferDayFirst ? [b, a] : [a, b];
+    if (isValidCalendarYmd(y, m, d)) {
+      return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     }
+    return null;
   }
 
   const parsed = new Date(trimmed);
   if (!Number.isNaN(parsed.getTime())) {
-    return parsed.toISOString().slice(0, 10);
+    const y = parsed.getFullYear();
+    const m = parsed.getMonth() + 1;
+    const d = parsed.getDate();
+    if (isValidCalendarYmd(y, m, d)) {
+      return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
   }
   return null;
 }
@@ -290,6 +312,26 @@ export function parseCommerceCsv(csv: string): CsvParseResult {
     missingRequired.push('sales');
   }
 
+  const dateColIdx = canonicalHeaders.indexOf('date');
+  let sawDayFirst = false;
+  let sawMonthFirst = false;
+  if (dateColIdx >= 0) {
+    for (let i = headerIndex + 1; i < rawLines.length; i++) {
+      const vals = parseCsvLine(rawLines[i], delimiter);
+      const rawDate = vals[dateColIdx]?.trim();
+      if (!rawDate) continue;
+      const m = rawDate.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+      if (m) {
+        const a = Number(m[1]);
+        const b = Number(m[2]);
+        if (a > 12) sawDayFirst = true;
+        if (b > 12) sawMonthFirst = true;
+      }
+    }
+  }
+  const preferDayFirst = sawDayFirst && !sawMonthFirst;
+
+  const nonNegativeFields = new Set(['sales', 'predicted_sales', 'revenue', 'unit_price', 'unit_cost', 'stock_level', 'reorder_point']);
   const rows: CanonicalSalesRow[] = [];
   let skippedRows = 0;
 
@@ -298,27 +340,36 @@ export function parseCommerceCsv(csv: string): CsvParseResult {
     if (values.every((v) => !v)) continue;
 
     const record: Record<string, string | number | undefined> = {};
+    let rawDateVal: string | undefined;
     canonicalHeaders.forEach((header, idx) => {
       const val = values[idx];
       if (val === undefined || val === '') return;
       if (header === 'date') {
-        record.date = normalizeDateString(val) ?? val;
+        rawDateVal = val;
       } else if (NUMERIC_FIELDS.has(header)) {
         const num = cleanNumericValue(val);
-        if (num !== undefined) record[header] = num;
+        if (num !== undefined) {
+          record[header] = nonNegativeFields.has(header) ? Math.max(0, num) : num;
+        }
       } else {
         record[header] = val;
       }
     });
 
-    const normalizedDate = normalizeDateString(typeof record.date === 'string' ? record.date : undefined);
+    const normalizedDate = normalizeDateString(rawDateVal, preferDayFirst);
     if (!normalizedDate) {
       skippedRows++;
       continue;
     }
     record.date = normalizedDate;
 
-    const salesVal = typeof record.sales === 'number' ? record.sales : 0;
+    const salesVal =
+      typeof record.sales === 'number'
+        ? Math.max(0, record.sales)
+        : typeof record.predicted_sales === 'number'
+          ? Math.max(0, record.predicted_sales)
+          : 0;
+    record.sales = salesVal;
     if (record.revenue === undefined && typeof record.unit_price === 'number' && salesVal > 0) {
       record.revenue = Number((record.unit_price * salesVal).toFixed(2));
     }
