@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { TrendingUp, TrendingDown, ArrowLeftRight, Upload, X, Download } from 'lucide-react';
+import { TrendingUp, TrendingDown, ArrowLeftRight, Upload, X, Download, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useCurrency, currencyMap } from '@/contexts/currency-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -78,6 +78,12 @@ const parseYmdLocal = (ymd: string): Date => {
     return new Date(y, m - 1, d);
 };
 
+const utcCalendarDiffDays = (from: Date, to: Date): number => {
+    const a = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
+    const b = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
+    return Math.round(Math.abs(b - a) / 86400000);
+};
+
 const filterRowsByRange = (rows: SalesDataRow[], range?: DateRange): SalesDataRow[] => {
     if (!range?.from || !range?.to) return [];
     const fromStr = toYmd(range.from);
@@ -95,9 +101,13 @@ export default function ComparisonPage() {
     // --- State ---
     const [comparisonMode, setComparisonMode] = useState<'internal' | 'external'>('internal');
 
-    // User-selected date ranges (undefined falls back to dataset-anchored windows)
-    const [periodAOverride, setPeriodAOverride] = useState<DateRange | undefined>(undefined);
-    const [periodBOverride, setPeriodBOverride] = useState<DateRange | undefined>(undefined);
+    // User-selected date ranges keyed to current dataset so new uploads auto-reset overrides
+    const [selectionOverride, setSelectionOverride] = useState<{
+        datasetKey: string;
+        periodA?: DateRange;
+        periodB?: DateRange;
+        preset?: '7d' | '14d' | '30d' | 'half' | 'custom';
+    }>({ datasetKey: '' });
 
     // External Mode: Second Dataset
     const [externalData, setExternalData] = useState<SalesDataRow[]>([]);
@@ -121,15 +131,15 @@ export default function ComparisonPage() {
         });
     };
 
-    const [activePreset, setActivePreset] = useState<'7d' | '14d' | '30d' | 'half' | 'custom'>('30d');
-
     const datasetBounds = useMemo(() => {
         if (mainData.length === 0) {
             return {
+                datasetKey: '',
                 minDate: undefined as Date | undefined,
                 maxDate: undefined as Date | undefined,
                 totalSpanDays: 0,
                 presets: [] as DateRangePreset[],
+                defaultPreset: 'half' as '7d' | '14d' | '30d' | 'half',
                 defaultPeriodA: undefined as DateRange | undefined,
                 defaultPeriodB: undefined as DateRange | undefined,
             };
@@ -140,9 +150,10 @@ export default function ComparisonPage() {
             if (r.date < minStr) minStr = r.date;
             if (r.date > maxStr) maxStr = r.date;
         }
+        const datasetKey = `${mainData.length}:${minStr}:${maxStr}`;
         const minDate = parseYmdLocal(minStr);
         const maxDate = parseYmdLocal(maxStr);
-        const totalSpanDays = Math.max(1, Math.round((maxDate.getTime() - minDate.getTime()) / 86400000) + 1);
+        const totalSpanDays = utcCalendarDiffDays(minDate, maxDate) + 1;
 
         const buildPair = (days: number): { a: DateRange; b: DateRange } => {
             const win = Math.min(days, Math.max(1, Math.floor(totalSpanDays / 2)));
@@ -157,30 +168,65 @@ export default function ComparisonPage() {
             };
         };
 
-        const defaultPair = buildPair(30);
-        const presets: DateRangePreset[] = [
-            { label: 'Last 7 days', range: { from: subDays(maxDate, Math.min(6, totalSpanDays - 1)), to: maxDate } },
-            { label: 'Last 14 days', range: { from: subDays(maxDate, Math.min(13, totalSpanDays - 1)), to: maxDate } },
-            { label: 'Last 30 days', range: { from: subDays(maxDate, Math.min(29, totalSpanDays - 1)), to: maxDate } },
-            { label: 'Full Dataset', range: { from: minDate, to: maxDate } },
-        ];
+        const defaultPreset: '7d' | '14d' | '30d' | 'half' =
+            totalSpanDays >= 60 ? '30d' : totalSpanDays >= 28 ? '14d' : totalSpanDays >= 14 ? '7d' : 'half';
+        const defaultTargetDays =
+            defaultPreset === '30d' ? 30 : defaultPreset === '14d' ? 14 : defaultPreset === '7d' ? 7 : Math.max(1, Math.floor(totalSpanDays / 2));
+        const defaultPair = buildPair(defaultTargetDays);
+
+        const presets: DateRangePreset[] = [];
+        if (totalSpanDays >= 7) {
+            presets.push({ label: 'Last 7 days', range: { from: subDays(maxDate, 6), to: maxDate } });
+        }
+        if (totalSpanDays >= 14) {
+            presets.push({ label: 'Last 14 days', range: { from: subDays(maxDate, 13), to: maxDate } });
+        }
+        if (totalSpanDays >= 30) {
+            presets.push({ label: 'Last 30 days', range: { from: subDays(maxDate, 29), to: maxDate } });
+        }
+        presets.push({ label: 'Full Dataset', range: { from: minDate, to: maxDate } });
 
         return {
+            datasetKey,
             minDate,
             maxDate,
             totalSpanDays,
             presets,
+            defaultPreset,
             defaultPeriodA: defaultPair.a,
             defaultPeriodB: defaultPair.b,
         };
     }, [mainData]);
 
-    const periodA = periodAOverride ?? datasetBounds.defaultPeriodA;
-    const periodB = periodBOverride ?? datasetBounds.defaultPeriodB;
+    const isSameDataset = selectionOverride.datasetKey === datasetBounds.datasetKey;
+    const periodA = (isSameDataset ? selectionOverride.periodA : undefined) ?? datasetBounds.defaultPeriodA;
+    const periodB = (isSameDataset ? selectionOverride.periodB : undefined) ?? datasetBounds.defaultPeriodB;
+    const activePreset = (isSameDataset ? selectionOverride.preset : undefined) ?? datasetBounds.defaultPreset;
+
+    const setPeriodAOverride = (range: DateRange | undefined, preset?: '7d' | '14d' | '30d' | 'half' | 'custom') => {
+        setSelectionOverride((prev) => ({
+            datasetKey: datasetBounds.datasetKey,
+            periodA: range,
+            periodB: prev.datasetKey === datasetBounds.datasetKey ? prev.periodB : undefined,
+            preset: preset ?? 'custom',
+        }));
+    };
+
+    const setPeriodBOverride = (range: DateRange | undefined, preset?: '7d' | '14d' | '30d' | 'half' | 'custom') => {
+        setSelectionOverride((prev) => ({
+            datasetKey: datasetBounds.datasetKey,
+            periodA: prev.datasetKey === datasetBounds.datasetKey ? prev.periodA : undefined,
+            periodB: range,
+            preset: preset ?? 'custom',
+        }));
+    };
 
     const applyQuickPair = (preset: '7d' | '14d' | '30d' | 'half') => {
         if (!datasetBounds.minDate || !datasetBounds.maxDate) return;
         const { minDate, maxDate, totalSpanDays } = datasetBounds;
+        const requiredSpan = preset === '7d' ? 14 : preset === '14d' ? 28 : preset === '30d' ? 60 : 2;
+        if (totalSpanDays < requiredSpan) return;
+
         const targetDays =
             preset === '7d'
                 ? 7
@@ -189,28 +235,33 @@ export default function ComparisonPage() {
                   : preset === '30d'
                     ? 30
                     : Math.max(1, Math.floor(totalSpanDays / 2));
-        const win = Math.min(targetDays, Math.max(1, Math.floor(totalSpanDays / 2)));
         const aEnd = maxDate;
-        const aStart = totalSpanDays > 1 ? subDays(aEnd, win - 1) : minDate;
+        const aStart = totalSpanDays > 1 ? subDays(aEnd, targetDays - 1) : minDate;
         const bEnd = totalSpanDays > 1 ? subDays(aStart, 1) : minDate;
-        const rawBStart = subDays(bEnd, win - 1);
+        const rawBStart = subDays(bEnd, targetDays - 1);
         const bStart = rawBStart < minDate ? minDate : rawBStart;
 
-        setPeriodAOverride({ from: aStart, to: aEnd });
-        setPeriodBOverride({ from: bStart < bEnd ? bStart : minDate, to: bEnd >= minDate ? bEnd : minDate });
-        setActivePreset(preset);
+        setSelectionOverride({
+            datasetKey: datasetBounds.datasetKey,
+            periodA: { from: aStart, to: aEnd },
+            periodB: { from: bStart < bEnd ? bStart : minDate, to: bEnd >= minDate ? bEnd : minDate },
+            preset,
+        });
     };
 
     const handleSwapPeriods = () => {
         if (!periodA || !periodB) return;
-        setPeriodAOverride(periodB);
-        setPeriodBOverride(periodA);
-        setActivePreset('custom');
+        setSelectionOverride({
+            datasetKey: datasetBounds.datasetKey,
+            periodA: periodB,
+            periodB: periodA,
+            preset: 'custom',
+        });
     };
 
     const countRangeDays = (range?: DateRange): number => {
         if (!range?.from || !range?.to) return 0;
-        return Math.max(1, Math.round(Math.abs(range.to.getTime() - range.from.getTime()) / 86400000) + 1);
+        return utcCalendarDiffDays(range.from, range.to) + 1;
     };
 
     // Handle External File Upload
@@ -353,7 +404,32 @@ export default function ComparisonPage() {
     };
 
         const aDays = countRangeDays(periodA);
-        const bDays = comparisonMode === 'internal' ? countRangeDays(periodB) : countRangeDays(periodA);
+        const bDays = (() => {
+            if (comparisonMode === 'internal') return countRangeDays(periodB);
+            if (dataB.length === 0) return countRangeDays(periodA);
+            let minB = dataB[0].date;
+            let maxB = dataB[0].date;
+            for (const r of dataB) {
+                if (r.date < minB) minB = r.date;
+                if (r.date > maxB) maxB = r.date;
+            }
+            return utcCalendarDiffDays(parseYmdLocal(minB), parseYmdLocal(maxB)) + 1;
+        })();
+
+        const hasPeriodOverlap = (() => {
+            if (comparisonMode !== 'internal' || !periodA?.from || !periodA?.to || !periodB?.from || !periodB?.to) {
+                return false;
+            }
+            const aFrom = toYmd(periodA.from);
+            const aTo = toYmd(periodA.to);
+            const bFrom = toYmd(periodB.from);
+            const bTo = toYmd(periodB.to);
+            const [aStart, aEnd] = aFrom <= aTo ? [aFrom, aTo] : [aTo, aFrom];
+            const [bStart, bEnd] = bFrom <= bTo ? [bFrom, bTo] : [bTo, bFrom];
+            return aStart <= bEnd && bStart <= aEnd;
+        })();
+
+        const hasDurationMismatch = comparisonMode === 'internal' && aDays > 0 && bDays > 0 && aDays !== bDays;
 
         const handleExportComparison = () => {
             if (!metrics || dataA.length === 0) return;
@@ -428,22 +504,31 @@ export default function ComparisonPage() {
                         {comparisonMode === 'internal' && (
                             <div className="flex flex-wrap items-center gap-1.5">
                                 {([
-                                    { id: '7d', label: '7d vs Prior' },
-                                    { id: '14d', label: '14d vs Prior' },
-                                    { id: '30d', label: '30d vs Prior' },
-                                    { id: 'half', label: 'Split Half' },
-                                ] as const).map((p) => (
-                                    <Button
-                                        key={p.id}
-                                        type="button"
-                                        size="sm"
-                                        variant={activePreset === p.id ? 'default' : 'outline'}
-                                        className="h-7 px-2.5 text-xs rounded-md"
-                                        onClick={() => applyQuickPair(p.id)}
-                                    >
-                                        {p.label}
-                                    </Button>
-                                ))}
+                                    { id: '7d', label: '7d vs Prior', minSpan: 14 },
+                                    { id: '14d', label: '14d vs Prior', minSpan: 28 },
+                                    { id: '30d', label: '30d vs Prior', minSpan: 60 },
+                                    { id: 'half', label: 'Split Half', minSpan: 2 },
+                                ] as const).map((p) => {
+                                    const isEligible = datasetBounds.totalSpanDays >= p.minSpan;
+                                    return (
+                                        <Button
+                                            key={p.id}
+                                            type="button"
+                                            size="sm"
+                                            disabled={!isEligible}
+                                            title={
+                                                isEligible
+                                                    ? `Compare ${p.label}`
+                                                    : `Requires at least ${p.minSpan} days of history (dataset spans ${datasetBounds.totalSpanDays}d)`
+                                            }
+                                            variant={activePreset === p.id ? 'default' : 'outline'}
+                                            className="h-7 px-2.5 text-xs rounded-md"
+                                            onClick={() => applyQuickPair(p.id)}
+                                        >
+                                            {p.label}
+                                        </Button>
+                                    );
+                                })}
                             </div>
                         )}
                     </div>
@@ -464,10 +549,7 @@ export default function ComparisonPage() {
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <DateRangePicker
                                     date={periodA}
-                                    setDate={(r) => {
-                                        setPeriodAOverride(r);
-                                        setActivePreset('custom');
-                                    }}
+                                    setDate={(r) => setPeriodAOverride(r, 'custom')}
                                     presets={datasetBounds.presets}
                                     minDate={datasetBounds.minDate}
                                     maxDate={datasetBounds.maxDate}
@@ -524,10 +606,7 @@ export default function ComparisonPage() {
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <DateRangePicker
                                         date={periodB}
-                                        setDate={(r) => {
-                                            setPeriodBOverride(r);
-                                            setActivePreset('custom');
-                                        }}
+                                        setDate={(r) => setPeriodBOverride(r, 'custom')}
                                         presets={datasetBounds.presets}
                                         minDate={datasetBounds.minDate}
                                         maxDate={datasetBounds.maxDate}
@@ -586,6 +665,24 @@ export default function ComparisonPage() {
                 </CardContent>
             </Card>
 
+            {(hasPeriodOverlap || hasDurationMismatch) && (
+                <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-300">
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                        {hasPeriodOverlap && (
+                            <p>
+                                <strong>Overlapping Windows:</strong> Period A and Period B share calendar dates, so overlapping days are counted in both totals.
+                            </p>
+                        )}
+                        {hasDurationMismatch && (
+                            <p>
+                                <strong>Unequal Lengths ({aDays}d vs {bDays}d):</strong> Compare the per-day run rates below alongside raw totals for an apples-to-apples comparison.
+                            </p>
+                        )}
+                    </div>
+                </div>
+            )}
+
             {/* KPI Grid */}
             {comparisonMode === 'external' && externalData.length === 0 ? (
                 <Card className="rounded-lg border-dashed">
@@ -621,6 +718,12 @@ export default function ComparisonPage() {
                                         <span>vs {formatValue(m.valueB, m.format)}</span>
                                         <span className="text-muted-foreground/70">({comparisonMode === 'internal' ? 'Period B' : externalName})</span>
                                     </div>
+                                    {hasDurationMismatch && m.label !== 'Avg Order Value' && (
+                                        <div className="text-[11px] text-muted-foreground/80 mt-1 tabular-nums">
+                                            {formatValue(m.valueA / Math.max(1, aDays), m.format)}/d vs{' '}
+                                            {formatValue(m.valueB / Math.max(1, bDays), m.format)}/d
+                                        </div>
+                                    )}
                                 </CardContent>
                             </Card>
                         ))}
