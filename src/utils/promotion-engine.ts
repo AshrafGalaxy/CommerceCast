@@ -38,8 +38,15 @@ export function calculatePromotionMetrics(
     // Take last 30 days relative to the LATEST date in the dataset
     // This ensures it works even if the data is from last year.
     const latestDate = sortedHistory.length > 0 ? new Date(sortedHistory[0].date) : new Date();
+    const earliestDate = sortedHistory.length > 0 ? new Date(sortedHistory[sortedHistory.length - 1].date) : latestDate;
     const thirtyDaysAgo = new Date(latestDate);
     thirtyDaysAgo.setDate(latestDate.getDate() - 30);
+
+    const windowStartMs = Math.max(thirtyDaysAgo.getTime(), earliestDate.getTime());
+    const observedSpanDays =
+      latestDate.getTime() > windowStartMs
+        ? Math.max(1, Math.min(30, Math.round((latestDate.getTime() - windowStartMs) / 86400000) + 1))
+        : 1;
 
     const recentHistory = sortedHistory.filter(d => new Date(d.date) >= thirtyDaysAgo);
 
@@ -77,8 +84,8 @@ export function calculatePromotionMetrics(
 
     inventory.forEach(item => {
         const velocityTotal = productVelocity[item.product_id] || 0;
-        // ADS = Total Sales / 30 (Simple Moving Average)
-        const ads = velocityTotal / 30;
+        // ADS = Total Sales / observed days in window (up to 30)
+        const ads = velocityTotal / observedSpanDays;
 
         // Forecast Share
         const share = totalVelocity > 0 ? velocityTotal / totalVelocity : 0;

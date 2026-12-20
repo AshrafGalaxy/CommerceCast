@@ -86,6 +86,8 @@ export default function PromotionsPage() {
   const [discountType, setDiscountType] = useState('percentage');
   const [discountValue, setDiscountValue] = useState(20);
   const [duration, setDuration] = useState(7);
+  const [elasticity, setElasticity] = useState<number>(2.0);
+  const [adSpend, setAdSpend] = useState<number>(0);
 
   const handleLoadDemoDataset = () => {
     const { currentData, history, recordCount } = buildDemoSalesStorage(
@@ -136,9 +138,12 @@ export default function PromotionsPage() {
 
     try {
       const parsedSales = parseCsv(historicalSalesData);
+      const sortedAsc = [...parsedSales].sort(
+        (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+      );
       const productMap = new Map<string, number>();
 
-      parsedSales.forEach((r) => {
+      sortedAsc.forEach((r) => {
         if (r.product_id) {
           const stock =
             r.stock_level !== undefined
@@ -185,22 +190,75 @@ export default function PromotionsPage() {
     );
   }, [promotionMetrics, productQuery]);
 
-  const productPriceMap = useMemo(() => {
+  const skuEconomics = useMemo(() => {
     const records = parseCsv(historicalSalesData);
-    const totals = new Map<string, { rev: number; units: number }>();
+    const totals = new Map<string, { rev: number; units: number; costSum: number; costUnits: number }>();
+    let minTs = Number.POSITIVE_INFINITY;
+    let maxTs = 0;
+    let promoRows = 0;
+    let promoUnits = 0;
+    let nonPromoRows = 0;
+    let nonPromoUnits = 0;
+    let hasUnitCost = false;
+
     for (const r of records) {
+      const rec = r as Record<string, unknown>;
       const pid = String(r.product_id || '').trim();
       const sales = Number(r.sales) || 0;
-      const rev = Number((r as Record<string, unknown>).revenue) || 0;
-      if (!pid || sales <= 0 || rev <= 0) continue;
-      const cur = totals.get(pid) || { rev: 0, units: 0 };
-      totals.set(pid, { rev: cur.rev + rev, units: cur.units + sales });
+      const rev = Number(rec.revenue) || 0;
+      const unitCost = rec.unit_cost !== undefined ? Number(rec.unit_cost) : undefined;
+      const promoId = String(rec.promotion_id || '').trim();
+      const ts = new Date(r.date).getTime();
+      if (!Number.isNaN(ts)) {
+        if (ts < minTs) minTs = ts;
+        if (ts > maxTs) maxTs = ts;
+      }
+
+      if (promoId && promoId !== 'N/A' && promoId !== 'none') {
+        promoRows += 1;
+        promoUnits += sales;
+      } else {
+        nonPromoRows += 1;
+        nonPromoUnits += sales;
+      }
+
+      if (!pid || sales <= 0) continue;
+      const cur = totals.get(pid) || { rev: 0, units: 0, costSum: 0, costUnits: 0 };
+      if (rev > 0) {
+        cur.rev += rev;
+        cur.units += sales;
+      }
+      if (unitCost !== undefined && Number.isFinite(unitCost) && unitCost >= 0) {
+        cur.costSum += unitCost * sales;
+        cur.costUnits += sales;
+        hasUnitCost = true;
+      }
+      totals.set(pid, cur);
     }
-    const map = new Map<string, number>();
+
+    const priceMap = new Map<string, number>();
+    const costMap = new Map<string, number>();
     totals.forEach((v, k) => {
-      if (v.units > 0) map.set(k, v.rev / v.units);
+      if (v.units > 0) priceMap.set(k, v.rev / v.units);
+      if (v.costUnits > 0) costMap.set(k, v.costSum / v.costUnits);
     });
-    return map;
+
+    const historyDays =
+      maxTs > minTs ? Math.max(1, Math.round((maxTs - minTs) / 86400000) + 1) : 1;
+
+    const avgPromo = promoRows > 0 ? promoUnits / promoRows : 0;
+    const avgBase = nonPromoRows > 0 ? nonPromoUnits / nonPromoRows : 0;
+    const empiricalPromoLiftPct =
+      promoRows >= 3 && avgBase > 0 ? Math.round(((avgPromo - avgBase) / avgBase) * 100) : null;
+
+    return {
+      priceMap,
+      costMap,
+      historyDays,
+      hasUnitCost,
+      hasPromoHistory: promoRows >= 3,
+      empiricalPromoLiftPct,
+    };
   }, [historicalSalesData]);
 
   const simulationResult = useMemo<SimulationOutput | null>(() => {
@@ -209,7 +267,8 @@ export default function PromotionsPage() {
       .filter((m) => selectedProducts.includes(m.product_id))
       .map((m) => ({
         id: m.product_id,
-        price: productPriceMap.get(m.product_id) ?? 100,
+        price: skuEconomics.priceMap.get(m.product_id) ?? 100,
+        unit_cost: skuEconomics.costMap.get(m.product_id),
         baseline_daily_sales: m.daily_velocity,
       }));
 
@@ -217,20 +276,23 @@ export default function PromotionsPage() {
       products: productsForSim,
       discount_percent: discountValue,
       duration_days: duration,
+      elasticity,
+      ad_spend: adSpend,
+      data_quality: {
+        historyDays: skuEconomics.historyDays,
+        hasUnitCost: skuEconomics.hasUnitCost,
+        hasPromoHistory: skuEconomics.hasPromoHistory,
+      },
     });
-  }, [selectedProducts, discountValue, duration, promotionMetrics, productPriceMap]);
+  }, [selectedProducts, discountValue, duration, elasticity, adSpend, promotionMetrics, skuEconomics]);
 
   const handleLaunch = () => {
     if (!simulationResult) return;
 
-    const projectedLiftPct = Math.round(
-      ((1 + 2.5 * (discountValue / 100)) * (1 - discountValue / 100) - 1) * 100
-    );
-
     const newPromo: PastPromotion = {
       id: Date.now().toString(),
       name: campaignName.trim() || `PROMO-${new Date().toLocaleDateString()}`,
-      revenue_lift: projectedLiftPct,
+      revenue_lift: simulationResult.projected_lift_percent,
       roi: simulationResult.roi,
       date: new Date().toISOString(),
       status: 'Active',
@@ -243,7 +305,7 @@ export default function PromotionsPage() {
     setSelectedProducts([]);
     toast({
       title: 'Promotion Launched',
-      description: `${newPromo.name} is now active with ${newPromo.roi.toFixed(1)}x projected ROI.`,
+      description: `${newPromo.name} is now active with ${newPromo.roi.toFixed(2)}x projected ROI.`,
     });
   };
 
@@ -586,6 +648,35 @@ export default function PromotionsPage() {
                           </Select>
                         </div>
                       </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="elasticity-select">Price Sensitivity (Elasticity)</Label>
+                          <Select
+                            value={String(elasticity)}
+                            onValueChange={(v) => setElasticity(Number(v))}
+                          >
+                            <SelectTrigger id="elasticity-select">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="1.2">Inelastic (1.2x) — Essential / Brand</SelectItem>
+                              <SelectItem value="2">Moderate (2.0x) — Standard Retail</SelectItem>
+                              <SelectItem value="2.8">Elastic (2.8x) — Competitive / Price-Sensitive</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="ad-spend">Promo Ad Spend ({symbol})</Label>
+                          <Input
+                            id="ad-spend"
+                            type="number"
+                            min="0"
+                            value={adSpend || ''}
+                            onChange={(e) => setAdSpend(Math.max(0, parseFloat(e.target.value) || 0))}
+                            placeholder="0"
+                          />
+                        </div>
+                      </div>
                       <div className="space-y-2">
                         <Label>Discount Value: {discountValue}%</Label>
                         <Slider
@@ -643,63 +734,115 @@ export default function PromotionsPage() {
             {/* Simulator */}
             <Card className="rounded-lg border-border/70 bg-muted/20 sticky top-20">
               <CardHeader className="pb-3">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Calculator className="h-4 w-4 text-primary" />
-                  Projected Impact
-                </CardTitle>
+                <div className="flex items-center justify-between gap-2">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Calculator className="h-4 w-4 text-primary" />
+                    Unit Economics Impact
+                  </CardTitle>
+                  {simulationResult && (
+                    <Badge variant="outline" className="rounded-full text-[10px]">
+                      {simulationResult.confidence}% conf.
+                    </Badge>
+                  )}
+                </div>
               </CardHeader>
               <CardContent className="space-y-4">
                 {simulationResult ? (
                   <>
+                    {simulationResult.margin_warning && (
+                      <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive space-y-1">
+                        <p className="font-semibold">Margin Erosion Warning</p>
+                        <p>
+                          {simulationResult.break_even_lift_percent === null
+                            ? `Your ${discountValue}% discount meets or exceeds the ${simulationResult.gross_margin_percent}% gross margin — every unit sold loses contribution profit.`
+                            : `Requires +${simulationResult.break_even_lift_percent}% volume lift to break even, but projected lift is +${simulationResult.projected_lift_percent}%.`}
+                        </p>
+                      </div>
+                    )}
+
                     <div>
-                      <p className="text-xs text-muted-foreground">Projected Revenue</p>
-                      <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                        {formatCurrency(simulationResult.projected_revenue.min, { maximumFractionDigits: 0 })} –{' '}
-                        {formatCurrency(simulationResult.projected_revenue.max, { maximumFractionDigits: 0 })}
+                      <p className="text-xs text-muted-foreground">Incremental Profit vs. Baseline</p>
+                      <div
+                        className={cn(
+                          'text-2xl font-bold tabular-nums',
+                          simulationResult.incremental_profit.max > 0
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-destructive'
+                        )}
+                      >
+                        {formatCurrency(simulationResult.incremental_profit.min, { maximumFractionDigits: 0 })} –{' '}
+                        {formatCurrency(simulationResult.incremental_profit.max, { maximumFractionDigits: 0 })}
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
+
+                    <div className="grid grid-cols-2 gap-3 text-sm">
                       <div>
-                        <p className="text-xs text-muted-foreground">Projected Units</p>
-                        <div className="font-semibold tabular-nums">
-                          {simulationResult.projected_units.min} – {simulationResult.projected_units.max}
+                        <p className="text-xs text-muted-foreground">Projected Revenue</p>
+                        <div className="font-semibold tabular-nums text-xs">
+                          {formatCurrency(simulationResult.projected_revenue.min, { maximumFractionDigits: 0 })} –{' '}
+                          {formatCurrency(simulationResult.projected_revenue.max, { maximumFractionDigits: 0 })}
                         </div>
                       </div>
                       <div>
-                        <p className="text-xs text-muted-foreground">Projected ROI</p>
-                        <div className="font-semibold text-primary tabular-nums">{simulationResult.roi}x</div>
+                        <p className="text-xs text-muted-foreground">Net Promo ROI</p>
+                        <div
+                          className={cn(
+                            'font-semibold tabular-nums',
+                            simulationResult.roi >= 0 ? 'text-primary' : 'text-destructive'
+                          )}
+                        >
+                          {simulationResult.roi}x
+                        </div>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Gross Margin</p>
+                        <div className="font-semibold tabular-nums">{simulationResult.gross_margin_percent}%</div>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Break-Even Lift</p>
+                        <div className="font-semibold tabular-nums">
+                          {simulationResult.break_even_lift_percent === null
+                            ? 'Unreachable'
+                            : `+${simulationResult.break_even_lift_percent}%`}
+                        </div>
                       </div>
                     </div>
-                    <div className="pt-3 border-t border-border/60 space-y-1.5 text-sm">
+
+                    <div className="pt-3 border-t border-border/60 space-y-1.5 text-xs">
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Discount Cost</span>
+                        <span className="text-muted-foreground">Projected Volume Lift</span>
+                        <span className="font-medium tabular-nums">+{simulationResult.projected_lift_percent}%</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Discount Cost + Ad Spend</span>
                         <span className="font-medium text-destructive tabular-nums">
-                          {formatCurrency(simulationResult.cost_of_discount, { maximumFractionDigits: 0 })}
+                          {formatCurrency(simulationResult.cost_of_discount + simulationResult.ad_spend, {
+                            maximumFractionDigits: 0,
+                          })}
                         </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Net Profit Impact</span>
-                        <span className="font-medium tabular-nums">
-                          {formatCurrency(simulationResult.net_profit_impact.min, { maximumFractionDigits: 0 })} –{' '}
-                          {formatCurrency(simulationResult.net_profit_impact.max, { maximumFractionDigits: 0 })}
+                        <span className="text-muted-foreground">COGS Source</span>
+                        <span className="font-medium">
+                          {skuEconomics.hasUnitCost ? 'Actual CSV unit_cost' : 'Default 40% margin'}
                         </span>
                       </div>
                     </div>
-                    <div className="rounded-md border border-primary/20 bg-primary/10 p-3 text-xs text-foreground/90">
-                      <strong>Simulation Note:</strong>{' '}
-                      {pastPromotions.length > 0
-                        ? `Projected ROI (${simulationResult.roi}x) ${
-                            simulationResult.roi >=
-                            pastPromotions.reduce((s, p) => s + (p.roi || 0), 0) / pastPromotions.length
-                              ? 'exceeds'
-                              : 'is below'
-                          } your ${pastPromotions.length}-campaign average.`
-                        : `Modeled with ${discountValue}% discount elasticity over ${duration} days.`}
-                    </div>
+
+                    {skuEconomics.empiricalPromoLiftPct !== null && (
+                      <div className="rounded-md border border-primary/20 bg-primary/10 p-2.5 text-xs text-foreground/90">
+                        Historical <code className="font-mono">promotion_id</code> rows averaged{' '}
+                        <strong>
+                          {skuEconomics.empiricalPromoLiftPct >= 0 ? '+' : ''}
+                          {skuEconomics.empiricalPromoLiftPct}%
+                        </strong>{' '}
+                        unit lift in your dataset.
+                      </div>
+                    )}
                   </>
                 ) : (
                   <p className="text-center text-xs text-muted-foreground py-8">
-                    Select products and discount parameters to simulate revenue &amp; ROI.
+                    Select products and discount parameters to compute break-even lift and contribution profit.
                   </p>
                 )}
               </CardContent>
