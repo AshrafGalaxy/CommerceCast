@@ -349,25 +349,25 @@ export default function DataSourcesPage() {
 
     if (salesDataStorage?.currentData) {
       return (
-        <Alert variant="default" className="bg-green-50 border-green-200 dark:bg-green-950 dark:border-green-800">
-          <Upload className="h-4 w-4 text-green-700 dark:text-green-300" />
-          <AlertTitle className="text-green-900 dark:text-green-200">Data Synced</AlertTitle>
-          <AlertDescription className="text-green-800 dark:text-green-400">
-            Your dashboard is currently using your uploaded data. You can clear it to revert to the sample data.
-            <Button variant="destructive" size="sm" onClick={handleClearData} className="ml-4 h-auto px-2 py-1 text-xs">
-              <Trash2 className="mr-1 h-3 w-3" />
-              Clear Data & Connections
+        <Alert variant="default" className="rounded-lg bg-emerald-500/10 border-emerald-500/30">
+          <Upload className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+          <AlertTitle className="text-emerald-900 dark:text-emerald-200">Dataset Active</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3 text-emerald-800 dark:text-emerald-300">
+            <span>Your workspace is synced with your uploaded dataset.</span>
+            <Button variant="destructive" size="sm" onClick={handleClearData}>
+              <Trash2 className="h-3.5 w-3.5" />
+              Clear Data &amp; Connections
             </Button>
           </AlertDescription>
         </Alert>
       );
     } else {
       return (
-        <Alert variant="default" className="bg-amber-50 border-amber-200 dark:bg-amber-950 dark:border-amber-800">
-          <Upload className="h-4 w-4 text-amber-700 dark:text-amber-300" />
-          <AlertTitle className="text-amber-900 dark:text-amber-200">Using Sample Data</AlertTitle>
-          <AlertDescription className="text-amber-800 dark:text-amber-400">
-            No data has been uploaded. The dashboard is currently displaying sample data. Upload a CSV file below to get started.
+        <Alert variant="default" className="rounded-lg bg-amber-500/10 border-amber-500/30">
+          <Upload className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+          <AlertTitle className="text-amber-900 dark:text-amber-200">Sample Store Mode</AlertTitle>
+          <AlertDescription className="text-amber-800 dark:text-amber-300">
+            No custom dataset uploaded yet. Upload a CSV file or load the 60-day demo store dataset below.
           </AlertDescription>
         </Alert>
       );
@@ -376,21 +376,30 @@ export default function DataSourcesPage() {
 
 
   return (
-    <div className="flex flex-col gap-8">
-      <h1 className="text-2xl font-semibold md:text-3xl font-headline">Data Sources</h1>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-xl font-semibold tracking-tight font-headline">Import &amp; Sync Datasets</h1>
+        <p className="text-sm text-muted-foreground">
+          Upload sales CSV files, test with the 60-day demo store dataset, or connect Google Sheets.
+        </p>
+      </div>
 
       {renderStatusAlert()}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card>
+        <Card className="rounded-lg border-border/70">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <FileUp className="h-5 w-5" />
-              Upload a File
-            </CardTitle>
-            <CardDescription>
-              Upload your historical sales data from a CSV file.
-            </CardDescription>
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary">
+                <FileUp className="h-4 w-4" />
+              </div>
+              <div>
+                <CardTitle className="text-base">Upload a File</CardTitle>
+                <CardDescription>
+                  Upload historical sales records from any standard CSV export.
+                </CardDescription>
+              </div>
+            </div>
           </CardHeader>
           <CardContent>
             <div className="grid w-full max-w-sm items-center gap-2">
@@ -431,22 +440,26 @@ export default function DataSourcesPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="rounded-lg border-border/70">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Sheet className="h-5 w-5" />
-              Connect Google Sheet
-            </CardTitle>
-            <CardDescription>
-              Connect your Google account to import data directly from a Google Sheet.
-            </CardDescription>
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-md border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                <Sheet className="h-4 w-4" />
+              </div>
+              <div>
+                <CardTitle className="text-base">Connect Google Sheet</CardTitle>
+                <CardDescription>
+                  Sync live order data directly from a connected Google Sheet.
+                </CardDescription>
+              </div>
+            </div>
           </CardHeader>
           <CardContent>
             {!isMounted ? (
               <Skeleton className="h-10 w-48" />
             ) : !isSheetConnected ? (
-              <Button variant="outline" onClick={handleGoogleConnect} disabled={isConnecting}>
-                {isConnecting ? <Loader2 className=" h-4 w-4 animate-spin" /> : null}
+              <Button onClick={handleGoogleConnect} disabled={isConnecting}>
+                {isConnecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sheet className="h-4 w-4" />}
                 Connect to Google Sheets
               </Button>
             ) : (
@@ -528,67 +541,77 @@ export default function DataSourcesPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="rounded-lg border-border/70">
           <CardHeader>
-            <CardTitle>Data Requirements</CardTitle>
+            <CardTitle className="text-base">Schema &amp; Supported Column Aliases</CardTitle>
             <CardDescription>
-              To use the forecasting and promotion planning features, please provide your sales data. The more data you provide, the more accurate the insights will be.
+              Automatic column mapping supports Shopify, WooCommerce, Amazon, and custom CSV exports.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4 text-sm">
-            <div>
-              <h3 className="font-semibold mb-2">Required & Recommended Fields</h3>
-              <p className="text-muted-foreground mb-3">Your data file (CSV, Excel, or Google Sheet) should contain the following columns:</p>
-              <ul className="list-disc list-inside space-y-2 text-muted-foreground">
-                <li><code className="font-mono p-1 bg-muted rounded-sm">Company Name</code>: (Required) The name of your company in the very first row of the CSV (e.g., &quot;Company Name: Acme Corp&quot;).</li>
-                <li><code className="font-mono p-1 bg-muted rounded-sm">date</code>: (Required) The date of the sales record (e.g., YYYY-MM-DD).</li>
-                <li><code className="font-mono p-1 bg-muted rounded-sm">sales</code> or <code className="font-mono p-1 bg-muted rounded-sm">quantity</code>: (Required) The number of units sold.</li>
-                <li><code className="font-mono p-1 bg-muted rounded-sm">product_id</code>: (Required) A unique identifier for the product.</li>
-                <li><code className="font-mono p-1 bg-muted rounded-sm">revenue</code>: (Recommended) The revenue for that sales record.</li>
-                <li><code className="font-mono p-1 bg-muted rounded-sm">product_category</code>: (Recommended) The category of the product (e.g., &quot;Electronics&quot;).</li>
-                <li><code className="font-mono p-1 bg-muted rounded-sm">product_subcategory</code>: (Recommended) A more granular category (e.g., &quot;Smartphones&quot;).</li>
-                <li><code className="font-mono p-1 bg-muted rounded-sm">customer_id</code>: (Recommended) A unique identifier for the customer.</li>
-                <li><code className="font-mono p-1 bg-muted rounded-sm">region</code>: (Recommended) The geographical state or large area of the sale (e.g., &quot;Maharashtra&quot;).</li>
-                <li><code className="font-mono p-1 bg-muted rounded-sm">sub_region</code>: (Recommended) The geographical city or smaller area of the sale (e.g., &quot;Mumbai&quot;).</li>
-                <li><code className="font-mono p-1 bg-muted rounded-sm">unit_cost</code>: (Recommended) The cost of a single unit to calculate profitability.</li>
-              </ul>
+          <CardContent className="space-y-5 text-sm">
+            <div className="space-y-2.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Required Columns
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="rounded-md border border-border/60 bg-muted/25 p-3 space-y-1">
+                  <code className="font-mono text-xs font-semibold text-primary">date</code>
+                  <p className="text-xs text-muted-foreground">Aliases: order_date, timestamp, created_at</p>
+                </div>
+                <div className="rounded-md border border-border/60 bg-muted/25 p-3 space-y-1">
+                  <code className="font-mono text-xs font-semibold text-primary">sales</code>
+                  <p className="text-xs text-muted-foreground">Aliases: qty, units_sold, quantity</p>
+                </div>
+                <div className="rounded-md border border-border/60 bg-muted/25 p-3 space-y-1">
+                  <code className="font-mono text-xs font-semibold text-primary">product_id</code>
+                  <p className="text-xs text-muted-foreground">Aliases: sku, item_id, product_sku</p>
+                </div>
+              </div>
             </div>
-            <div>
-              <h3 className="font-semibold mt-4 mb-2">Fields for Deeper Insights</h3>
-              <p className="text-muted-foreground mb-3">Consider adding these fields to unlock even more powerful analytics, such as promotion impact analysis, customer segmentation, and payment trend monitoring:</p>
-              <ul className="list-disc list-inside space-y-2 text-muted-foreground">
-                <li><code className="font-mono p-1 bg-muted rounded-sm">promotion_id</code>: An identifier for any promotion applied to the sale.</li>
-                <li><code className="font-mono p-1 bg-muted rounded-sm">customer_age</code>: The age of the customer.</li>
-                <li><code className="font-mono p-1 bg-muted rounded-sm">customer_gender</code>: The gender of the customer.</li>
-                <li><code className="font-mono p-1 bg-muted rounded-sm">payment_method</code>: The method used for payment (e.g., &quot;Credit Card&quot;, &quot;UPI&quot;).</li>
-              </ul>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Revenue &amp; Segmentation
+                </h3>
+                <ul className="space-y-1.5 text-xs text-muted-foreground">
+                  <li><code className="font-mono px-1.5 py-0.5 bg-muted rounded text-foreground">revenue</code> / amount / total_sales</li>
+                  <li><code className="font-mono px-1.5 py-0.5 bg-muted rounded text-foreground">unit_cost</code> &amp; <code className="font-mono px-1.5 py-0.5 bg-muted rounded text-foreground">unit_price</code></li>
+                  <li><code className="font-mono px-1.5 py-0.5 bg-muted rounded text-foreground">product_category</code> &amp; <code className="font-mono px-1.5 py-0.5 bg-muted rounded text-foreground">region</code></li>
+                  <li><code className="font-mono px-1.5 py-0.5 bg-muted rounded text-foreground">customer_id</code> &amp; <code className="font-mono px-1.5 py-0.5 bg-muted rounded text-foreground">payment_method</code></li>
+                </ul>
+              </div>
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Inventory &amp; Promotions
+                </h3>
+                <ul className="space-y-1.5 text-xs text-muted-foreground">
+                  <li><code className="font-mono px-1.5 py-0.5 bg-muted rounded text-foreground">stock_level</code> — current units on hand</li>
+                  <li><code className="font-mono px-1.5 py-0.5 bg-muted rounded text-foreground">reorder_point</code> — low-stock threshold</li>
+                  <li><code className="font-mono px-1.5 py-0.5 bg-muted rounded text-foreground">promotion_id</code> — campaign tag for lift tracking</li>
+                </ul>
+              </div>
             </div>
-            <div>
-              <h3 className="font-semibold mt-4 mb-2">Inventory Management Fields</h3>
-              <p className="text-muted-foreground mb-3">To enable inventory alerts and stock analysis, include these columns:</p>
-              <ul className="list-disc list-inside space-y-2 text-muted-foreground">
-                <li><code className="font-mono p-1 bg-muted rounded-sm">stock_level</code>: The current quantity on hand for the product.</li>
-                <li><code className="font-mono p-1 bg-muted rounded-sm">reorder_point</code>: The stock level at which a low stock alert should be triggered.</li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="font-semibold text-base mt-4 mb-2">AI Models Used</h3>
-              <p className="text-muted-foreground">
-                Our features leverage Google&apos;s state-of-the-art Gemini family of models for a sophisticated technique called Dynamic Ensemble Forecasting. Instead of relying on a single traditional model like XGBoost or ARIMA, our AI analyzes your unique data patterns to apply a custom blend of forecasting methods, ensuring high accuracy and relevant insights. All AI-powered features use the <code className="font-mono p-1 bg-muted rounded-sm">gemini-2.5-flash</code> model for fast and intelligent results.
-              </p>
+
+            <div className="rounded-md border border-border/60 bg-muted/20 p-3 text-xs text-muted-foreground">
+              Currency symbols (<code className="font-mono">$</code>, <code className="font-mono">₹</code>, <code className="font-mono">€</code>, <code className="font-mono">£</code>), thousand separators, and ISO/DD-MM-YYYY/MM-DD-YYYY dates are normalized automatically on import.
             </div>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="rounded-lg border-border/70">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <History className="h-5 w-5" />
-              Upload History
-            </CardTitle>
-            <CardDescription>
-              Review and reload your recently uploaded files.
-            </CardDescription>
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-muted/40 text-muted-foreground">
+                <History className="h-4 w-4" />
+              </div>
+              <div>
+                <CardTitle className="text-base">Upload History</CardTitle>
+                <CardDescription>
+                  Switch back to any of your recently imported datasets.
+                </CardDescription>
+              </div>
+            </div>
           </CardHeader>
           <CardContent>
             {currentHistory.length > 0 ? (
