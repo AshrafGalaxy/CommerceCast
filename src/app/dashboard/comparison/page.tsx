@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { TrendingUp, TrendingDown } from 'lucide-react';
+import { TrendingUp, TrendingDown, ArrowLeftRight, Upload, X, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useCurrency, currencyMap } from '@/contexts/currency-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,9 +10,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import useLocalStorage from '@/hooks/use-local-storage';
 import { format, subDays } from 'date-fns';
-import { DateRangePicker } from '@/components/ui/date-range-picker';
+import { DateRangePicker, type DateRangePreset } from '@/components/ui/date-range-picker';
 import { DateRange } from 'react-day-picker';
 import { DatasetEmptyState, buildDemoSalesStorage } from '@/components/dataset-empty-state';
+import { cn } from '@/lib/utils';
 import {
     BarChart,
     Bar,
@@ -120,8 +121,19 @@ export default function ComparisonPage() {
         });
     };
 
-    const defaultRanges = useMemo<{ periodA: DateRange | undefined; periodB: DateRange | undefined }>(() => {
-        if (mainData.length === 0) return { periodA: undefined, periodB: undefined };
+    const [activePreset, setActivePreset] = useState<'7d' | '14d' | '30d' | 'half' | 'custom'>('30d');
+
+    const datasetBounds = useMemo(() => {
+        if (mainData.length === 0) {
+            return {
+                minDate: undefined as Date | undefined,
+                maxDate: undefined as Date | undefined,
+                totalSpanDays: 0,
+                presets: [] as DateRangePreset[],
+                defaultPeriodA: undefined as DateRange | undefined,
+                defaultPeriodB: undefined as DateRange | undefined,
+            };
+        }
         let minStr = mainData[0].date;
         let maxStr = mainData[0].date;
         for (const r of mainData) {
@@ -131,22 +143,75 @@ export default function ComparisonPage() {
         const minDate = parseYmdLocal(minStr);
         const maxDate = parseYmdLocal(maxStr);
         const totalSpanDays = Math.max(1, Math.round((maxDate.getTime() - minDate.getTime()) / 86400000) + 1);
-        const windowDays = Math.min(30, Math.max(1, Math.floor(totalSpanDays / 2)));
 
-        const aEnd = maxDate;
-        const aStart = totalSpanDays > 1 ? subDays(aEnd, windowDays - 1) : minDate;
-        const bEnd = totalSpanDays > 1 ? subDays(aStart, 1) : minDate;
-        const rawBStart = subDays(bEnd, windowDays - 1);
-        const bStart = rawBStart < minDate ? minDate : rawBStart;
+        const buildPair = (days: number): { a: DateRange; b: DateRange } => {
+            const win = Math.min(days, Math.max(1, Math.floor(totalSpanDays / 2)));
+            const aEnd = maxDate;
+            const aStart = totalSpanDays > 1 ? subDays(aEnd, win - 1) : minDate;
+            const bEnd = totalSpanDays > 1 ? subDays(aStart, 1) : minDate;
+            const rawBStart = subDays(bEnd, win - 1);
+            const bStart = rawBStart < minDate ? minDate : rawBStart;
+            return {
+                a: { from: aStart, to: aEnd },
+                b: { from: bStart < bEnd ? bStart : minDate, to: bEnd >= minDate ? bEnd : minDate },
+            };
+        };
+
+        const defaultPair = buildPair(30);
+        const presets: DateRangePreset[] = [
+            { label: 'Last 7 days', range: { from: subDays(maxDate, Math.min(6, totalSpanDays - 1)), to: maxDate } },
+            { label: 'Last 14 days', range: { from: subDays(maxDate, Math.min(13, totalSpanDays - 1)), to: maxDate } },
+            { label: 'Last 30 days', range: { from: subDays(maxDate, Math.min(29, totalSpanDays - 1)), to: maxDate } },
+            { label: 'Full Dataset', range: { from: minDate, to: maxDate } },
+        ];
 
         return {
-            periodA: { from: aStart, to: aEnd },
-            periodB: { from: bStart < bEnd ? bStart : minDate, to: bEnd >= minDate ? bEnd : minDate },
+            minDate,
+            maxDate,
+            totalSpanDays,
+            presets,
+            defaultPeriodA: defaultPair.a,
+            defaultPeriodB: defaultPair.b,
         };
     }, [mainData]);
 
-    const periodA = periodAOverride ?? defaultRanges.periodA;
-    const periodB = periodBOverride ?? defaultRanges.periodB;
+    const periodA = periodAOverride ?? datasetBounds.defaultPeriodA;
+    const periodB = periodBOverride ?? datasetBounds.defaultPeriodB;
+
+    const applyQuickPair = (preset: '7d' | '14d' | '30d' | 'half') => {
+        if (!datasetBounds.minDate || !datasetBounds.maxDate) return;
+        const { minDate, maxDate, totalSpanDays } = datasetBounds;
+        const targetDays =
+            preset === '7d'
+                ? 7
+                : preset === '14d'
+                  ? 14
+                  : preset === '30d'
+                    ? 30
+                    : Math.max(1, Math.floor(totalSpanDays / 2));
+        const win = Math.min(targetDays, Math.max(1, Math.floor(totalSpanDays / 2)));
+        const aEnd = maxDate;
+        const aStart = totalSpanDays > 1 ? subDays(aEnd, win - 1) : minDate;
+        const bEnd = totalSpanDays > 1 ? subDays(aStart, 1) : minDate;
+        const rawBStart = subDays(bEnd, win - 1);
+        const bStart = rawBStart < minDate ? minDate : rawBStart;
+
+        setPeriodAOverride({ from: aStart, to: aEnd });
+        setPeriodBOverride({ from: bStart < bEnd ? bStart : minDate, to: bEnd >= minDate ? bEnd : minDate });
+        setActivePreset(preset);
+    };
+
+    const handleSwapPeriods = () => {
+        if (!periodA || !periodB) return;
+        setPeriodAOverride(periodB);
+        setPeriodBOverride(periodA);
+        setActivePreset('custom');
+    };
+
+    const countRangeDays = (range?: DateRange): number => {
+        if (!range?.from || !range?.to) return 0;
+        return Math.max(1, Math.round(Math.abs(range.to.getTime() - range.from.getTime()) / 86400000) + 1);
+    };
 
     // Handle External File Upload
     const handleExternalUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -284,29 +349,56 @@ export default function ComparisonPage() {
         return val.toLocaleString();
     };
 
-    return (
+        const aDays = countRangeDays(periodA);
+        const bDays = comparisonMode === 'internal' ? countRangeDays(periodB) : countRangeDays(periodA);
+
+        const handleExportComparison = () => {
+            if (!metrics || dataA.length === 0) return;
+            const rows = metrics.map((m) => `${m.label},${m.valueA.toFixed(2)},${m.valueB.toFixed(2)},${m.change.toFixed(2)},${m.percentChange.toFixed(1)}%`);
+            const csv = ['Metric,Period A,Period B,Change,% Change', ...rows].join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `comparison_summary_${toYmd(new Date())}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            toast({ title: 'Comparison Exported', description: 'Downloaded comparison KPI summary CSV.' });
+        };
+
+        return (
         <div className="mx-auto max-w-6xl space-y-6">
             {/* Header */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div className="flex flex-col gap-1">
                     <h1 className="text-2xl font-semibold tracking-tight">Sales Comparison</h1>
-                    <p className="text-sm text-muted-foreground">Analyze performance across periods or benchmarks.</p>
+                    <p className="text-sm text-muted-foreground">Analyze performance across periods or external benchmarks.</p>
                 </div>
-                <div className="flex items-center gap-2 bg-muted p-1 rounded-lg">
-                    <Button
-                        variant={comparisonMode === 'internal' ? 'default' : 'ghost'}
-                        size="sm"
-                        onClick={() => setComparisonMode('internal')}
-                    >
-                        Internal (Time)
-                    </Button>
-                    <Button
-                        variant={comparisonMode === 'external' ? 'default' : 'ghost'}
-                        size="sm"
-                        onClick={() => setComparisonMode('external')}
-                    >
-                        External (Benchmark)
-                    </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                    {mainData.length > 0 && metrics && (
+                        <Button variant="outline" size="sm" onClick={handleExportComparison} className="h-8 rounded-md text-xs">
+                            <Download className="mr-1.5 h-3.5 w-3.5" />
+                            Export Summary
+                        </Button>
+                    )}
+                    <div className="flex items-center gap-1 bg-muted p-1 rounded-md">
+                        <Button
+                            variant={comparisonMode === 'internal' ? 'default' : 'ghost'}
+                            size="sm"
+                            className="h-7 rounded-md text-xs"
+                            onClick={() => setComparisonMode('internal')}
+                        >
+                            Internal (Time)
+                        </Button>
+                        <Button
+                            variant={comparisonMode === 'external' ? 'default' : 'ghost'}
+                            size="sm"
+                            className="h-7 rounded-md text-xs"
+                            onClick={() => setComparisonMode('external')}
+                        >
+                            External (Benchmark)
+                        </Button>
+                    </div>
                 </div>
             </div>
 
@@ -319,104 +411,243 @@ export default function ComparisonPage() {
             ) : (
                 <>
             {/* Setup Card */}
-            <Card>
-                <CardHeader>
-                    <CardTitle>Comparison Setup</CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-col md:flex-row gap-6 items-start">
-                    <div className="space-y-2 flex-1">
-                        <Label>Period A (Primary)</Label>
-                        <DateRangePicker date={periodA} setDate={setPeriodAOverride} />
-                    </div>
-
-                    <div className="flex items-center justify-center pt-8">
-                        <div className="bg-muted rounded-full p-2">
-                            <span className="font-bold text-muted-foreground">VS</span>
+            <Card className="rounded-lg border-border/70">
+                <CardHeader className="pb-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                            <CardTitle className="text-base">Comparison Setup</CardTitle>
+                            <CardDescription>
+                                {comparisonMode === 'internal'
+                                    ? 'Select two date windows or use a quick dataset preset.'
+                                    : 'Compare Period A against an uploaded competitor or benchmark CSV.'}
+                            </CardDescription>
                         </div>
-                    </div>
-
-                    <div className="space-y-2 flex-1">
-                        <Label>Period B ({comparisonMode === 'internal' ? 'Comparison' : 'Benchmark'})</Label>
-                        {comparisonMode === 'internal' ? (
-                            <DateRangePicker date={periodB} setDate={setPeriodBOverride} />
-                        ) : (
-                            <div className="flex items-center gap-2">
-                                <label
-                                    htmlFor="external-benchmark-file"
-                                    className="flex flex-1 items-center justify-between gap-2 h-9 px-3 rounded-md border border-dashed border-border/80 bg-muted/20 hover:bg-muted/40 cursor-pointer text-xs transition-colors"
-                                >
-                                    <span className="truncate text-muted-foreground">
-                                        {externalName ? externalName : 'Choose benchmark CSV...'}
-                                    </span>
-                                    <span className="shrink-0 px-2 py-0.5 rounded-md bg-background border border-border/60 text-[11px] font-medium text-foreground">
-                                        Browse
-                                    </span>
-                                </label>
-                                <input
-                                    id="external-benchmark-file"
-                                    type="file"
-                                    accept=".csv"
-                                    onChange={handleExternalUpload}
-                                    className="hidden"
-                                />
-                                {externalData.length > 0 && <span className="text-sm text-green-600 flex items-center">✓ Loaded</span>}
+                        {comparisonMode === 'internal' && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                {([
+                                    { id: '7d', label: '7d vs Prior' },
+                                    { id: '14d', label: '14d vs Prior' },
+                                    { id: '30d', label: '30d vs Prior' },
+                                    { id: 'half', label: 'Split Half' },
+                                ] as const).map((p) => (
+                                    <Button
+                                        key={p.id}
+                                        type="button"
+                                        size="sm"
+                                        variant={activePreset === p.id ? 'default' : 'outline'}
+                                        className="h-7 px-2.5 text-xs rounded-md"
+                                        onClick={() => applyQuickPair(p.id)}
+                                    >
+                                        {p.label}
+                                    </Button>
+                                ))}
                             </div>
                         )}
+                    </div>
+                </CardHeader>
+                <CardContent>
+                    <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] gap-4 items-stretch">
+                        {/* Period A Pod */}
+                        <div className="rounded-md border border-border/70 bg-muted/20 p-4 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <span className="h-2.5 w-2.5 rounded-full bg-primary" />
+                                    <Label className="text-xs font-semibold">Period A (Primary)</Label>
+                                </div>
+                                <span className="text-[11px] text-muted-foreground tabular-nums">
+                                    {aDays}d · {dataA.length} rows
+                                </span>
+                            </div>
+                            <DateRangePicker
+                                date={periodA}
+                                setDate={(r) => {
+                                    setPeriodAOverride(r);
+                                    setActivePreset('custom');
+                                }}
+                                presets={datasetBounds.presets}
+                                minDate={datasetBounds.minDate}
+                                maxDate={datasetBounds.maxDate}
+                            />
+                        </div>
+
+                        {/* Center VS / Swap */}
+                        <div className="flex items-center justify-center">
+                            {comparisonMode === 'internal' ? (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={handleSwapPeriods}
+                                    title="Swap Period A and Period B"
+                                    className="h-9 px-3 rounded-md text-xs font-semibold text-muted-foreground hover:text-foreground"
+                                >
+                                    <ArrowLeftRight className="mr-1.5 h-3.5 w-3.5" />
+                                    VS
+                                </Button>
+                            ) : (
+                                <div className="flex h-9 px-3 items-center justify-center rounded-md border border-border/70 bg-muted/40 text-xs font-semibold text-muted-foreground">
+                                    VS
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Period B Pod */}
+                        <div className="rounded-md border border-border/70 bg-muted/20 p-4 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <span className="h-2.5 w-2.5 rounded-full bg-slate-400" />
+                                    <Label className="text-xs font-semibold">
+                                        {comparisonMode === 'internal' ? 'Period B (Baseline)' : `Benchmark (${externalName})`}
+                                    </Label>
+                                </div>
+                                <span className="text-[11px] text-muted-foreground tabular-nums">
+                                    {comparisonMode === 'internal'
+                                        ? `${bDays}d · ${dataB.length} rows`
+                                        : externalData.length > 0
+                                          ? `${dataB.length} rows`
+                                          : 'No file loaded'}
+                                </span>
+                            </div>
+                            {comparisonMode === 'internal' ? (
+                                <DateRangePicker
+                                    date={periodB}
+                                    setDate={(r) => {
+                                        setPeriodBOverride(r);
+                                        setActivePreset('custom');
+                                    }}
+                                    presets={datasetBounds.presets}
+                                    minDate={datasetBounds.minDate}
+                                    maxDate={datasetBounds.maxDate}
+                                    align="end"
+                                />
+                            ) : (
+                                <div className="flex items-center gap-2">
+                                    <label
+                                        htmlFor="external-benchmark-file"
+                                        className="flex flex-1 items-center justify-between gap-2 h-9 px-3 rounded-md border border-dashed border-border/80 bg-background hover:bg-muted/40 cursor-pointer text-xs transition-colors"
+                                    >
+                                        <span className="flex items-center gap-2 truncate text-muted-foreground">
+                                            <Upload className="h-3.5 w-3.5 shrink-0" />
+                                            <span className="truncate">
+                                                {externalData.length > 0 ? `${externalName}.csv` : 'Upload benchmark CSV...'}
+                                            </span>
+                                        </span>
+                                        <span className="shrink-0 px-2 py-0.5 rounded-md bg-muted border border-border/60 text-[11px] font-medium text-foreground">
+                                            Browse
+                                        </span>
+                                    </label>
+                                    <input
+                                        id="external-benchmark-file"
+                                        type="file"
+                                        accept=".csv"
+                                        onChange={handleExternalUpload}
+                                        className="hidden"
+                                    />
+                                    {externalData.length > 0 && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            className="h-9 px-2.5 rounded-md text-muted-foreground"
+                                            onClick={() => {
+                                                setExternalData([]);
+                                                setExternalName('Competitor');
+                                            }}
+                                            title="Clear benchmark file"
+                                        >
+                                            <X className="h-3.5 w-3.5" />
+                                        </Button>
+                                    )}
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </CardContent>
             </Card>
 
             {/* KPI Grid */}
-            {metrics && (
+            {comparisonMode === 'external' && externalData.length === 0 ? (
+                <Card className="rounded-lg border-dashed">
+                    <CardContent className="py-8 text-center space-y-1.5">
+                        <p className="text-sm font-medium">Upload a benchmark CSV to compare against Period A</p>
+                        <p className="text-xs text-muted-foreground">
+                            Include <code className="font-mono">date</code> and <code className="font-mono">sales</code> (plus optional <code className="font-mono">revenue</code> and <code className="font-mono">product_id</code>) columns.
+                        </p>
+                    </CardContent>
+                </Card>
+            ) : metrics && (
                 <div className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                         {metrics.map((m, i) => (
-                            <Card key={i}>
-                                <CardContent className="pt-6">
-                                    <div className="flex justify-between items-start mb-2">
-                                        <p className="text-sm font-medium text-muted-foreground">{m.label}</p>
-                                        <div className={`flex items-center text-xs font-bold px-2 py-1 rounded-full ${m.percentChange >= 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                            <Card key={i} className="rounded-lg border-border/70">
+                                <CardContent className="pt-5 pb-5">
+                                    <div className="flex justify-between items-start mb-2 gap-2">
+                                        <p className="text-xs font-medium text-muted-foreground">{m.label}</p>
+                                        <div
+                                            className={cn(
+                                                'flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full tabular-nums',
+                                                m.percentChange >= 0
+                                                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                                    : 'bg-destructive/10 text-destructive'
+                                            )}
+                                        >
                                             {m.percentChange >= 0 ? <TrendingUp className="w-3 h-3 mr-1" /> : <TrendingDown className="w-3 h-3 mr-1" />}
                                             {Math.abs(m.percentChange).toFixed(1)}%
                                         </div>
                                     </div>
-                                    <div className="text-2xl font-bold mb-1">{formatValue(m.valueA, m.format)}</div>
-                                    <div className="text-xs text-muted-foreground flex items-center gap-1">
-                                        vs {formatValue(m.valueB, m.format)}
-                                        <span className="text-muted-foreground/50">({comparisonMode === 'internal' ? 'Period B' : externalName})</span>
+                                    <div className="text-2xl font-bold tabular-nums mb-1">{formatValue(m.valueA, m.format)}</div>
+                                    <div className="text-xs text-muted-foreground flex items-center gap-1 tabular-nums">
+                                        <span>vs {formatValue(m.valueB, m.format)}</span>
+                                        <span className="text-muted-foreground/70">({comparisonMode === 'internal' ? 'Period B' : externalName})</span>
                                     </div>
                                 </CardContent>
                             </Card>
                         ))}
                     </div>
 
-                    {/* AI Insights */}
-                    <AIInsights metrics={metrics} />
+                    {/* Performance Insight */}
+                    <AIInsights metrics={metrics} dataA={dataA} dataB={dataB} comparisonLabel={comparisonMode === 'internal' ? 'Period B' : externalName} />
                 </div>
             )}
 
             {/* Charts Section */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Daily Trend Overlay */}
-                <Card className="col-span-1 lg:col-span-2">
-                    <CardHeader>
-                        <CardTitle>Daily Revenue Trend</CardTitle>
-                        <CardDescription>Comparing daily performance (Day 1 to Day N)</CardDescription>
+                <Card className="col-span-1 lg:col-span-2 rounded-lg border-border/70">
+                    <CardHeader className="pb-2">
+                        <CardTitle className="text-base">Daily Revenue Trend</CardTitle>
+                        <CardDescription>Day-aligned revenue curve across both comparison windows (Day 1 to Day N)</CardDescription>
                     </CardHeader>
-                    <CardContent className="h-[350px]">
+                    <CardContent className="h-[360px]">
                         <ResponsiveContainer width="100%" height="100%">
-                            <LineChart data={chartData.lineData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+                            <LineChart data={chartData.lineData} margin={{ top: 12, right: 24, left: 16, bottom: 28 }}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                                 <XAxis
                                     dataKey="day"
-                                    label={{ value: 'Day of Period', position: 'insideBottom', offset: -5 }}
+                                    tickFormatter={(val) => `D${val}`}
+                                    tickLine={false}
+                                    axisLine={false}
+                                    tick={{ fontSize: 12 }}
+                                    label={{ value: 'Day of Period', position: 'insideBottom', offset: -14, fontSize: 12 }}
                                 />
-                                <YAxis tickFormatter={(val) => `${symbol}${(val / 1000).toFixed(0)}k`} width={60} />
+                                <YAxis
+                                    tickFormatter={(val) => `${symbol}${(val / 1000).toFixed(0)}k`}
+                                    width={60}
+                                    tickLine={false}
+                                    axisLine={false}
+                                    tick={{ fontSize: 12 }}
+                                />
                                 <Tooltip
                                     formatter={(value) => formatValue(Number(value ?? 0), 'currency')}
                                     labelFormatter={(label) => `Day ${label}`}
                                 />
-                                <Legend />
+                                <Legend
+                                    verticalAlign="top"
+                                    align="right"
+                                    height={36}
+                                    iconType="circle"
+                                    wrapperStyle={{ paddingBottom: '12px', fontSize: '12px' }}
+                                />
                                 <Line
                                     type="monotone"
                                     dataKey="A"
@@ -440,19 +671,19 @@ export default function ComparisonPage() {
                 </Card>
 
                 {/* Revenue Comparison Chart */}
-                <Card className="col-span-1 lg:col-span-1">
-                    <CardHeader>
-                        <CardTitle>Total Revenue</CardTitle>
+                <Card className="col-span-1 lg:col-span-1 rounded-lg border-border/70">
+                    <CardHeader className="pb-2">
+                        <CardTitle className="text-base">Total Revenue</CardTitle>
                         <CardDescription>Period A vs {comparisonMode === 'internal' ? 'Period B' : externalName}</CardDescription>
                     </CardHeader>
-                    <CardContent className="h-[350px]">
+                    <CardContent className="h-[320px]">
                         <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={chartData.barData.length > 0 ? [chartData.barData[0]] : []} margin={{ top: 20, right: 20, left: 20, bottom: 5 }}>
+                            <BarChart data={chartData.barData.length > 0 ? [chartData.barData[0]] : []} margin={{ top: 16, right: 20, left: 16, bottom: 8 }}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                                <XAxis dataKey="name" tick={false} />
-                                <YAxis orientation="left" stroke="#2563eb" width={60} tickFormatter={(val) => new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: 'short' }).format(val)} />
+                                <XAxis dataKey="name" tick={false} axisLine={false} tickLine={false} />
+                                <YAxis orientation="left" stroke="#2563eb" width={60} axisLine={false} tickLine={false} tickFormatter={(val) => new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: 'short' }).format(val)} />
                                 <Tooltip shared={false} cursor={{ fill: 'transparent' }} formatter={(value) => formatCurrency(Number(value ?? 0), { maximumFractionDigits: 0 })} />
-                                <Legend />
+                                <Legend verticalAlign="top" align="right" height={32} iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
                                 <Bar dataKey="A" name="Period A" fill="#2563eb" radius={[4, 4, 0, 0]} barSize={60} />
                                 <Bar dataKey="B" name={comparisonMode === 'internal' ? 'Period B' : externalName} fill="#94a3b8" radius={[4, 4, 0, 0]} barSize={60} />
                             </BarChart>
@@ -461,19 +692,19 @@ export default function ComparisonPage() {
                 </Card>
 
                 {/* Volume Comparison Chart */}
-                <Card className="col-span-1 lg:col-span-1">
-                    <CardHeader>
-                        <CardTitle>Sales Volume (Units)</CardTitle>
+                <Card className="col-span-1 lg:col-span-1 rounded-lg border-border/70">
+                    <CardHeader className="pb-2">
+                        <CardTitle className="text-base">Sales Volume (Units)</CardTitle>
                         <CardDescription>Period A vs {comparisonMode === 'internal' ? 'Period B' : externalName}</CardDescription>
                     </CardHeader>
-                    <CardContent className="h-[350px]">
+                    <CardContent className="h-[320px]">
                         <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={chartData.barData.length > 1 ? [chartData.barData[1]] : []} margin={{ top: 20, right: 20, left: 20, bottom: 5 }}>
+                            <BarChart data={chartData.barData.length > 1 ? [chartData.barData[1]] : []} margin={{ top: 16, right: 20, left: 16, bottom: 8 }}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                                <XAxis dataKey="name" tick={false} />
-                                <YAxis orientation="left" stroke="#16a34a" width={60} tickFormatter={(val) => new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: 'short' }).format(val)} />
+                                <XAxis dataKey="name" tick={false} axisLine={false} tickLine={false} />
+                                <YAxis orientation="left" stroke="#16a34a" width={60} axisLine={false} tickLine={false} tickFormatter={(val) => new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: 'short' }).format(val)} />
                                 <Tooltip shared={false} cursor={{ fill: 'transparent' }} />
-                                <Legend />
+                                <Legend verticalAlign="top" align="right" height={32} iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
                                 <Bar dataKey="A" name="Period A" fill="#16a34a" radius={[4, 4, 0, 0]} barSize={60} />
                                 <Bar dataKey="B" name={comparisonMode === 'internal' ? 'Period B' : externalName} fill="#94a3b8" radius={[4, 4, 0, 0]} barSize={60} />
                             </BarChart>
@@ -483,7 +714,7 @@ export default function ComparisonPage() {
             </div>
 
             {/* Detailed Analysis Section */}
-            <Card>
+            <Card className="rounded-lg border-border/70">
                 <CardHeader>
                     <CardTitle>Detailed Analysis</CardTitle>
                     <CardDescription>Breakdown by Product, Region, and Category</CardDescription>
@@ -661,8 +892,36 @@ function ComparisonTable({ type, dataA, dataB, formatValue }: {
     );
 }
 
-function AIInsights({ metrics }: { metrics: ComparisonMetric[] }) {
+function AIInsights({
+    metrics,
+    dataA,
+    dataB,
+    comparisonLabel,
+}: {
+    metrics: ComparisonMetric[];
+    dataA: SalesDataRow[];
+    dataB: SalesDataRow[];
+    comparisonLabel: string;
+}) {
     const { formatCurrency } = useCurrency();
+    const movers = useMemo(() => {
+        const byProduct = new Map<string, { a: number; b: number }>();
+        dataA.forEach((r) => {
+            const cur = byProduct.get(r.product_id) ?? { a: 0, b: 0 };
+            cur.a += r.revenue;
+            byProduct.set(r.product_id, cur);
+        });
+        dataB.forEach((r) => {
+            const cur = byProduct.get(r.product_id) ?? { a: 0, b: 0 };
+            cur.b += r.revenue;
+            byProduct.set(r.product_id, cur);
+        });
+        const diffs = Array.from(byProduct.entries()).map(([id, v]) => ({ id, delta: v.a - v.b }));
+        const topGainer = [...diffs].sort((x, y) => y.delta - x.delta).find((d) => d.delta > 0);
+        const topDecliner = [...diffs].sort((x, y) => x.delta - y.delta).find((d) => d.delta < 0);
+        return { topGainer, topDecliner };
+    }, [dataA, dataB]);
+
     if (!metrics) return null;
 
     const revenue = metrics.find(m => m.label === 'Total Revenue');
@@ -674,20 +933,44 @@ function AIInsights({ metrics }: { metrics: ComparisonMetric[] }) {
     const direction = isPositive ? 'increased' : 'decreased';
 
     return (
-        <Card className="bg-muted/50 border-none">
-            <CardContent className="pt-6 flex items-start gap-4">
-                <div className={`p-2 rounded-full ${isPositive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                    {isPositive ? <TrendingUp className="h-6 w-6" /> : <TrendingDown className="h-6 w-6" />}
+        <Card className="rounded-lg border-border/70 bg-muted/20">
+            <CardContent className="pt-5 pb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-3.5">
+                    <div className={cn('p-2.5 rounded-md border shrink-0', isPositive ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400' : 'bg-destructive/10 border-destructive/30 text-destructive')}>
+                        {isPositive ? <TrendingUp className="h-5 w-5" /> : <TrendingDown className="h-5 w-5" />}
+                    </div>
+                    <div className="space-y-1">
+                        <h3 className="text-sm font-semibold">Performance Insight</h3>
+                        <p className="text-xs text-muted-foreground leading-relaxed">
+                            Revenue {direction} by <span className={cn('font-semibold tabular-nums', isPositive ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive')}>{Math.abs(revenue.percentChange).toFixed(1)}%</span>
+                            {' '}(from {formatCurrency(revenue.valueB, { maximumFractionDigits: 0 })} in {comparisonLabel} to{' '}
+                            {formatCurrency(revenue.valueA, { maximumFractionDigits: 0 })}), while unit volume {sales.percentChange >= 0 ? 'grew' : 'shrank'} by{' '}
+                            <span className="font-medium tabular-nums">{Math.abs(sales.percentChange).toFixed(1)}%</span>.
+                        </p>
+                    </div>
                 </div>
-                <div>
-                    <h3 className="font-semibold text-lg">Performance Insight</h3>
-                    <p className="text-muted-foreground">
-                        Your revenue {direction} by <span className={`font-bold ${isPositive ? 'text-green-600' : 'text-red-600'}`}>{Math.abs(revenue.percentChange).toFixed(1)}%</span>
-                        (from {formatCurrency(revenue.valueB, { maximumFractionDigits: 0 })} to{' '}
-                        {formatCurrency(revenue.valueA, { maximumFractionDigits: 0 })}),
-                        while transaction volume {sales.percentChange >= 0 ? 'grew' : 'shrank'} by {Math.abs(sales.percentChange).toFixed(1)}%.
-                    </p>
-                </div>
+                {(movers.topGainer || movers.topDecliner) && (
+                    <div className="flex flex-wrap sm:flex-nowrap gap-2 shrink-0 text-xs">
+                        {movers.topGainer && (
+                            <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5">
+                                <span className="text-muted-foreground">Top Gainer: </span>
+                                <span className="font-mono font-semibold">{movers.topGainer.id}</span>{' '}
+                                <span className="text-emerald-600 dark:text-emerald-400 font-medium tabular-nums">
+                                    +{formatCurrency(movers.topGainer.delta, { maximumFractionDigits: 0 })}
+                                </span>
+                            </div>
+                        )}
+                        {movers.topDecliner && (
+                            <div className="rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1.5">
+                                <span className="text-muted-foreground">Top Decline: </span>
+                                <span className="font-mono font-semibold">{movers.topDecliner.id}</span>{' '}
+                                <span className="text-destructive font-medium tabular-nums">
+                                    {formatCurrency(movers.topDecliner.delta, { maximumFractionDigits: 0 })}
+                                </span>
+                            </div>
+                        )}
+                    </div>
+                )}
             </CardContent>
         </Card>
     );
