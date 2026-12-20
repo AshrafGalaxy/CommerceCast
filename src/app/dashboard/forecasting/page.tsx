@@ -554,12 +554,25 @@ export default function ForecastingPage() {
       } catch {
         const series = dataForApi.map((d) => Number(d.sales ?? d.quantity ?? 0));
         const dates = dataForApi.map((d) => d.date);
-        const localResult = backtestLocalModels(series, dates, selectedComparisonModels);
+        const holdoutPeriods = Math.min(
+          forecastHorizon,
+          Math.max(3, Math.floor(series.length * 0.2))
+        );
+        const localResult = backtestLocalModels(
+          series,
+          dates,
+          selectedComparisonModels,
+          holdoutPeriods
+        );
         setComparisonResult(localResult);
         setComparisonSource('local');
+        const trainLen = series.length - holdoutPeriods;
         toast({
           title: 'Holdout Backtest Complete',
-          description: 'Evaluated models on recent holdout periods using in-browser backtesting.',
+          description:
+            trainLen < 14
+              ? `Evaluated ${holdoutPeriods} holdout periods in-browser (under 14 training periods, seasonal models fall back to trend smoothing).`
+              : `Evaluated ${holdoutPeriods} holdout periods using in-browser backtesting.`,
         });
       }
     } finally {
@@ -578,6 +591,9 @@ export default function ForecastingPage() {
     let winner: string | null = null;
     let lowestWmape = Number.POSITIVE_INFINITY;
     Object.entries(comparisonResult.models).forEach(([name, data]) => {
+      if (data.error || !Array.isArray(data.forecast) || data.forecast.length === 0) {
+        return;
+      }
       const pct = data.metrics.mape <= 1 ? data.metrics.mape * 100 : data.metrics.mape;
       if (pct < lowestWmape) {
         lowestWmape = pct;
@@ -1050,30 +1066,37 @@ export default function ForecastingPage() {
                       </TableHeader>
                       <TableBody>
                         {Object.entries(comparisonResult.models).map(([name, data]) => {
+                          const hasModelError = Boolean(data.error) || !Array.isArray(data.forecast) || data.forecast.length === 0;
                           const wmapePct = data.metrics.mape <= 1 ? data.metrics.mape * 100 : data.metrics.mape;
-                          const isWinner = name === bestComparisonModel;
+                          const isWinner = !hasModelError && name === bestComparisonModel;
                           return (
                             <TableRow key={name}>
                               <TableCell className="font-medium capitalize">
                                 <div className="flex items-center gap-2">
                                   <span>{name}</span>
+                                  {hasModelError && (
+                                    <Badge variant="destructive" className="rounded-full text-[10px] px-1.5 py-0">
+                                      Failed
+                                    </Badge>
+                                  )}
                                   {isWinner && (
                                     <Badge variant="outline" className="rounded-full border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] px-1.5 py-0">
                                       Lowest Error
                                     </Badge>
                                   )}
-                                  {comparisonSource === 'local' && (
+                                  {comparisonSource === 'local' && !hasModelError && (
                                     <span className="text-[10px] text-muted-foreground">(local)</span>
                                   )}
                                 </div>
                               </TableCell>
-                              <TableCell className="tabular-nums">{data.metrics.mae.toFixed(2)}</TableCell>
-                              <TableCell className="tabular-nums">{data.metrics.rmse.toFixed(2)}</TableCell>
-                              <TableCell className="tabular-nums">{wmapePct.toFixed(2)}%</TableCell>
+                              <TableCell className="tabular-nums">{hasModelError ? '—' : data.metrics.mae.toFixed(2)}</TableCell>
+                              <TableCell className="tabular-nums">{hasModelError ? '—' : data.metrics.rmse.toFixed(2)}</TableCell>
+                              <TableCell className="tabular-nums">{hasModelError ? '—' : `${wmapePct.toFixed(2)}%`}</TableCell>
                               <TableCell className="text-right">
                                 <Button
                                   type="button"
                                   size="sm"
+                                  disabled={hasModelError}
                                   variant={isWinner ? 'default' : 'outline'}
                                   className="h-7 rounded-md text-xs"
                                   onClick={() => {
