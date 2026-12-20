@@ -1,38 +1,78 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { AreaChart, Bot, Loader2, Database, Wand2, Download } from 'lucide-react';
 import {
-  forecastDemand,
-  type ForecastDemandOutput,
+  AreaChart,
+  Bot,
+  Check,
+  Loader2,
+  Database,
+  Wand2,
+  Download,
+  TrendingUp,
+  Calendar,
+  Activity,
+  Award,
+} from 'lucide-react';
+import {
   recommendModel,
   type ForecastModel,
 } from '@/ai/flows/ai-powered-demand-forecasting';
 import { getPythonForecast, compareModels, type ComparisonResult } from '@/actions/forecast';
-import { doubleExponentialSmoothing } from '@/services/forecasting-service';
+import {
+  backtestLocalModels,
+  conformalIntervalForecast,
+  pickBestLocalModel,
+  type LocalForecastModel,
+} from '@/services/forecasting-service';
 import { useToast } from '@/hooks/use-toast';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Line, LineChart, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import {
+  Area,
+  ComposedChart,
+  Line,
+  LineChart,
+  XAxis,
+  YAxis,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+} from 'recharts';
 import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
 import useLocalStorage from '@/hooks/use-local-storage';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { DatasetEmptyState, buildDemoSalesStorage } from '@/components/dataset-empty-state';
+import { cn } from '@/lib/utils';
+
+type EngineModelId =
+  | 'auto'
+  | 'prophet-python'
+  | 'xgboost-python'
+  | 'arima-python'
+  | 'ensemble'
+  | 'holt-winters'
+  | 'croston-sba'
+  | 'des'
+  | 'ses';
 
 type SalesRecord = {
   date: string;
   sales?: number;
   predicted_sales?: number;
+  yhat_lower?: number;
+  yhat_upper?: number;
   quantity?: number;
   region?: string;
   product_category?: string;
+  product_id?: string;
   [key: string]: unknown;
 };
 
@@ -43,110 +83,112 @@ type SalesDataStorage = {
 
 type ForecastDataStorage = {
   forecastData: string;
-}
+};
 
+type ChartPoint = {
+  date: string;
+  sales?: number;
+  predicted_sales?: number;
+  yhat_lower?: number;
+  yhat_upper?: number;
+  confidenceRange?: [number, number];
+};
 
-import { parseCommerceCsv } from '@/lib/csv-parser';
+const COMPARISON_OPTIONS = [
+  { id: 'prophet', label: 'Prophet', hint: 'Weekly & holiday seasonality' },
+  { id: 'arima', label: 'ARIMA', hint: 'Autoregressive trend' },
+  { id: 'xgboost', label: 'XGBoost', hint: 'Lag & calendar features' },
+  { id: 'ensemble', label: 'Weighted Ensemble', hint: '1 / WMAPE blend' },
+] as const;
+
+const SETTINGS_TO_ENGINE_MAP: Record<string, EngineModelId> = {
+  dynamic: 'auto',
+  auto: 'auto',
+  prophet: 'prophet-python',
+  'prophet-python': 'prophet-python',
+  xgboost: 'xgboost-python',
+  'xgboost-python': 'xgboost-python',
+  arima: 'arima-python',
+  'arima-python': 'arima-python',
+  holtwinters: 'holt-winters',
+  'holt-winters': 'holt-winters',
+  'croston-sba': 'croston-sba',
+  ensemble: 'ensemble',
+  des: 'des',
+  ses: 'ses',
+};
 
 function parseCsvToJson(csv: string): SalesRecord[] {
-  const { rows } = parseCommerceCsv(csv);
-  return rows.map((r) => ({ ...r })) as SalesRecord[];
-}
+  if (!csv || typeof csv !== 'string') return [];
+  const lines = csv.trim().split('\n');
+  if (lines.length < 2) return [];
 
+  let headerRowIndex = 0;
+  if (lines[0].toLowerCase().includes('company name')) {
+    headerRowIndex = 1;
+  }
+  if (lines.length <= headerRowIndex) return [];
 
-function normalizeDate(dateStr: string): string {
-  if (!dateStr) return '';
-  const date = new Date(dateStr);
-  if (!isNaN(date.getTime())) {
-    return format(date, 'yyyy-MM-dd');
-  }
-  // Try parsing DD-MM-YYYY manually
-  const parts = dateStr.split(/[-/]/);
-  if (parts.length === 3) {
-    // Assume DD-MM-YYYY if first part > 12 or if year is last
-    const d = parseInt(parts[0], 10);
-    const m = parseInt(parts[1], 10);
-    const y = parseInt(parts[2], 10);
-    if (!isNaN(d) && !isNaN(m) && !isNaN(y)) {
-      // Simple heuristic: if year is last (4 digits), assume DD-MM-YYYY or MM-DD-YYYY
-      if (parts[2].length === 4) {
-        const dateObj = new Date(y, m - 1, d);
-        if (!isNaN(dateObj.getTime())) return format(dateObj, 'yyyy-MM-dd');
-      }
-    }
-  }
-  return dateStr; // Fallback
+  const headers = lines[headerRowIndex].split(',').map((h) => h.trim().toLowerCase().replace(/['"]/g, ''));
+
+  return lines.slice(headerRowIndex + 1).map((line) => {
+    const values = line.split(',');
+    const obj: Record<string, string | number> = {};
+    headers.forEach((header, index) => {
+      const value = values[index] ? values[index].trim().replace(/['"]/g, '') : '';
+      const numValue = Number(value);
+      obj[header] = isNaN(numValue) || value === '' ? value : numValue;
+    });
+    return obj as unknown as SalesRecord;
+  });
 }
 
 function aggregateData(data: SalesRecord[], periodInDays: number): SalesRecord[] {
-  // Always normalize first
-  const normalizedData = data.map(d => ({ ...d, date: normalizeDate(d.date) })).filter(d => d.date);
-
   if (periodInDays <= 1) {
-    // If daily, just sum up sales for the same day (handles duplicate dates)
-    const dailyAggregated: Record<string, SalesRecord> = {};
-    normalizedData.forEach((record) => {
-      const key = record.date;
-      if (!dailyAggregated[key]) {
-        dailyAggregated[key] = { ...record, sales: 0 };
-      }
-      dailyAggregated[key].sales! += record.sales || record.quantity || 0;
-    });
-
-    // Fill in missing dates with 0 sales
-    const sortedDates = Object.keys(dailyAggregated).sort((a, b) => new Date(a).getTime() - new Date(b).getTime());
-    if (sortedDates.length > 0) {
-      const startDate = new Date(sortedDates[0]);
-      const endDate = new Date(sortedDates[sortedDates.length - 1]);
-
-      for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
-        const dateStr = format(d, 'yyyy-MM-dd');
-        if (!dailyAggregated[dateStr]) {
-          dailyAggregated[dateStr] = { date: dateStr, sales: 0 };
-        }
-      }
-    }
-
-    return Object.values(dailyAggregated).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  }
-
-  if (normalizedData.length === 0) return [];
-
-  const sortedData = normalizedData.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  const aggregated: Record<string, SalesRecord> = {};
-  const firstDate = new Date(sortedData[0].date);
-
-  sortedData.forEach((record) => {
-    try {
+    // Still aggregate by date so multi-SKU/multi-row dates sum into a clean time series
+    const daily: { [key: string]: SalesRecord } = {};
+    data.forEach((record) => {
+      if (!record.date) return;
       const d = new Date(record.date);
       if (isNaN(d.getTime())) return;
-
-      const timeDiff = d.getTime() - firstDate.getTime();
-      const dayDiff = Math.floor(timeDiff / (1000 * 3600 * 24));
-      const periodIndex = Math.floor(dayDiff / periodInDays);
-
-      const periodStartDate = new Date(firstDate);
-      periodStartDate.setDate(firstDate.getDate() + periodIndex * periodInDays);
-
-      const key = format(periodStartDate, 'yyyy-MM-dd');
-
-      if (!aggregated[key]) {
-        aggregated[key] = {
-          date: key,
-          sales: 0,
-        };
+      const key = format(d, 'yyyy-MM-dd');
+      if (!daily[key]) {
+        daily[key] = { date: key, sales: 0 };
       }
-      aggregated[key].sales! += record.sales || record.quantity || 0;
-    } catch {
-      console.warn(`Could not parse date for record:`, record);
+      daily[key].sales! += Number(record.sales ?? record.quantity ?? 0) || 0;
+    });
+    return Object.values(daily).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  }
+
+  const sortedData = [...data].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  if (sortedData.length === 0) return [];
+
+  const aggregated: { [key: string]: SalesRecord } = {};
+  const firstDate = new Date(sortedData[0].date);
+  if (isNaN(firstDate.getTime())) return [];
+
+  sortedData.forEach((record) => {
+    if (!record.date) return;
+    const d = new Date(record.date);
+    if (isNaN(d.getTime())) return;
+
+    const timeDiff = d.getTime() - firstDate.getTime();
+    const dayDiff = Math.floor(timeDiff / (1000 * 3600 * 24));
+    const periodIndex = Math.floor(dayDiff / periodInDays);
+
+    const periodStartDate = new Date(firstDate);
+    periodStartDate.setDate(firstDate.getDate() + periodIndex * periodInDays);
+    const key = format(periodStartDate, 'yyyy-MM-dd');
+
+    if (!aggregated[key]) {
+      aggregated[key] = { date: key, sales: 0 };
     }
+    aggregated[key].sales! += Number(record.sales ?? record.quantity ?? 0) || 0;
   });
 
   return Object.values(aggregated).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 }
 
-
-// Basic Markdown to HTML renderer
 function Markdown({ content }: { content: string }) {
   if (!content) return null;
   const processLists = (text: string) => {
@@ -166,15 +208,12 @@ function Markdown({ content }: { content: string }) {
           html += '</ul>';
           inList = false;
         }
-        // Only wrap non-empty lines in paragraphs
         if (line.trim()) {
           html += `<p>${line}</p>`;
         }
       }
     }
-    if (inList) {
-      html += '</ul>';
-    }
+    if (inList) html += '</ul>';
     return html;
   };
 
@@ -187,18 +226,16 @@ function Markdown({ content }: { content: string }) {
       .replace(/'/g, '&#39;');
 
   let html = processLists(escapeHtml(content));
-  html = html
-    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') // Bold
-    .replace(/\*(.*?)\*/g, '<em>$1</em>'); // Italics
+  html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\*(.*?)\*/g, '<em>$1</em>');
 
   return <div className="prose prose-sm max-w-none text-muted-foreground" dangerouslySetInnerHTML={{ __html: html }} />;
 }
-
 
 export default function ForecastingPage() {
   const { toast } = useToast();
   const [salesStorage, setSalesStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
   const [, setForecastStorage] = useLocalStorage<ForecastDataStorage>('forecast-data', { forecastData: '' });
+
   const allData = useMemo(() => {
     if (!salesStorage.currentData) return [];
     return parseCsvToJson(salesStorage.currentData);
@@ -218,19 +255,42 @@ export default function ForecastingPage() {
   };
 
   const [forecastHorizon, setForecastHorizon] = useState(30);
-  const [model, setModel] = useState<ForecastModel>('dynamic');
+  const [model, setModel] = useState<EngineModelId>('auto');
+  const [aggregationPeriod, setAggregationPeriod] = useState(1);
+  const [isLoading, setIsLoading] = useState(false);
+  const [recommendationsText, setRecommendationsText] = useState<string | null>(null);
+  const [engineUsedLabel, setEngineUsedLabel] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [horizonError, setHorizonError] = useState<string | null>(null);
+  const [aggregationError, setAggregationError] = useState<string | null>(null);
+  const [chartData, setChartData] = useState<ChartPoint[]>([]);
+
+  const [regionFilter, setRegionFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [skuFilter, setSkuFilter] = useState('all');
+
+  const [recommendedModel, setRecommendedModel] = useState<ForecastModel | null>(null);
+  const [recommendationReason, setRecommendationReason] = useState<string | null>(null);
+  const [isRecommending, setIsRecommending] = useState(false);
+
+  // Comparison State
+  const [selectedComparisonModels, setSelectedComparisonModels] = useState<string[]>(['prophet', 'arima', 'xgboost', 'ensemble']);
+  const [isComparing, setIsComparing] = useState(false);
+  const [comparisonResult, setComparisonResult] = useState<ComparisonResult | null>(null);
+  const [comparisonSource, setComparisonSource] = useState<'python' | 'local' | null>(null);
+  const [comparisonError, setComparisonError] = useState<string | null>(null);
 
   useEffect(() => {
     const syncTimer = window.setTimeout(() => {
       try {
         const raw = window.localStorage.getItem('commercecast-forecast-defaults');
         if (!raw) return;
-        const parsed = JSON.parse(raw) as { horizon?: number; model?: ForecastModel };
+        const parsed = JSON.parse(raw) as { horizon?: number; model?: string };
         if (typeof parsed.horizon === 'number' && parsed.horizon >= 1 && parsed.horizon <= 365) {
           setForecastHorizon(parsed.horizon);
         }
-        if (parsed.model) {
-          setModel(parsed.model);
+        if (parsed.model && SETTINGS_TO_ENGINE_MAP[parsed.model]) {
+          setModel(SETTINGS_TO_ENGINE_MAP[parsed.model]);
         }
       } catch {
         // ignore malformed forecast defaults
@@ -238,173 +298,200 @@ export default function ForecastingPage() {
     }, 0);
     return () => window.clearTimeout(syncTimer);
   }, []);
-  const [aggregationPeriod, setAggregationPeriod] = useState(1);
-  const [isLoading, setIsLoading] = useState(false);
-  const [result, setResult] = useState<(ForecastDemandOutput & { reasoning?: string }) | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [horizonError, setHorizonError] = useState<string | null>(null);
-  const [aggregationError, setAggregationError] = useState<string | null>(null);
-
-  const [chartData, setChartData] = useState<Array<{ date: string; sales?: number; predicted_sales?: number }>>([]);
-
-  const [regionFilter, setRegionFilter] = useState('all');
-  const [categoryFilter, setCategoryFilter] = useState('all');
-
-  const [recommendedModel, setRecommendedModel] = useState<ForecastModel | null>(null);
-  const [recommendationReason, setRecommendationReason] = useState<string | null>(null);
-  const [isRecommending, setIsRecommending] = useState(false);
-
-  // Comparison State
-  const [selectedComparisonModels, setSelectedComparisonModels] = useState<string[]>(['prophet', 'arima', 'xgboost']);
-  const [isComparing, setIsComparing] = useState(false);
-  const [comparisonResult, setComparisonResult] = useState<ComparisonResult | null>(null);
-  const [comparisonError, setComparisonError] = useState<string | null>(null);
-
-  const handleRecommendModel = async () => {
-    if (allData.length > 0) {
-      setIsRecommending(true);
-      setRecommendedModel(null);
-      setRecommendationReason(null);
-      setError(null);
-      try {
-        const recommendation = await recommendModel({ dataSample: JSON.stringify(allData.slice(0, 50)) });
-        setRecommendedModel(recommendation.recommendedModel);
-        setRecommendationReason(recommendation.reasoning);
-        setModel(recommendation.recommendedModel);
-      } catch (e) {
-        console.error("Failed to get model recommendation:", e);
-        setError("Could not get a model recommendation at this time.");
-        toast({
-          variant: 'destructive',
-          title: 'Recommendation Unavailable',
-          description: 'AI model recommendation failed. You can still select a model manually.',
-        });
-      } finally {
-        setIsRecommending(false);
-      }
-    }
-  };
 
   const filteredData = useMemo(() => {
-    let data = allData;
-    if (regionFilter !== 'all') {
-      data = data.filter((d) => d.region === regionFilter);
-    }
-    if (categoryFilter !== 'all') {
-      data = data.filter((d) => d.product_category === categoryFilter);
-    }
-    return data;
-  }, [regionFilter, categoryFilter, allData]);
+    return allData.filter((d) => {
+      if (regionFilter !== 'all' && d.region !== regionFilter) return false;
+      if (categoryFilter !== 'all' && d.product_category !== categoryFilter) return false;
+      if (skuFilter !== 'all' && d.product_id !== skuFilter) return false;
+      return true;
+    });
+  }, [regionFilter, categoryFilter, skuFilter, allData]);
 
-  const { regions, categories } = useMemo(() => {
+  const { regions, categories, skus } = useMemo(() => {
     const regionSet = new Set<string>();
     const categorySet = new Set<string>();
+    const skuSet = new Set<string>();
     allData.forEach((d) => {
       if (d.region && d.region !== 'N/A') regionSet.add(d.region);
       if (d.product_category && d.product_category !== 'N/A') categorySet.add(d.product_category);
+      if (d.product_id && d.product_id !== 'N/A') skuSet.add(String(d.product_id));
     });
     return {
       regions: ['all', ...Array.from(regionSet)],
       categories: ['all', ...Array.from(categorySet)],
+      skus: ['all', ...Array.from(skuSet)],
     };
   }, [allData]);
+
+  const forecastSummary = useMemo(() => {
+    const future = chartData.filter((d) => d.predicted_sales !== undefined);
+    const historical = chartData.filter((d) => d.sales !== undefined);
+    if (future.length === 0) return null;
+
+    const totalProjected = future.reduce((acc, d) => acc + (d.predicted_sales || 0), 0);
+    const avgDaily = totalProjected / Math.max(1, future.length * aggregationPeriod);
+    const peak = future.reduce((best, cur) =>
+      (cur.predicted_sales || 0) > (best.predicted_sales || 0) ? cur : best
+    );
+
+    const recentWindow = historical.slice(-future.length);
+    const recentAvg =
+      recentWindow.length > 0
+        ? recentWindow.reduce((a, b) => a + (b.sales || 0), 0) / recentWindow.length
+        : 0;
+    const futureAvgPeriod = totalProjected / future.length;
+    const growthPct = recentAvg > 0 ? ((futureAvgPeriod - recentAvg) / recentAvg) * 100 : 0;
+
+    return {
+      totalProjected: Math.round(totalProjected),
+      avgDaily: Math.round(avgDaily * 10) / 10,
+      peakDate: peak.date,
+      peakValue: Math.round(peak.predicted_sales || 0),
+      growthPct,
+    };
+  }, [chartData, aggregationPeriod]);
+
+  const handleRecommendModel = async () => {
+    if (filteredData.length === 0) return;
+    setIsRecommending(true);
+    setRecommendedModel(null);
+    setRecommendationReason(null);
+    setError(null);
+    try {
+      const recommendation = await recommendModel({ dataSample: JSON.stringify(filteredData.slice(0, 50)) });
+      setRecommendedModel(recommendation.recommendedModel);
+      setRecommendationReason(recommendation.reasoning);
+      const mapped = SETTINGS_TO_ENGINE_MAP[recommendation.recommendedModel];
+      if (mapped) setModel(mapped);
+    } catch {
+      const aggregated = aggregateData(filteredData, aggregationPeriod);
+      const series = aggregated.map((d) => Number(d.sales ?? 0));
+      const dates = aggregated.map((d) => d.date);
+      const best = pickBestLocalModel(series, dates);
+      setModel(best.model);
+      setRecommendationReason(
+        `Local holdout backtest selected ${best.model.toUpperCase()} with ${best.wmape.toFixed(1)}% WMAPE.`
+      );
+      toast({
+        title: 'Backtest Recommendation Ready',
+        description: `Selected ${best.model.toUpperCase()} based on lowest holdout error (${best.wmape.toFixed(1)}% WMAPE).`,
+      });
+    } finally {
+      setIsRecommending(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setError(null);
-    setResult(null);
+    setRecommendationsText(null);
+    setEngineUsedLabel(null);
     setChartData([]);
 
     try {
       const dataForApi = aggregateData(filteredData, aggregationPeriod);
       if (dataForApi.length === 0) {
-        setError("Not enough data to generate a forecast with the current filters. Please broaden your criteria.");
+        setError('Not enough data to generate a forecast with the current filters. Broaden your criteria.');
         setIsLoading(false);
         return;
       }
 
-      const aggregationLevel = aggregationPeriod === 1 ? 'daily' : `${aggregationPeriod}-day`;
+      const series = dataForApi.map((d) => Number(d.sales ?? d.quantity ?? 0));
+      const dates = dataForApi.map((d) => d.date);
+      const lastDate = new Date(dates[dates.length - 1] || Date.now());
+      const steps = Math.max(1, Math.ceil(forecastHorizon / aggregationPeriod));
 
-      let response;
-      const isPythonModel = model.endsWith('-python') || model === 'ensemble';
-      const backendModelName = model.replace('-python', '');
+      let futureRows: Array<{
+        date: string;
+        predicted_sales: number;
+        yhat_lower: number;
+        yhat_upper: number;
+      }> = [];
+      let summaryMarkdown = '';
+      let usedLabel = '';
 
-      if (isPythonModel) {
+      const buildLocalConformalRows = (localModel: LocalForecastModel) => {
+        const res = conformalIntervalForecast(series, localModel, steps);
+        return res.forecast.map((yhat, idx) => {
+          const dt = new Date(lastDate);
+          dt.setDate(lastDate.getDate() + (idx + 1) * aggregationPeriod);
+          return {
+            date: dt.toISOString().slice(0, 10),
+            predicted_sales: yhat,
+            yhat_lower: res.lower[idx],
+            yhat_upper: res.upper[idx],
+          };
+        });
+      };
+
+      const isPythonRequested =
+        model === 'prophet-python' ||
+        model === 'xgboost-python' ||
+        model === 'arima-python' ||
+        model === 'ensemble';
+
+      if (isPythonRequested) {
+        const backendModelName = model.replace('-python', '');
         try {
-          const pythonResult = await getPythonForecast(backendModelName, dataForApi, forecastHorizon);
-          // Convert python result to match the structure expected by the UI
-          const forecastDataStr = JSON.stringify(pythonResult.map(d => ({
+          const pythonResult = await getPythonForecast(backendModelName, dataForApi, steps);
+          futureRows = pythonResult.map((d) => ({
             date: d.ds,
-            predicted_sales: d.yhat,
-            sales: undefined // Ensure no conflict
-          })));
-
-          response = {
-            forecastData: forecastDataStr,
-            recommendations: `### Forecast generated using ${backendModelName.toUpperCase()} (Python)\n\nThis forecast was generated using a dedicated Python backend running the ${backendModelName} algorithm.`,
-            reasoning: "User selected Python model."
-          };
-        } catch (pyError: unknown) {
-          console.warn('Python forecast unavailable, falling back to Holt DES:', pyError);
-          const series = dataForApi.map((d) => Number(d.sales ?? d.quantity ?? 0));
-          const preds = doubleExponentialSmoothing(series, forecastHorizon);
-          const lastDate = new Date(dataForApi[dataForApi.length - 1]?.date || Date.now());
-          const fallbackRows = preds.map((yhat, idx) => {
-            const dt = new Date(lastDate);
-            dt.setDate(lastDate.getDate() + (idx + 1) * aggregationPeriod);
-            return {
-              date: dt.toISOString().slice(0, 10),
-              predicted_sales: Math.max(0, Math.round(yhat)),
-            };
-          });
-
-          response = {
-            forecastData: JSON.stringify(fallbackRows),
-            recommendations: `### Fallback Forecast (In-Browser Holt's DES)\n\nThe Python ML service was unreachable for **${backendModelName.toUpperCase()}**, so CommerceCast automatically computed a trend-adjusted Double Exponential Smoothing forecast in your browser.`,
-            reasoning: 'Python ML service unavailable; used in-browser DES fallback.',
-          };
+            predicted_sales: Math.max(0, Math.round(d.yhat)),
+            yhat_lower: Math.max(0, Math.round(d.yhat_lower)),
+            yhat_upper: Math.max(0, Math.round(d.yhat_upper)),
+          }));
+          usedLabel = `${backendModelName.toUpperCase()} (Python ML)`;
+          summaryMarkdown = `Forecast generated using **${backendModelName.toUpperCase()}** with calibrated prediction intervals across **${steps}** horizon period(s).`;
+        } catch {
+          const fallbackLocal: LocalForecastModel =
+            model === 'arima-python' ? 'des' : 'holt-winters';
+          futureRows = buildLocalConformalRows(fallbackLocal);
+          usedLabel = `${fallbackLocal.toUpperCase()} (Conformal Fallback)`;
+          summaryMarkdown = `Generated using **${fallbackLocal.toUpperCase()}** with **Split Conformal P10–P90 intervals** calibrated from holdout residuals.`;
           toast({
-            title: 'Local Forecast Generated',
-            description: 'Our cloud forecasting engine is temporarily busy, so we generated a trend-based forecast locally.',
+            title: 'Local Conformal Forecast Ready',
+            description: `Generated ${fallbackLocal.toUpperCase()} forecast with calibrated P10–P90 confidence bands.`,
           });
         }
+      } else if (model === 'auto') {
+        const best = pickBestLocalModel(series, dates);
+        futureRows = buildLocalConformalRows(best.model);
+        usedLabel = `Auto-Select → ${best.model.toUpperCase()} (${best.wmape.toFixed(1)}% WMAPE)`;
+        summaryMarkdown = `Walk-forward holdout backtesting evaluated Seasonal Holt-Winters, DES, SES, and Croston SBA and automatically selected **${best.model.toUpperCase()}** (**${best.wmape.toFixed(1)}% WMAPE**) with **Split Conformal P10–P90 bands**.`;
       } else {
-        response = await forecastDemand({
-          historicalData: JSON.stringify(dataForApi),
-          forecastHorizon,
-          model,
-          aggregationLevel: aggregationLevel,
-        });
+        futureRows = buildLocalConformalRows(model);
+        usedLabel = `${model.toUpperCase()} (Conformal P10–P90)`;
+        summaryMarkdown = `Computed **${model.toUpperCase()}** point forecast and empirical **Split Conformal P10–P90** intervals from holdout residuals.`;
       }
 
-      setResult(response);
-      setForecastStorage({ forecastData: response.forecastData });
+      setEngineUsedLabel(usedLabel);
+      setRecommendationsText(summaryMarkdown);
+      setForecastStorage({
+        forecastData: JSON.stringify(futureRows),
+      });
+      window.dispatchEvent(new Event('commercecast:data-updated'));
 
-      const originalParsed: SalesRecord[] = dataForApi.map((d) => ({ date: d.date, sales: d.sales || d.quantity }));
+      const historicalPoints: ChartPoint[] = dataForApi.map((d) => ({
+        date: d.date,
+        sales: Number(d.sales ?? d.quantity ?? 0),
+      }));
 
-      let forecastParsed: SalesRecord[] = [];
-      try {
-        forecastParsed = JSON.parse(response.forecastData);
-        forecastParsed = forecastParsed.map((d) => ({ ...d, predicted_sales: d.sales || d.predicted_sales }));
-      } catch (jsonErr) {
-        console.error('Failed to parse forecast JSON:', jsonErr);
-        setError('The AI returned an invalid forecast format. Please try again.');
-        setIsLoading(false);
-        return;
-      }
+      const forecastPoints: ChartPoint[] = futureRows.map((d) => ({
+        date: d.date,
+        predicted_sales: d.predicted_sales,
+        yhat_lower: d.yhat_lower,
+        yhat_upper: d.yhat_upper,
+        confidenceRange: [d.yhat_lower, d.yhat_upper],
+      }));
 
-      const combinedData = [...originalParsed, ...forecastParsed].map((d) => {
-        const item: { date: string; sales?: number; predicted_sales?: number } = { date: d.date };
-        if (d.sales !== undefined) item.sales = d.sales;
-        if (d.predicted_sales !== undefined) item.predicted_sales = d.predicted_sales;
-        return item;
-      }).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-
-      setChartData(combinedData);
-    } catch (err) {
-      console.error(err);
-      setError('Failed to generate forecast. The AI model may be temporarily unavailable.');
+      const combined = [...historicalPoints, ...forecastPoints].sort(
+        (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+      );
+      setChartData(combined);
+    } catch {
+      setError('Could not generate the forecast right now. Verify your dataset dates and try again.');
     } finally {
       setIsLoading(false);
     }
@@ -418,11 +505,7 @@ export default function ForecastingPage() {
       return;
     }
     setForecastHorizon(value);
-    if (value > 365) {
-      setHorizonError("Horizon cannot exceed 365 days.");
-    } else {
-      setHorizonError(null);
-    }
+    setHorizonError(value > 365 ? 'Horizon cannot exceed 365 days.' : null);
   };
 
   const handleAggregationChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -433,26 +516,23 @@ export default function ForecastingPage() {
       return;
     }
     setAggregationPeriod(value);
-    if (value > 180) {
-      setAggregationError("Aggregation period cannot exceed 180 days.");
-    } else {
-      setAggregationError(null);
-    }
+    setAggregationError(value > 180 ? 'Aggregation period cannot exceed 180 days.' : null);
   };
 
   const handleCompareModels = async () => {
     if (selectedComparisonModels.length === 0) {
-      setComparisonError("Please select at least one model to compare.");
+      setComparisonError('Select at least one model to compare.');
       return;
     }
     setIsComparing(true);
     setComparisonError(null);
     setComparisonResult(null);
+    setComparisonSource(null);
 
     try {
       const dataForApi = aggregateData(filteredData, aggregationPeriod);
-      if (dataForApi.length < 20) {
-        const msg = 'Not enough data points for comparison. Need at least 20 periods.';
+      if (dataForApi.length < 10) {
+        const msg = 'Not enough periods for holdout comparison. Need at least 10 periods.';
         setComparisonError(msg);
         toast({
           variant: 'destructive',
@@ -463,481 +543,672 @@ export default function ForecastingPage() {
         return;
       }
 
-      const result = await compareModels(selectedComparisonModels, dataForApi, forecastHorizon);
-      setComparisonResult(result);
-    } catch (err: unknown) {
-      console.error("Comparison failed", err);
-      const msg = err instanceof Error ? err.message : 'Unable to run model comparison right now. Please try again shortly.';
-      setComparisonError(msg);
-      toast({
-        variant: 'destructive',
-        title: 'Model Comparison Failed',
-        description: msg,
-      });
+      try {
+        const pyResult = await compareModels(selectedComparisonModels, dataForApi, forecastHorizon);
+        setComparisonResult(pyResult);
+        setComparisonSource('python');
+      } catch {
+        const series = dataForApi.map((d) => Number(d.sales ?? d.quantity ?? 0));
+        const dates = dataForApi.map((d) => d.date);
+        const localResult = backtestLocalModels(series, dates, selectedComparisonModels);
+        setComparisonResult(localResult);
+        setComparisonSource('local');
+        toast({
+          title: 'Holdout Backtest Complete',
+          description: 'Evaluated models on recent holdout periods using in-browser backtesting.',
+        });
+      }
     } finally {
       setIsComparing(false);
     }
   };
 
-  const toggleComparisonModel = (model: string) => {
-    setSelectedComparisonModels(prev =>
-      prev.includes(model) ? prev.filter(m => m !== model) : [...prev, model]
+  const toggleComparisonModel = (m: string) => {
+    setSelectedComparisonModels((prev) =>
+      prev.includes(m) ? prev.filter((item) => item !== m) : [...prev, m]
     );
   };
+
+  const bestComparisonModel = useMemo(() => {
+    if (!comparisonResult) return null;
+    let winner: string | null = null;
+    let lowestWmape = Number.POSITIVE_INFINITY;
+    Object.entries(comparisonResult.models).forEach(([name, data]) => {
+      const pct = data.metrics.mape <= 1 ? data.metrics.mape * 100 : data.metrics.mape;
+      if (pct < lowestWmape) {
+        lowestWmape = pct;
+        winner = name;
+      }
+    });
+    return winner;
+  }, [comparisonResult]);
 
   const hasErrors = !!horizonError || !!aggregationError;
 
   const handleExportForecast = () => {
     if (!chartData || chartData.length === 0) return;
 
-    // Prepare data for export
-    const exportData = chartData.map(row => ({
+    const exportData = chartData.map((row) => ({
       Date: row.date,
       'Historical Sales': row.sales !== undefined ? row.sales : '',
-      'Predicted Sales': row.predicted_sales !== undefined ? row.predicted_sales : ''
+      'Predicted Sales': row.predicted_sales !== undefined ? row.predicted_sales : '',
+      'Lower Bound (P10)': row.yhat_lower !== undefined ? row.yhat_lower : '',
+      'Upper Bound (P90)': row.yhat_upper !== undefined ? row.yhat_upper : '',
     }));
 
-    // Use centralized export utility
     import('@/utils/export-utils').then(({ exportToCSV }) => {
       exportToCSV(exportData, `forecast_export_${model}_${new Date().toISOString().split('T')[0]}`);
     });
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="flex flex-col">
-          <h1 className="text-2xl font-semibold md:text-3xl font-headline">AI-Powered Demand Forecasting</h1>
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight">Demand Forecasting</h1>
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Database className="h-4 w-4" />
             <span>Data Status:</span>
-            <span className={`font-semibold ${dataSourceStatus === 'synced' ? 'text-green-600' : 'text-muted-foreground'}`}>
+            <span className={`font-semibold ${dataSourceStatus === 'synced' ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
               {dataSourceStatus === 'synced' ? 'Synced with uploaded data' : 'No dataset loaded'}
             </span>
           </div>
         </div>
       </div>
+
       {dataSourceStatus === 'empty' ? (
         <DatasetEmptyState
           title="No dataset for forecasting"
-          description="Upload your historical sales CSV in Data Sources or load the 60-day demo store dataset to run AI and statistical forecasts."
+          description="Upload your historical sales CSV in Data Sources or load the 60-day demo store dataset to run statistical and ML forecasts."
           onLoadDemo={handleLoadDemoDataset}
         />
       ) : (
         <>
-      <Alert>
-        <Wand2 className="h-4 w-4" />
-        <AlertTitle>How It Works</AlertTitle>
-        <AlertDescription>
-          This tool uses AI to predict future sales. Filter your data, choose an aggregation period and forecasting model, and set how far into the future you want to predict. The AI can also recommend the best model for your data.
-        </AlertDescription>
-      </Alert>
-
-
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Generate Forecast</CardTitle>
-          <CardDescription>
-            Configure your parameters, filter data, and select a forecasting model to get started.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 items-start">
-              <div className="grid gap-2">
-                <Label htmlFor="forecast-horizon">Forecast Horizon (Days)</Label>
-                <Input
-                  id="forecast-horizon"
-                  type="number"
-                  value={forecastHorizon}
-                  onChange={handleHorizonChange}
-                  min="1"
-                  max="365"
-                  className={horizonError ? 'border-destructive' : ''}
-                />
-                {horizonError ? (
-                  <p className='text-xs text-destructive'>{horizonError}</p>
-                ) : (
-                  <p className='text-xs text-muted-foreground'>e.g., 30 for a month, 365 for a year</p>
-                )}
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="aggregation-period">Aggregation Period (Days)</Label>
-                <Input
-                  id="aggregation-period"
-                  type="number"
-                  value={aggregationPeriod}
-                  onChange={handleAggregationChange}
-                  min="1"
-                  max="180"
-                  className={aggregationError ? 'border-destructive' : ''}
-                />
-                {aggregationError ? (
-                  <p className='text-xs text-destructive'>{aggregationError}</p>
-                ) : (
-                  <p className='text-xs text-muted-foreground'>1 for daily, 7 for weekly, etc.</p>
-                )}
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="region-filter">Region</Label>
-                <Select value={regionFilter} onValueChange={setRegionFilter} disabled={regions.length <= 2}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Filter by region..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {regions.map((r) => (
-                      <SelectItem key={r} value={r}>
-                        {r === 'all' ? 'All Regions' : r}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="category-filter">Product Category</Label>
-                <Select
-                  value={categoryFilter}
-                  onValueChange={setCategoryFilter}
-                  disabled={categories.length <= 2}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Filter by category..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categories.map((c) => (
-                      <SelectItem key={c} value={c}>
-                        {c === 'all' ? 'All Categories' : c}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="model-select">Forecasting Model</Label>
-                <Select value={model} onValueChange={(value: string) => setModel(value as ForecastModel)}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a model" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="dynamic">Dynamic Ensemble (AI)</SelectItem>
-                    <SelectItem value="ses">Simple Exponential Smoothing</SelectItem>
-                    <SelectItem value="des">Double Exponential Smoothing</SelectItem>
-                    <SelectItem value="arima">ARIMA (AI-Assisted)</SelectItem>
-                    <SelectItem value="prophet">Prophet (AI-Assisted)</SelectItem>
-                    <SelectItem value="xgboost">XGBoost (AI-Assisted)</SelectItem>
-                    <SelectItem value="prophet-python">Prophet (Python Native)</SelectItem>
-                    <SelectItem value="xgboost-python">XGBoost (Python Native)</SelectItem>
-                    <SelectItem value="arima-python">ARIMA (Python Native)</SelectItem>
-                    <SelectItem value="ensemble">Ensemble (Average)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {recommendedModel && recommendationReason && (
-              <Alert className="mt-4 text-sm">
-                <Wand2 className="h-4 w-4" />
-                <AlertTitle>AI Recommendation</AlertTitle>
-                <AlertDescription>
-                  Based on your data, the recommended model is <span className='capitalize font-semibold'>{recommendedModel}</span>. Reason: {recommendationReason}
-                </AlertDescription>
-              </Alert>
-            )}
-
-            <div className="flex flex-wrap items-center gap-4">
-              <Button type="submit" disabled={isLoading || hasErrors}>
-                {isLoading ? (
-                  <>
-                    <Loader2 className=" h-4 w-4 animate-spin" />
-                    Generating Forecast...
-                  </>
-                ) : (
-                  <>
-                    <AreaChart className=" h-4 w-4" />
-                    Generate Forecast
-                  </>
-                )}
-              </Button>
-              <Button type="button" variant="outline" onClick={handleRecommendModel} disabled={isRecommending || isLoading || hasErrors}>
-                {isRecommending ? (
-                  <>
-                    <Loader2 className=" h-4 w-4 animate-spin" />
-                    Analyzing...
-                  </>
-                ) : (
-                  <>
-                    <Wand2 className=" h-4 w-4" />
-                    Recommend Model
-                  </>
-                )}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      {error && (
-        <Alert variant="destructive">
-          <AlertTitle>Error</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-
-      {result && (
-        <div className="space-y-6">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>Forecast Visualization</CardTitle>
-              <Button variant="outline" size="sm" onClick={handleExportForecast}>
-                <Download className=" h-4 w-4" />
-                Export CSV
-              </Button>
+          <Card className="rounded-lg border-border/70">
+            <CardHeader className="pb-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Configuration
+              </p>
+              <CardTitle className="text-base">Generate Demand Forecast</CardTitle>
+              <CardDescription>
+                Filter by region, category, or SKU, pick an aggregation window, and run a time-series model with calibrated P10–P90 intervals.
+              </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="w-full overflow-x-auto">
-                <div className="h-[400px] min-w-[800px]">
-                  <ChartContainer
-                    config={{
-                      sales: { label: 'Historical Sales', color: 'hsl(var(--chart-1))' },
-                      predicted_sales: { label: 'Forecasted Sales', color: 'hsl(var(--chart-2))' },
-                    }}
-                    className="h-full w-full"
+              <form onSubmit={handleSubmit} className="space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="forecast-horizon">Forecast Horizon (Days)</Label>
+                    <Input
+                      id="forecast-horizon"
+                      type="number"
+                      value={forecastHorizon}
+                      onChange={handleHorizonChange}
+                      min="1"
+                      max="365"
+                      className={horizonError ? 'border-destructive' : ''}
+                    />
+                    {horizonError && <p className="text-xs text-destructive">{horizonError}</p>}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="aggregation-period">Aggregation Period (Days)</Label>
+                    <Input
+                      id="aggregation-period"
+                      type="number"
+                      value={aggregationPeriod}
+                      onChange={handleAggregationChange}
+                      min="1"
+                      max="180"
+                      className={aggregationError ? 'border-destructive' : ''}
+                    />
+                    {aggregationError && <p className="text-xs text-destructive">{aggregationError}</p>}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="model-select">Forecasting Engine</Label>
+                    <Select value={model} onValueChange={(value) => setModel(value as EngineModelId)}>
+                      <SelectTrigger id="model-select">
+                        <SelectValue placeholder="Select an engine" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="auto">Auto-Select (Lowest WMAPE)</SelectItem>
+                        <SelectItem value="prophet-python">Prophet (Seasonality ML)</SelectItem>
+                        <SelectItem value="xgboost-python">XGBoost (Lag Features ML)</SelectItem>
+                        <SelectItem value="arima-python">ARIMA (Statistical)</SelectItem>
+                        <SelectItem value="ensemble">Weighted Ensemble (1 / WMAPE)</SelectItem>
+                        <SelectItem value="holt-winters">Seasonal Holt-Winters</SelectItem>
+                        <SelectItem value="croston-sba">Croston SBA (Intermittent SKU)</SelectItem>
+                        <SelectItem value="des">Double Exponential Smoothing</SelectItem>
+                        <SelectItem value="ses">Simple Exponential Smoothing</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="region-filter">Region</Label>
+                    <Select value={regionFilter} onValueChange={setRegionFilter} disabled={regions.length <= 2}>
+                      <SelectTrigger id="region-filter">
+                        <SelectValue placeholder="All Regions" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {regions.map((r) => (
+                          <SelectItem key={r} value={r}>
+                            {r === 'all' ? 'All Regions' : r}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="category-filter">Product Category</Label>
+                    <Select value={categoryFilter} onValueChange={setCategoryFilter} disabled={categories.length <= 2}>
+                      <SelectTrigger id="category-filter">
+                        <SelectValue placeholder="All Categories" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {categories.map((c) => (
+                          <SelectItem key={c} value={c}>
+                            {c === 'all' ? 'All Categories' : c}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="sku-filter">Product / SKU</Label>
+                    <Select value={skuFilter} onValueChange={setSkuFilter} disabled={skus.length <= 2}>
+                      <SelectTrigger id="sku-filter">
+                        <SelectValue placeholder="All SKUs" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {skus.map((s) => (
+                          <SelectItem key={s} value={s}>
+                            {s === 'all' ? 'All SKUs (Aggregate)' : s}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                {recommendationReason && (
+                  <Alert className="rounded-lg text-sm">
+                    <Wand2 className="h-4 w-4" />
+                    <AlertTitle>Model Recommendation</AlertTitle>
+                    <AlertDescription>
+                      {recommendedModel ? (
+                        <>
+                          Recommended engine: <span className="font-semibold uppercase">{recommendedModel}</span>.{' '}
+                        </>
+                      ) : null}
+                      {recommendationReason}
+                    </AlertDescription>
+                  </Alert>
+                )}
+
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Button type="submit" size="sm" disabled={isLoading || hasErrors} className="rounded-md">
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Generating Forecast...
+                      </>
+                    ) : (
+                      <>
+                        <AreaChart className="h-3.5 w-3.5" />
+                        Generate Forecast
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleRecommendModel}
+                    disabled={isRecommending || isLoading || hasErrors}
+                    className="rounded-md"
                   >
-                    <ResponsiveContainer>
-                      <LineChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-                        <XAxis
-                          dataKey="date"
-                          tickLine={false}
-                          axisLine={false}
-                          tickMargin={8}
-                          angle={-45}
-                          textAnchor="end"
-                          height={60}
-                          label={{ value: 'Date', position: 'insideBottomRight', offset: -10 }}
-                        />
-                        <YAxis
-                          tickLine={false}
-                          axisLine={false}
-                          tickMargin={8}
-                          label={{ value: 'Sales / Quantity', angle: -90, position: 'insideLeft' }}
-                        />
-                        <Tooltip content={<ChartTooltipContent indicator="dot" />} />
-                        <Legend verticalAlign="top" height={36} />
-                        <Line type="monotone" dataKey="sales" stroke="var(--color-sales)" strokeWidth={2} dot={{ r: 2 }} />
-                        <Line
-                          type="monotone"
-                          dataKey="predicted_sales"
-                          stroke="var(--color-predicted_sales)"
-                          strokeDasharray="5 5"
-                          strokeWidth={2}
-                          dot={{ r: 2 }}
-                        />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </ChartContainer>
+                    {isRecommending ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Analyzing...
+                      </>
+                    ) : (
+                      <>
+                        <Wand2 className="h-3.5 w-3.5" />
+                        Recommend Best Model
+                      </>
+                    )}
+                  </Button>
                 </div>
-              </div>
+              </form>
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader className="flex flex-row items-center gap-2">
-              <Bot className="h-6 w-6 text-primary" />
-              <CardTitle>AI-Powered Recommendations</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Markdown content={result.recommendations} />
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Model Comparison & Accuracy</CardTitle>
-          <CardDescription>
-            Compare the performance of different Python-native models by backtesting them on your recent data.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="flex flex-col gap-4">
-            <Label>Select Models to Compare</Label>
-            <div className="flex flex-wrap gap-4">
-              {['prophet', 'arima', 'xgboost', 'ensemble'].map((m) => (
-                <div key={m} className="flex items-center space-x-2">
-                  <Checkbox
-                    id={`compare-${m}`}
-                    checked={selectedComparisonModels.includes(m)}
-                    onCheckedChange={() => toggleComparisonModel(m)}
-                  />
-                  <Label htmlFor={`compare-${m}`} className="capitalize">{m}</Label>
-                </div>
-              ))}
-            </div>
-            <Button onClick={handleCompareModels} disabled={isComparing || isLoading} className="w-fit">
-              {isComparing ? (
-                <>
-                  <Loader2 className=" h-4 w-4 animate-spin" />
-                  Comparing...
-                </>
-              ) : (
-                "Compare Models"
-              )}
-            </Button>
-          </div>
-
-          {comparisonError && (
-            <Alert variant="destructive">
-              <AlertTitle>Error</AlertTitle>
-              <AlertDescription>{comparisonError}</AlertDescription>
+          {error && (
+            <Alert variant="destructive" className="rounded-lg">
+              <AlertTitle>Forecast Error</AlertTitle>
+              <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
 
-          {comparisonResult && (
-            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-              <div className="rounded-md border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Model</TableHead>
-                      <TableHead>MAE (Mean Abs Error)</TableHead>
-                      <TableHead>RMSE (Root Mean Sq Error)</TableHead>
-                      <TableHead>WMAPE (Weighted MAPE)</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {Object.entries(comparisonResult.models).map(([name, data]) => (
-                      <TableRow key={name}>
-                        <TableCell className="font-medium capitalize">{name}</TableCell>
-                        <TableCell>{data.metrics.mae.toFixed(2)}</TableCell>
-                        <TableCell>{data.metrics.rmse.toFixed(2)}</TableCell>
-                        <TableCell>{(data.metrics.mape * 100).toFixed(2)}%</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+          {forecastSummary && (
+            <div className="space-y-5">
+              {/* 4-Card Forecast Summary KPI Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <Card className="rounded-lg border-border/70">
+                  <CardHeader className="flex flex-row items-center justify-between pb-1.5">
+                    <CardTitle className="text-xs font-medium text-muted-foreground">
+                      Projected Total Demand
+                    </CardTitle>
+                    <Activity className="h-4 w-4 text-primary" />
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-2xl font-bold tabular-nums">
+                      {forecastSummary.totalProjected.toLocaleString()} units
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Next {forecastHorizon} days
+                    </p>
+                  </CardContent>
+                </Card>
+
+                <Card className="rounded-lg border-border/70">
+                  <CardHeader className="flex flex-row items-center justify-between pb-1.5">
+                    <CardTitle className="text-xs font-medium text-muted-foreground">
+                      Projected Daily Avg
+                    </CardTitle>
+                    <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-2xl font-bold tabular-nums">
+                      {forecastSummary.avgDaily.toLocaleString()} / day
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Baseline run-rate
+                    </p>
+                  </CardContent>
+                </Card>
+
+                <Card className="rounded-lg border-border/70">
+                  <CardHeader className="flex flex-row items-center justify-between pb-1.5">
+                    <CardTitle className="text-xs font-medium text-muted-foreground">
+                      Peak Demand Period
+                    </CardTitle>
+                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-2xl font-bold tabular-nums">
+                      {forecastSummary.peakValue.toLocaleString()} units
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5 font-mono">
+                      {forecastSummary.peakDate}
+                    </p>
+                  </CardContent>
+                </Card>
+
+                <Card className="rounded-lg border-border/70">
+                  <CardHeader className="flex flex-row items-center justify-between pb-1.5">
+                    <CardTitle className="text-xs font-medium text-muted-foreground">
+                      Trend vs. Recent Period
+                    </CardTitle>
+                    <Award className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    <p
+                      className={cn(
+                        'text-2xl font-bold tabular-nums',
+                        forecastSummary.growthPct >= 0
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-amber-600 dark:text-amber-400'
+                      )}
+                    >
+                      {forecastSummary.growthPct >= 0 ? '+' : ''}
+                      {forecastSummary.growthPct.toFixed(1)}%
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Compared to trailing window
+                    </p>
+                  </CardContent>
+                </Card>
               </div>
 
-              <div className="h-[500px] w-full border rounded-md p-4">
-                <h3 className="text-sm font-medium mb-4">Backtest Comparison (Actual vs Predicted)</h3>
-                <ChartContainer
-                  config={{
-                    actual: { label: 'Actual', color: 'hsl(var(--foreground))' },
-                    prophet: { label: 'Prophet', color: 'hsl(var(--chart-1))' },
-                    arima: { label: 'ARIMA', color: 'hsl(var(--chart-2))' },
-                    xgboost: { label: 'XGBoost', color: 'hsl(var(--chart-3))' },
-                  }}
-                  className="h-full w-full"
-                >
-                  <ResponsiveContainer>
-                    <LineChart data={comparisonResult.dates.map((date, i) => {
-                      const point: Record<string, string | number> = { date, actual: comparisonResult.actuals[i] };
-                      Object.entries(comparisonResult.models).forEach(([name, data]) => {
-                        if (data.forecast[i] !== undefined) {
-                          point[name] = data.forecast[i];
-                        }
-                      });
-                      return point;
-                    })} margin={{ top: 20, right: 30, left: 40, bottom: 40 }}>
-                      <XAxis
-                        dataKey="date"
-                        tickLine={false}
-                        axisLine={false}
-                        tickMargin={8}
-                        angle={-45}
-                        textAnchor="end"
-                        height={60}
-                        label={{ value: 'Date', position: 'insideBottomRight', offset: -10 }}
-                      />
-                      <YAxis
-                        tickLine={false}
-                        axisLine={false}
-                        tickMargin={8}
-                        label={{ value: 'Sales', angle: -90, position: 'insideLeft' }}
-                      />
-                      <Tooltip content={<ChartTooltipContent />} />
-                      <Legend verticalAlign="top" height={36} />
-                      <Line type="monotone" dataKey="actual" stroke="var(--color-actual)" strokeWidth={2} dot={{ r: 3 }} />
-                      {selectedComparisonModels.map((m) => (
-                        <Line
-                          key={m}
-                          type="monotone"
-                          dataKey={m}
-                          stroke={`var(--color-${m})`}
-                          strokeDasharray="5 5"
-                          strokeWidth={2}
-                          dot={false}
-                        />
-                      ))}
-                    </LineChart>
-                  </ResponsiveContainer>
-                </ChartContainer>
+              {/* Chart with P10-P90 Confidence Band */}
+              <Card className="rounded-lg border-border/70">
+                <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CardTitle className="text-base">Forecast Visualization (with P10–P90 Confidence Band)</CardTitle>
+                      {engineUsedLabel && (
+                        <Badge variant="secondary" className="rounded-md text-[11px]">
+                          {engineUsedLabel}
+                        </Badge>
+                      )}
+                    </div>
+                    <CardDescription>
+                      Solid line shows historical demand; dashed line and shaded band show projected demand and uncertainty bounds.
+                    </CardDescription>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={handleExportForecast} className="rounded-md">
+                    <Download className="h-3.5 w-3.5" />
+                    Export CSV
+                  </Button>
+                </CardHeader>
+                <CardContent>
+                  <div className="w-full overflow-x-auto">
+                    <div className="h-[380px] min-w-[700px]">
+                      <ChartContainer
+                        config={{
+                          sales: { label: 'Historical Sales', color: 'hsl(var(--chart-1))' },
+                          predicted_sales: { label: 'Forecasted Sales', color: 'hsl(var(--chart-2))' },
+                          confidenceRange: { label: 'P10–P90 Band', color: 'hsl(var(--chart-2))' },
+                        }}
+                        className="h-full w-full"
+                      >
+                        <ResponsiveContainer>
+                          <ComposedChart data={chartData} margin={{ top: 16, right: 24, left: 12, bottom: 20 }}>
+                            <XAxis
+                              dataKey="date"
+                              tickLine={false}
+                              axisLine={false}
+                              tickMargin={8}
+                              angle={-40}
+                              textAnchor="end"
+                              height={56}
+                            />
+                            <YAxis tickLine={false} axisLine={false} tickMargin={8} />
+                            <Tooltip content={<ChartTooltipContent indicator="dot" />} />
+                            <Legend verticalAlign="top" height={36} />
+                            <Area
+                              type="monotone"
+                              dataKey="confidenceRange"
+                              stroke="none"
+                              fill="var(--color-predicted_sales)"
+                              fillOpacity={0.14}
+                              name="P10–P90 Band"
+                            />
+                            <Line
+                              type="monotone"
+                              dataKey="sales"
+                              stroke="var(--color-sales)"
+                              strokeWidth={2}
+                              dot={{ r: 2 }}
+                              name="Historical Sales"
+                            />
+                            <Line
+                              type="monotone"
+                              dataKey="predicted_sales"
+                              stroke="var(--color-predicted_sales)"
+                              strokeDasharray="5 5"
+                              strokeWidth={2}
+                              dot={{ r: 2 }}
+                              name="Forecasted Sales"
+                            />
+                          </ComposedChart>
+                        </ResponsiveContainer>
+                      </ChartContainer>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {recommendationsText && (
+                <Card className="rounded-lg border-border/70">
+                  <CardHeader className="flex flex-row items-center gap-2 pb-3">
+                    <Bot className="h-5 w-5 text-primary" />
+                    <CardTitle className="text-base">Forecast Methodology &amp; Notes</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <Markdown content={recommendationsText} />
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          )}
+
+          {/* Model Comparison & Walk-Forward Backtest */}
+          <Card className="rounded-lg border-border/70">
+            <CardHeader className="pb-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Backtesting
+              </p>
+              <CardTitle className="text-base">Model Comparison &amp; Accuracy</CardTitle>
+              <CardDescription>
+                Evaluate competing models on a held-out validation window to measure MAE, RMSE, and WMAPE before committing.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <div className="space-y-3">
+                <Label>Select Models to Compare</Label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {COMPARISON_OPTIONS.map((opt) => {
+                    const selected = selectedComparisonModels.includes(opt.id);
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => toggleComparisonModel(opt.id)}
+                        className={cn(
+                          'flex items-start justify-between gap-2 rounded-md border p-3 text-left transition-colors',
+                          selected
+                            ? 'border-primary bg-primary/5'
+                            : 'border-border/70 bg-muted/20 hover:bg-muted/40'
+                        )}
+                      >
+                        <div className="space-y-0.5">
+                          <p className="text-sm font-medium text-foreground">{opt.label}</p>
+                          <p className="text-[11px] text-muted-foreground">{opt.hint}</p>
+                        </div>
+                        <span
+                          className={cn(
+                            'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border',
+                            selected
+                              ? 'border-primary bg-primary text-primary-foreground'
+                              : 'border-border bg-background'
+                          )}
+                        >
+                          {selected && <Check className="h-3 w-3" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <Button size="sm" onClick={handleCompareModels} disabled={isComparing || isLoading} className="rounded-md">
+                  {isComparing ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Running Backtest...
+                    </>
+                  ) : (
+                    'Compare Models'
+                  )}
+                </Button>
               </div>
 
-            </div >
-          )
-          }
-        </CardContent >
-      </Card >
+              {comparisonError && (
+                <Alert variant="destructive" className="rounded-lg">
+                  <AlertTitle>Comparison Error</AlertTitle>
+                  <AlertDescription>{comparisonError}</AlertDescription>
+                </Alert>
+              )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Model Information & Methodology</CardTitle>
-          <CardDescription>Understanding the different forecasting models and accuracy metrics.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Accordion type="single" collapsible className="w-full">
-            <AccordionItem value="models">
-              <AccordionTrigger>Forecasting Models Explained</AccordionTrigger>
-              <AccordionContent>
-                <div className="space-y-4 text-sm text-muted-foreground">
-                  <div>
-                    <h4 className="font-semibold text-foreground mb-1">AI-Assisted Models (Cloud)</h4>
-                    <ul className="list-disc pl-4 space-y-1">
-                      <li><strong>Dynamic Ensemble (AI):</strong> Our most advanced option. It uses a Large Language Model (LLM) to analyze your data&apos;s context and combines multiple statistical approaches to generate a balanced forecast.</li>
-                      <li><strong>ARIMA (AI-Assisted):</strong> Auto-Regressive Integrated Moving Average. Best for data with trends but no clear seasonality. The AI tunes the parameters for you.</li>
-                      <li><strong>Prophet (AI-Assisted):</strong> Developed by Meta. Excellent for data with strong seasonal patterns (daily, weekly, yearly) and holiday effects.</li>
-                      <li><strong>XGBoost (AI-Assisted):</strong> Extreme Gradient Boosting. A powerful machine learning model that captures complex, non-linear relationships in your data.</li>
-                    </ul>
+              {comparisonResult && (
+                <div className="space-y-5">
+                  <div className="rounded-md border border-border/70 overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Model</TableHead>
+                          <TableHead>MAE</TableHead>
+                          <TableHead>RMSE</TableHead>
+                          <TableHead>WMAPE</TableHead>
+                          <TableHead className="text-right">Action</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {Object.entries(comparisonResult.models).map(([name, data]) => {
+                          const wmapePct = data.metrics.mape <= 1 ? data.metrics.mape * 100 : data.metrics.mape;
+                          const isWinner = name === bestComparisonModel;
+                          return (
+                            <TableRow key={name}>
+                              <TableCell className="font-medium capitalize">
+                                <div className="flex items-center gap-2">
+                                  <span>{name}</span>
+                                  {isWinner && (
+                                    <Badge variant="outline" className="rounded-full border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] px-1.5 py-0">
+                                      Lowest Error
+                                    </Badge>
+                                  )}
+                                  {comparisonSource === 'local' && (
+                                    <span className="text-[10px] text-muted-foreground">(local)</span>
+                                  )}
+                                </div>
+                              </TableCell>
+                              <TableCell className="tabular-nums">{data.metrics.mae.toFixed(2)}</TableCell>
+                              <TableCell className="tabular-nums">{data.metrics.rmse.toFixed(2)}</TableCell>
+                              <TableCell className="tabular-nums">{wmapePct.toFixed(2)}%</TableCell>
+                              <TableCell className="text-right">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant={isWinner ? 'default' : 'outline'}
+                                  className="h-7 rounded-md text-xs"
+                                  onClick={() => {
+                                    const target = SETTINGS_TO_ENGINE_MAP[name];
+                                    if (target) setModel(target);
+                                    toast({
+                                      title: 'Engine Selected',
+                                      description: `Switched Forecasting Engine to ${name.toUpperCase()}.`,
+                                    });
+                                  }}
+                                >
+                                  Use Model
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
                   </div>
-                  <div>
-                    <h4 className="font-semibold text-foreground mb-1">Python Native Models (Local)</h4>
-                    <ul className="list-disc pl-4 space-y-1">
-                      <li><strong>Prophet (Python Native):</strong> Runs locally on your machine. Enhanced with automatic Indian holiday detection and robust seasonality settings (Daily, Weekly, Yearly).</li>
-                      <li><strong>ARIMA (Python Native):</strong> Uses a grid-search algorithm to automatically find the best (p,d,q) parameters for your specific dataset, ensuring optimal fit.</li>
-                      <li><strong>XGBoost (Python Native):</strong> Uses advanced feature engineering (day of week, month, quarter) to predict future sales based on time-based patterns.</li>
-                      <li><strong>Ensemble (Average):</strong> Combines ARIMA and XGBoost predictions. Averaging two strong models often cancels out individual errors, leading to better accuracy.</li>
-                    </ul>
-                  </div>
-                  <div>
-                    <h4 className="font-semibold text-foreground mb-1">Statistical Models (Browser)</h4>
-                    <ul className="list-disc pl-4 space-y-1">
-                      <li><strong>Simple Exponential Smoothing (SES):</strong> Best for data with no clear trend or seasonality. It gives more weight to recent observations.</li>
-                      <li><strong>Double Exponential Smoothing (DES):</strong> Also known as Holt&apos;s Linear Trend method. Best for data with a trend but no seasonality.</li>
-                    </ul>
+
+                  <div className="h-[380px] w-full border rounded-md p-4">
+                    <h3 className="text-sm font-medium mb-3">Holdout Backtest (Actual vs Predicted)</h3>
+                    <ChartContainer
+                      config={{
+                        actual: { label: 'Actual', color: 'hsl(var(--foreground))' },
+                        prophet: { label: 'Prophet', color: 'hsl(var(--chart-1))' },
+                        arima: { label: 'ARIMA', color: 'hsl(var(--chart-2))' },
+                        xgboost: { label: 'XGBoost', color: 'hsl(var(--chart-3))' },
+                        ensemble: { label: 'Ensemble', color: 'hsl(var(--chart-4))' },
+                      }}
+                      className="h-full w-full"
+                    >
+                      <ResponsiveContainer>
+                        <LineChart
+                          data={comparisonResult.dates.map((date, i) => {
+                            const point: Record<string, string | number> = {
+                              date,
+                              actual: comparisonResult.actuals[i],
+                            };
+                            Object.entries(comparisonResult.models).forEach(([name, data]) => {
+                              if (data.forecast[i] !== undefined) {
+                                point[name] = data.forecast[i];
+                              }
+                            });
+                            return point;
+                          })}
+                          margin={{ top: 16, right: 24, left: 12, bottom: 20 }}
+                        >
+                          <XAxis
+                            dataKey="date"
+                            tickLine={false}
+                            axisLine={false}
+                            tickMargin={8}
+                            angle={-40}
+                            textAnchor="end"
+                            height={56}
+                          />
+                          <YAxis tickLine={false} axisLine={false} tickMargin={8} />
+                          <Tooltip content={<ChartTooltipContent />} />
+                          <Legend verticalAlign="top" height={36} />
+                          <Line type="monotone" dataKey="actual" stroke="var(--color-actual)" strokeWidth={2} dot={{ r: 3 }} />
+                          {selectedComparisonModels.map((m) => (
+                            <Line
+                              key={m}
+                              type="monotone"
+                              dataKey={m}
+                              stroke={`var(--color-${m})`}
+                              strokeDasharray="5 5"
+                              strokeWidth={2}
+                              dot={false}
+                            />
+                          ))}
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </ChartContainer>
                   </div>
                 </div>
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="metrics">
-              <AccordionTrigger>Accuracy Metrics Explained</AccordionTrigger>
-              <AccordionContent>
-                <div className="space-y-4 text-sm text-muted-foreground">
-                  <p>We use &quot;Backtesting&quot; to calculate accuracy. We hide the last portion of your data (the test set), train the model on the rest, and then compare the model&apos;s predictions to the actual hidden values.</p>
-                  <ul className="list-disc pl-4 space-y-2">
-                    <li><strong>MAE (Mean Absolute Error):</strong> The average absolute difference between predicted and actual values. <em>Lower is better.</em> If MAE is 10, the model is off by 10 units on average.</li>
-                    <li><strong>RMSE (Root Mean Squared Error):</strong> Similar to MAE but penalizes large errors more heavily. <em>Lower is better.</em> Useful if you want to avoid big surprises.</li>
-                    <li><strong>WMAPE (Weighted MAPE):</strong> The weighted average error as a percentage. <em>Lower is better.</em> This handles days with zero sales correctly, unlike standard MAPE.</li>
-                  </ul>
-                </div>
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
-        </CardContent>
-      </Card>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-lg border-border/70">
+            <CardHeader>
+              <CardTitle className="text-base">Model Information &amp; Methodology</CardTitle>
+              <CardDescription>
+                Understanding the forecasting engines, conformal prediction intervals, and backtest metrics.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Accordion type="single" collapsible className="w-full">
+                <AccordionItem value="models">
+                  <AccordionTrigger>Forecasting Engines Explained</AccordionTrigger>
+                  <AccordionContent>
+                    <div className="space-y-4 text-sm text-muted-foreground">
+                      <div>
+                        <h4 className="font-semibold text-foreground mb-1">ML &amp; Statistical Backend</h4>
+                        <ul className="list-disc pl-4 space-y-1">
+                          <li><strong>Prophet (Seasonality ML):</strong> Additive decomposition for trend, weekly/yearly seasonality, and holiday effects.</li>
+                          <li><strong>XGBoost (Lag Features ML):</strong> Gradient-boosted trees trained on lag and calendar features for non-linear demand patterns.</li>
+                          <li><strong>ARIMA (Statistical):</strong> Auto-regressive integrated moving average tuned for trended series.</li>
+                          <li><strong>Weighted Ensemble (1 / WMAPE):</strong> Blends model outputs inversely weighted by holdout validation error.</li>
+                        </ul>
+                      </div>
+                      <div>
+                        <h4 className="font-semibold text-foreground mb-1">In-Browser Statistical &amp; Intermittent Engines</h4>
+                        <ul className="list-disc pl-4 space-y-1">
+                          <li><strong>Seasonal Holt-Winters:</strong> Level + trend + 7-day seasonal component with Split Conformal P10–P90 bands.</li>
+                          <li><strong>Croston SBA (Intermittent SKU):</strong> Syntetos-Boylan Approximation designed for sparse SKU demand with frequent zero-sale days.</li>
+                          <li><strong>Double / Simple Exponential Smoothing:</strong> Fast linear-trend and level baselines.</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+                <AccordionItem value="metrics">
+                  <AccordionTrigger>Accuracy Metrics &amp; Conformal Intervals</AccordionTrigger>
+                  <AccordionContent>
+                    <div className="space-y-3 text-sm text-muted-foreground">
+                      <p>
+                        Models are evaluated on a held-out validation window using walk-forward backtesting, and prediction intervals (P10–P90) are calibrated from holdout absolute residuals via Split Conformal Prediction.
+                      </p>
+                      <ul className="list-disc pl-4 space-y-1.5">
+                        <li><strong>MAE:</strong> Average unit error across holdout periods (lower is better).</li>
+                        <li><strong>RMSE:</strong> Penalizes large forecast misses more heavily (lower is better).</li>
+                        <li><strong>WMAPE:</strong> Volume-weighted percentage error that stays stable even on zero-sale days (lower is better).</li>
+                      </ul>
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
+            </CardContent>
+          </Card>
         </>
       )}
-    </div >
+    </div>
   );
 }
