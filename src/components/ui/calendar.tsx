@@ -26,9 +26,9 @@ function Calendar({
         caption_label: "text-sm font-semibold tracking-tight",
         nav: "flex items-center",
         button_previous:
-          "h-7 w-7 inline-flex items-center justify-center p-0 text-muted-foreground hover:text-foreground transition-colors absolute left-3 top-3 z-10 bg-transparent border-0 shadow-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-md",
+          "h-7 w-7 inline-flex items-center justify-center p-0 text-muted-foreground hover:text-foreground transition-colors absolute left-0 top-0 z-10 bg-transparent border-0 shadow-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-md",
         button_next:
-          "h-7 w-7 inline-flex items-center justify-center p-0 text-muted-foreground hover:text-foreground transition-colors absolute right-3 top-3 z-10 bg-transparent border-0 shadow-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-md",
+          "h-7 w-7 inline-flex items-center justify-center p-0 text-muted-foreground hover:text-foreground transition-colors absolute right-0 top-0 z-10 bg-transparent border-0 shadow-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-md",
         month_grid: "w-full border-collapse",
         weekdays: "flex mb-1",
         weekday:
