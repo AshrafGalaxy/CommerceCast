@@ -85,22 +85,153 @@ const COMMON_TIMEZONES = [
   'Australia/Sydney',
 ];
 
-const COUNTRIES = [
-  { name: 'India', flag: '🇮🇳' },
-  { name: 'United States', flag: '🇺🇸' },
-  { name: 'United Kingdom', flag: '🇬🇧' },
-  { name: 'Canada', flag: '🇨🇦' },
-  { name: 'Australia', flag: '🇦🇺' },
-  { name: 'Germany', flag: '🇩🇪' },
-  { name: 'France', flag: '🇫🇷' },
-  { name: 'Netherlands', flag: '🇳🇱' },
-  { name: 'Singapore', flag: '🇸🇬' },
-  { name: 'United Arab Emirates', flag: '🇦🇪' },
-  { name: 'Japan', flag: '🇯🇵' },
-  { name: 'Brazil', flag: '🇧🇷' },
-  { name: 'South Africa', flag: '🇿🇦' },
-  { name: 'Other', flag: '🌍' },
+const COUNTRIES: Array<{ name: string; code: string }> = [
+  { name: 'India', code: 'IN' },
+  { name: 'United States', code: 'US' },
+  { name: 'United Kingdom', code: 'GB' },
+  { name: 'Canada', code: 'CA' },
+  { name: 'Australia', code: 'AU' },
+  { name: 'Germany', code: 'DE' },
+  { name: 'France', code: 'FR' },
+  { name: 'Netherlands', code: 'NL' },
+  { name: 'Singapore', code: 'SG' },
+  { name: 'United Arab Emirates', code: 'AE' },
+  { name: 'Japan', code: 'JP' },
+  { name: 'Brazil', code: 'BR' },
+  { name: 'South Africa', code: 'ZA' },
+  { name: 'Other', code: 'OTHER' },
 ];
+
+function CountryFlag({ code }: { code: string }) {
+  const cls = 'h-3.5 w-5 shrink-0 rounded-[2px] border border-border/60';
+  switch (code) {
+    case 'IN':
+      return (
+        <svg viewBox="0 0 24 18" className={cls} aria-hidden="true">
+          <rect width="24" height="6" fill="#FF9933" />
+          <rect y="6" width="24" height="6" fill="#FFFFFF" />
+          <rect y="12" width="24" height="6" fill="#138808" />
+          <circle cx="12" cy="9" r="2.2" fill="none" stroke="#000080" strokeWidth="0.9" />
+        </svg>
+      );
+    case 'US':
+      return (
+        <svg viewBox="0 0 24 18" className={cls} aria-hidden="true">
+          <rect width="24" height="18" fill="#FFFFFF" />
+          <rect width="24" height="2.6" fill="#B22234" />
+          <rect y="5.2" width="24" height="2.6" fill="#B22234" />
+          <rect y="10.4" width="24" height="2.6" fill="#B22234" />
+          <rect y="15.4" width="24" height="2.6" fill="#B22234" />
+          <rect width="10.5" height="9.5" fill="#3C3B6E" />
+        </svg>
+      );
+    case 'GB':
+      return (
+        <svg viewBox="0 0 24 18" className={cls} aria-hidden="true">
+          <rect width="24" height="18" fill="#012169" />
+          <path d="M0 0L24 18M24 0L0 18" stroke="#FFFFFF" strokeWidth="3.2" />
+          <path d="M0 0L24 18M24 0L0 18" stroke="#C8102E" strokeWidth="1.6" />
+          <path d="M12 0V18M0 9H24" stroke="#FFFFFF" strokeWidth="5" />
+          <path d="M12 0V18M0 9H24" stroke="#C8102E" strokeWidth="3" />
+        </svg>
+      );
+    case 'CA':
+      return (
+        <svg viewBox="0 0 24 18" className={cls} aria-hidden="true">
+          <rect width="6" height="18" fill="#FF0000" />
+          <rect x="6" width="12" height="18" fill="#FFFFFF" />
+          <rect x="18" width="6" height="18" fill="#FF0000" />
+          <path d="M12 4.5L13.3 7.5L16 7L14 9.2L15 11.5L12 10.3L9 11.5L10 9.2L8 7L10.7 7.5Z" fill="#FF0000" />
+        </svg>
+      );
+    case 'AU':
+      return (
+        <svg viewBox="0 0 24 18" className={cls} aria-hidden="true">
+          <rect width="24" height="18" fill="#00008B" />
+          <rect width="10" height="8" fill="#012169" />
+          <path d="M5 0V8M0 4H10" stroke="#FFFFFF" strokeWidth="2" />
+          <path d="M5 0V8M0 4H10" stroke="#C8102E" strokeWidth="1" />
+          <circle cx="17.5" cy="5.5" r="1.1" fill="#FFFFFF" />
+          <circle cx="19.5" cy="10.5" r="1.1" fill="#FFFFFF" />
+          <circle cx="15.5" cy="13.5" r="1.1" fill="#FFFFFF" />
+        </svg>
+      );
+    case 'DE':
+      return (
+        <svg viewBox="0 0 24 18" className={cls} aria-hidden="true">
+          <rect width="24" height="6" fill="#000000" />
+          <rect y="6" width="24" height="6" fill="#DD0000" />
+          <rect y="12" width="24" height="6" fill="#FFCE00" />
+        </svg>
+      );
+    case 'FR':
+      return (
+        <svg viewBox="0 0 24 18" className={cls} aria-hidden="true">
+          <rect width="8" height="18" fill="#0055A4" />
+          <rect x="8" width="8" height="18" fill="#FFFFFF" />
+          <rect x="16" width="8" height="18" fill="#EF4135" />
+        </svg>
+      );
+    case 'NL':
+      return (
+        <svg viewBox="0 0 24 18" className={cls} aria-hidden="true">
+          <rect width="24" height="6" fill="#AE1C28" />
+          <rect y="6" width="24" height="6" fill="#FFFFFF" />
+          <rect y="12" width="24" height="6" fill="#21468B" />
+        </svg>
+      );
+    case 'SG':
+      return (
+        <svg viewBox="0 0 24 18" className={cls} aria-hidden="true">
+          <rect width="24" height="9" fill="#EF3340" />
+          <rect y="9" width="24" height="9" fill="#FFFFFF" />
+          <circle cx="6.2" cy="4.5" r="2.6" fill="#FFFFFF" />
+          <circle cx="7.2" cy="4.5" r="2.2" fill="#EF3340" />
+        </svg>
+      );
+    case 'AE':
+      return (
+        <svg viewBox="0 0 24 18" className={cls} aria-hidden="true">
+          <rect width="6" height="18" fill="#FF0000" />
+          <rect x="6" width="18" height="6" fill="#00732F" />
+          <rect x="6" y="6" width="18" height="6" fill="#FFFFFF" />
+          <rect x="6" y="12" width="18" height="6" fill="#000000" />
+        </svg>
+      );
+    case 'JP':
+      return (
+        <svg viewBox="0 0 24 18" className={cls} aria-hidden="true">
+          <rect width="24" height="18" fill="#FFFFFF" />
+          <circle cx="12" cy="9" r="4.5" fill="#BC002D" />
+        </svg>
+      );
+    case 'BR':
+      return (
+        <svg viewBox="0 0 24 18" className={cls} aria-hidden="true">
+          <rect width="24" height="18" fill="#009C3B" />
+          <polygon points="12,2.5 21,9 12,15.5 3,9" fill="#FFDF00" />
+          <circle cx="12" cy="9" r="3" fill="#002776" />
+        </svg>
+      );
+    case 'ZA':
+      return (
+        <svg viewBox="0 0 24 18" className={cls} aria-hidden="true">
+          <rect width="24" height="9" fill="#E03C31" />
+          <rect y="9" width="24" height="9" fill="#001489" />
+          <path d="M0 0L10 9L0 18Z" fill="#000000" />
+          <path d="M0 2L9 9H24M0 16L9 9" fill="none" stroke="#007749" strokeWidth="3" />
+        </svg>
+      );
+    default:
+      return (
+        <svg viewBox="0 0 24 18" className={cls} aria-hidden="true">
+          <rect width="24" height="18" fill="#E2E8F0" />
+          <circle cx="12" cy="9" r="5" fill="none" stroke="#475569" strokeWidth="1.4" />
+          <path d="M7 9H17M12 4V14" stroke="#475569" strokeWidth="1.2" />
+        </svg>
+      );
+  }
+}
 
 type ProfileFieldErrors = Partial<Record<keyof ProfileFormState, string>>;
 
@@ -211,7 +342,7 @@ function ProfileContent() {
   const countryOptions = useMemo(() => {
     const current = form.country.trim();
     if (current && !COUNTRIES.some((c) => c.name.toLowerCase() === current.toLowerCase())) {
-      return [{ name: current, flag: '🏳️' }, ...COUNTRIES];
+      return [{ name: current, code: 'OTHER' }, ...COUNTRIES];
     }
     return COUNTRIES;
   }, [form.country]);
@@ -935,7 +1066,7 @@ function ProfileContent() {
                       {countryOptions.map((c) => (
                         <SelectItem key={c.name} value={c.name}>
                           <span className="inline-flex items-center gap-2">
-                            <span>{c.flag}</span>
+                            <CountryFlag code={c.code} />
                             <span>{c.name}</span>
                           </span>
                         </SelectItem>
