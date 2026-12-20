@@ -116,7 +116,7 @@ def train_predict_xgboost(df: pd.DataFrame, periods: int):
     df_features["ema_7"] = df_features["y"].shift(1).ewm(span=7, adjust=False).mean()
 
     df_features = df_features.dropna()
-    if len(df_features) < 10:
+    if len(df) < 60 or len(df_features) < 20:
         return train_predict_linear_regression(df, periods)
 
     features = [
@@ -142,25 +142,34 @@ def train_predict_xgboost(df: pd.DataFrame, periods: int):
     X = df_features[features]
     y = df_features["y"]
 
-    model = xgb.XGBRegressor(
-        objective="reg:squarederror",
-        n_estimators=1000,
-        learning_rate=0.01,
-        max_depth=6,
-        early_stopping_rounds=50,
-    )
-
-    split_idx = int(len(X) * 0.85)
-    model.fit(
-        X.iloc[:split_idx],
-        y.iloc[:split_idx],
-        eval_set=[(X.iloc[split_idx:], y.iloc[split_idx:])],
-        verbose=False,
-    )
+    if len(X) >= 30:
+        model = xgb.XGBRegressor(
+            objective="reg:squarederror",
+            n_estimators=1000,
+            learning_rate=0.01,
+            max_depth=6,
+            early_stopping_rounds=50,
+        )
+        split_idx = int(len(X) * 0.85)
+        model.fit(
+            X.iloc[:split_idx],
+            y.iloc[:split_idx],
+            eval_set=[(X.iloc[split_idx:], y.iloc[split_idx:])],
+            verbose=False,
+        )
+    else:
+        model = xgb.XGBRegressor(
+            objective="reg:squarederror",
+            n_estimators=150,
+            learning_rate=0.03,
+            max_depth=4,
+        )
+        model.fit(X, y, verbose=False)
 
     last_date = df["ds"].iloc[-1]
     future_dates = pd.date_range(start=last_date + pd.Timedelta(days=1), periods=periods)
-    full_df = df_features.copy()
+    # Seed recursive history from raw preprocessed df (at least 60 rows) so 30-day lags never evaluate to NaN
+    full_df = df.tail(60)[["ds", "y"] + (["is_promo_active"] if "is_promo_active" in df.columns else [])].copy().reset_index(drop=True)
     future_preds = []
 
     for date in future_dates:
@@ -185,6 +194,7 @@ def train_predict_xgboost(df: pd.DataFrame, periods: int):
         )
 
         if "is_promo_active" in full_df.columns:
+            # Baseline horizon assumes unscheduled future promotions are inactive unless provided
             full_df.loc[current_idx, "is_promo_active"] = 0
 
         pred_log = model.predict(full_df.loc[[current_idx]][features])[0]
@@ -222,7 +232,7 @@ def run_model(model_name: str, df: pd.DataFrame, periods: int):
         preds, _ = train_predict_arima(df["y"].reset_index(drop=True), periods)
         return np.asarray(preds, dtype=float), default_dates
     if name == "xgboost":
-        if len(df) < 40:
+        if len(df) < 60:
             preds, dates = train_predict_linear_regression(df, periods)
             return np.asarray(preds, dtype=float), pd.to_datetime(dates)
         preds, dates = train_predict_xgboost(df, periods)

@@ -165,3 +165,17 @@ def test_compare_preserves_holdout_peaks_without_global_clipping():
     assert res.status_code == 200
     body = res.json()
     assert body["actuals"][-1] == 500.0
+
+
+def test_xgboost_medium_and_long_series_predictions_are_valid():
+    # 45-day series (<60) falls back cleanly; 65-day series trains XGBoost with full 30-day lag window
+    for days in (45, 65):
+        data = _make_series(days=days, base=25.0)
+        res = client.post(
+            "/forecast",
+            json={"data": data, "periods": 10, "model": "xgboost"},
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert len(body) == 10
+        assert all(row["yhat"] >= 0.0 for row in body)
