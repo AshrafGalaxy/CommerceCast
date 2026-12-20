@@ -19,7 +19,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { KPIDetailsDialog, KPIDetailData } from '@/components/dashboard/kpi-details-dialog';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { DateRange } from 'react-day-picker';
-import { addDays } from 'date-fns';
+import { addDays, format, subDays } from 'date-fns';
 
 
 export type SalesDataRow = {
@@ -235,22 +235,30 @@ export default function DashboardPage() {
     return () => window.clearTimeout(timer);
   }, [refreshData]);
 
+  const datasetMaxDateStr = useMemo(() => {
+    if (allData.length === 0) return '';
+    let maxStr = allData[0].date;
+    for (const r of allData) {
+      if (r.date > maxStr) maxStr = r.date;
+    }
+    return maxStr;
+  }, [allData]);
+
   const filteredData = useMemo(() => {
     let data = allData;
 
     if (timeRangeFilter !== 'all') {
-      const now = new Date();
-      const filterDate = new Date();
-
       if (timeRangeFilter === 'custom' && dateRange?.from && dateRange?.to) {
-        data = data.filter(d => {
-          const date = new Date(d.date);
-          return date >= dateRange.from! && date <= dateRange.to!;
-        });
-      } else if (timeRangeFilter !== 'custom') {
-        const days = parseInt(timeRangeFilter);
-        filterDate.setDate(now.getDate() - days);
-        data = data.filter(d => new Date(d.date) >= filterDate);
+        const fromStr = format(dateRange.from, 'yyyy-MM-dd');
+        const toStr = format(dateRange.to, 'yyyy-MM-dd');
+        const [start, end] = fromStr <= toStr ? [fromStr, toStr] : [toStr, fromStr];
+        data = data.filter(d => d.date >= start && d.date <= end);
+      } else if (timeRangeFilter !== 'custom' && datasetMaxDateStr) {
+        const days = parseInt(timeRangeFilter, 10);
+        const [y, m, day] = datasetMaxDateStr.split('-').map(Number);
+        const anchorDate = y && m && day ? new Date(y, m - 1, day) : new Date(datasetMaxDateStr);
+        const cutoffStr = format(subDays(anchorDate, Math.max(0, days - 1)), 'yyyy-MM-dd');
+        data = data.filter(d => d.date >= cutoffStr && d.date <= datasetMaxDateStr);
       }
     }
 
@@ -270,7 +278,7 @@ export default function DashboardPage() {
       data = data.filter(d => d.payment_method === paymentMethodFilter);
     }
     return data;
-  }, [regionFilter, subregionFilter, categoryFilter, subcategoryFilter, paymentMethodFilter, timeRangeFilter, dateRange, allData]);
+  }, [regionFilter, subregionFilter, categoryFilter, subcategoryFilter, paymentMethodFilter, timeRangeFilter, dateRange, allData, datasetMaxDateStr]);
 
   const { regions, subregions, categories, subcategories, paymentMethods } = useMemo(() => {
     const regionSet = new Set<string>();
@@ -393,27 +401,27 @@ export default function DashboardPage() {
     const repeatRate = totalCustomers > 0 ? (repeatCustomers / totalCustomers) * 100 : 0;
     const frequency = totalCustomers > 0 ? filteredData.length / totalCustomers : 0;
 
-    // Churn Rate (Simplified: Active in last 90 days but not last 30)
-    const now = new Date();
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(now.getDate() - 30);
+    // Churn Rate & CAC anchored to latest date in filteredData
+    let latestFilteredStr = filteredData[0]?.date || datasetMaxDateStr;
+    for (const d of filteredData) {
+      if (d.date > latestFilteredStr) latestFilteredStr = d.date;
+    }
+    const [ly, lm, ld] = latestFilteredStr.split('-').map(Number);
+    const anchorDate = ly && lm && ld ? new Date(ly, lm - 1, ld) : new Date();
+    const thirtyDaysAgoStr = format(subDays(anchorDate, 29), 'yyyy-MM-dd');
 
-    const activeRecent = new Set(filteredData.filter(d => new Date(d.date) >= thirtyDaysAgo).map(d => d.customer_id));
+    const activeRecent = new Set(
+      filteredData.filter(d => d.date >= thirtyDaysAgoStr && d.customer_id && d.customer_id !== 'N/A').map(d => d.customer_id)
+    );
     const inactiveCount = totalCustomers - activeRecent.size;
     const churnRate = totalCustomers > 0 ? (inactiveCount / totalCustomers) * 100 : 0;
 
-    // CAC
-    const newCustomers = filteredData.filter(d => {
-      const date = new Date(d.date);
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-      return date >= thirtyDaysAgo;
-    }).map(d => d.customer_id).filter((v, i, a) => a.indexOf(v) === i).length;
+    // CAC using unique customers active in the anchored 30-day window
+    const recentCustomerCount = activeRecent.size;
+    const cac = recentCustomerCount > 0 ? marketingSpend / recentCustomerCount : 0;
 
-    const cac = newCustomers > 0 ? marketingSpend / newCustomers : 0;
-
-    return { clv, repeatRate, frequency, churnRate, cac };
-  }, [filteredData, totalRevenue, marketingSpend]);
+    return { clv, repeatRate, frequency, churnRate, cac, recentCustomerCount };
+  }, [filteredData, totalRevenue, marketingSpend, datasetMaxDateStr]);
 
   const handleKPIClick = (kpi: string) => {
     let data: KPIDetailData | null = null;
@@ -465,8 +473,8 @@ export default function DashboardPage() {
       const topRegions = aggregateSalesByGeneric(filteredData, 'region').slice(0, 5);
 
       data = {
-        title: 'New Customers',
-        value: `+${newCustomers.toLocaleString()}`,
+        title: 'Unique Customers',
+        value: `${newCustomers.toLocaleString()}`,
         formula: 'Count of unique Customer IDs in the selected period.',
         sections: [
           {
@@ -567,13 +575,13 @@ export default function DashboardPage() {
       data = {
         title: 'Customer Acquisition Cost (CAC)',
         value: formatCurrency(customerInsights.cac),
-        formula: 'Marketing Spend / New Customers',
+        formula: 'Marketing Spend / Active Customers (Latest 30d)',
         sections: [
           {
             title: 'Inputs',
             items: [
               { label: 'Marketing Spend', value: formatCurrency(marketingSpend) },
-              { label: 'New Customers', value: `${newCustomers}` }
+              { label: 'Customers (Latest 30d)', value: `${customerInsights.recentCustomerCount ?? newCustomers}` }
             ]
           }
         ]
@@ -815,8 +823,8 @@ export default function DashboardPage() {
           onClick={() => handleKPIClick('sales')}
         />
         <KpiCard
-          title="New Customers"
-          value={`+${newCustomers.toLocaleString()}`}
+          title="Unique Customers"
+          value={newCustomers.toLocaleString()}
           description={kpiTrends.customers}
           icon={<Users className="h-4 w-4 text-muted-foreground" />}
           onClick={() => handleKPIClick('customers')}
