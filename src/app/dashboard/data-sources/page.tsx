@@ -610,7 +610,8 @@ export default function DataSourcesPage() {
 
       {renderStatusAlert()}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <div className="space-y-6">
         {/* Upload CSV Card */}
         <Card className="rounded-lg border-border/70">
           <CardHeader className="pb-4">
@@ -680,6 +681,74 @@ export default function DataSourcesPage() {
           </CardContent>
         </Card>
 
+        {/* Upload History Card */}
+        <Card className="rounded-lg border-border/70">
+          <CardHeader className="pb-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              History
+            </p>
+            <CardTitle className="text-base">Upload History</CardTitle>
+            <CardDescription>
+              Switch back to or remove any of your recently imported datasets.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {currentHistory.length > 0 ? (
+              <div className="divide-y divide-border/60 rounded-md border border-border/70 bg-muted/15">
+                {currentHistory.map((item, index) => {
+                  const isActive = item.data === salesDataStorage?.currentData;
+                  return (
+                    <div
+                      key={`${item.fileName}-${item.uploadDate}-${index}`}
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <p className="font-medium text-sm truncate">{item.fileName}</p>
+                          {isActive && (
+                            <Badge variant="outline" className="rounded-full border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] px-1.5 py-0">
+                              Active
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {formatUploadDateSafe(item.uploadDate)} · {item.recordCount.toLocaleString()} records · {(item.size / 1024).toFixed(1)} KB
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={isActive}
+                          onClick={() => handleReloadHistory(item)}
+                          className="rounded-md"
+                        >
+                          <RotateCw className="h-3.5 w-3.5" />
+                          {isActive ? 'Loaded' : 'Reload'}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`Remove ${item.fileName}`}
+                          onClick={() => handleDeleteHistoryItem(index)}
+                          className="rounded-md text-muted-foreground hover:text-destructive px-2"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground text-center py-6">
+                No upload history yet.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+        </div>
+
         {/* Connect Google Sheets Card */}
         <Card className="rounded-lg border-border/70">
           <CardHeader className="pb-4">
@@ -695,10 +764,27 @@ export default function DataSourcesPage() {
             {!isMounted ? (
               <Skeleton className="h-10 w-48 rounded-md" />
             ) : !isSheetConnected ? (
-              <Button size="sm" onClick={handleGoogleConnect} disabled={isConnecting} className="rounded-md">
-                {isConnecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sheet className="h-3.5 w-3.5" />}
-                Connect to Google Sheets
-              </Button>
+              <div className="space-y-4">
+                <div className="rounded-md border border-dashed border-border/70 bg-muted/20 p-3.5 space-y-2">
+                  <p className="text-xs font-medium text-foreground">
+                    Live Spreadsheet Sync
+                  </p>
+                  <ul className="space-y-1 text-xs text-muted-foreground">
+                    <li>• Read-only access to selected Google Sheets tabs</li>
+                    <li>• Paste any spreadsheet URL or ID directly</li>
+                    <li>• Optional auto-refresh intervals from 2 mins to 24 hrs</li>
+                  </ul>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[11px] text-muted-foreground">
+                    OAuth token stays in your browser
+                  </span>
+                  <Button size="sm" onClick={handleGoogleConnect} disabled={isConnecting} className="rounded-md shrink-0">
+                    {isConnecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sheet className="h-3.5 w-3.5" />}
+                    Connect Google Sheets
+                  </Button>
+                </div>
+              </div>
             ) : (
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
@@ -783,64 +869,8 @@ export default function DataSourcesPage() {
           </CardContent>
         </Card>
 
-        {/* Upload History Card */}
-        <Card className="rounded-lg border-border/70 md:col-span-2">
-          <CardHeader className="pb-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              History
-            </p>
-            <CardTitle className="text-base">Upload History</CardTitle>
-            <CardDescription>
-              Switch back to or remove any of your recently imported datasets.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {currentHistory.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {currentHistory.map((item, index) => (
-                  <div
-                    key={`${item.fileName}-${item.uploadDate}-${index}`}
-                    className="flex items-center justify-between gap-3 p-3 rounded-md border border-border/70 bg-muted/30"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium text-sm truncate">{item.fileName}</p>
-                      <p className="text-xs text-muted-foreground truncate">
-                        {formatUploadDateSafe(item.uploadDate)} · {item.recordCount.toLocaleString()} records
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleReloadHistory(item)}
-                        className="rounded-md"
-                      >
-                        <RotateCw className="h-3.5 w-3.5" />
-                        Reload
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Remove ${item.fileName}`}
-                        onClick={() => handleDeleteHistoryItem(index)}
-                        className="rounded-md text-muted-foreground hover:text-destructive px-2"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground text-center py-6">
-                No upload history yet.
-              </p>
-            )}
-          </CardContent>
-        </Card>
-
         {/* Complete Schema & Column Aliases Card */}
-        <Card className="rounded-lg border-border/70 md:col-span-2">
+        <Card className="rounded-lg border-border/70 lg:col-span-2">
           <CardHeader className="pb-4">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
               <div>
