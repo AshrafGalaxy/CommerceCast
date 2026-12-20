@@ -49,7 +49,7 @@ export function UserNav() {
           description: 'You have been successfully logged out.',
         });
         // The useUser hook will automatically detect the change and trigger a redirect.
-      } catch (error) {
+      } catch {
         toast({
           variant: 'destructive',
           title: 'Logout Failed',

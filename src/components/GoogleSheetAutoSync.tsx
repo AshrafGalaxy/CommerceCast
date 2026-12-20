@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import useLocalStorage from '@/hooks/use-local-storage';
 import { getGoogleSheet } from '@/ai/flows/google-sheets-flow';
 import { useToast } from '@/hooks/use-toast';
@@ -31,7 +31,7 @@ type SyncConfig = {
 
 export function GoogleSheetAutoSync() {
     const { toast } = useToast();
-    const [salesDataStorage, setSalesDataStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
+    const [, setSalesDataStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
     const [googleAuthStorage] = useLocalStorage<GoogleAuthStorage>('google-auth-token', { accessToken: null });
     const [syncConfig, setSyncConfig] = useLocalStorage<SyncConfig>('google-sheet-sync-config', {
         interval: 0,
@@ -40,11 +40,11 @@ export function GoogleSheetAutoSync() {
         sheetName: 'Sheet1'
     });
 
-    const [isMounted, setIsMounted] = useState(false);
-
-    useEffect(() => {
-        setIsMounted(true);
-    }, []);
+    const isMounted = useSyncExternalStore(
+        () => () => {},
+        () => true,
+        () => false
+    );
 
     useEffect(() => {
         if (!isMounted) return;
@@ -120,7 +120,7 @@ export function GoogleSheetAutoSync() {
         const timer = setInterval(checkAutoSync, 60000);
         return () => clearInterval(timer);
 
-    }, [isMounted, syncConfig.interval, syncConfig.lastSynced, syncConfig.sheetId, syncConfig.sheetName, googleAuthStorage.accessToken]);
+    }, [isMounted, syncConfig.interval, syncConfig.lastSynced, syncConfig.sheetId, syncConfig.sheetName, googleAuthStorage.accessToken, setSalesDataStorage, setSyncConfig, toast]);
 
     return null; // Headless component
 }

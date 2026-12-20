@@ -3,7 +3,7 @@
 import React, { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  TrendingUp, Package, Zap, BarChart3, Globe, ShieldCheck,
+  BarChart3, ShieldCheck,
   FileSpreadsheet, Webhook, RefreshCw, BadgePercent
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -344,14 +344,6 @@ const cards = [
     iconColor: 'text-pink-500',
   },
 ] as const;
-
-type CardSize = 'large' | 'medium' | 'small';
-
-const sizeClasses: Record<CardSize, string> = {
-  large: 'md:col-span-2 md:row-span-2',
-  medium: 'md:col-span-2',
-  small: 'md:col-span-1',
-};
 
 // --- BENTO CARD COMPONENT (With Mouse Spotlight) ---
 

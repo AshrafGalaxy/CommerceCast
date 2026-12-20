@@ -4,7 +4,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 
-export function useAuthRedirect(user: any, isLoading: boolean, defaultPath: string = '/dashboard') {
+export function useAuthRedirect(user: unknown, isLoading: boolean, defaultPath: string = '/dashboard') {
     const router = useRouter();
     const searchParams = useSearchParams();
 

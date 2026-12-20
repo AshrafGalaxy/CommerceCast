@@ -8,7 +8,7 @@
  * @param headers Optional array of header names. If not provided, keys of the first object are used.
  * @returns CSV string.
  */
-export const convertToCSV = (data: any[], headers?: string[]): string => {
+export const convertToCSV = (data: Record<string, unknown>[], headers?: string[]): string => {
     if (!data || data.length === 0) return '';
 
     const keys = headers || Object.keys(data[0]);
@@ -67,7 +67,7 @@ export const downloadFile = (content: string, filename: string, mimeType: string
  * @param filename Name of the file (without extension).
  * @param headers Optional headers to use.
  */
-export const exportToCSV = (data: any[], filename: string, headers?: string[]) => {
+export const exportToCSV = (data: Record<string, unknown>[], filename: string, headers?: string[]) => {
     try {
         const csvContent = convertToCSV(data, headers);
         const fullFilename = filename.endsWith('.csv') ? filename : `${filename}.csv`;

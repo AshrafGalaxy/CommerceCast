@@ -1,7 +1,7 @@
 import React from 'react';
 import { ReportData, ReportConfig } from '@/utils/report-engine';
 import { format } from 'date-fns';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LineChart, Line } from 'recharts';
+import { XAxis, YAxis, CartesianGrid, ResponsiveContainer, LineChart, Line } from 'recharts';
 import { useCurrency } from '@/contexts/currency-context';
 
 interface ReportTemplateProps {

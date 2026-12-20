@@ -83,7 +83,7 @@ const forecastDemandFlow = ai.defineFlow(
   },
   async (input) => {
     const historicalData = JSON.parse(input.historicalData);
-    const salesData = historicalData.map((d: any) => d.sales || d.quantity || 0);
+    const salesData = historicalData.map((d: { sales?: number; quantity?: number }) => d.sales || d.quantity || 0);
     const lastDate = new Date(historicalData[historicalData.length - 1].date);
     const aggregationDays = parseInt(input.aggregationLevel.split('-')[0]) || 1;
 

@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Upload, Sheet, FileUp, Trash2, History, RotateCw, Loader2, Download, Database } from 'lucide-react';
 import { generateCsvTemplate, generateDemoStoreCsv } from '@/lib/sample-dataset';
 import { parseCommerceCsv } from '@/lib/csv-parser';
@@ -65,13 +65,13 @@ export default function DataSourcesPage() {
   const sheetName = syncConfig.sheetName;
   const [isSyncing, setIsSyncing] = useState(false);
 
-  const [isMounted, setIsMounted] = useState(false);
+  const isMounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
 
   const isSheetConnected = !!googleAuthStorage.accessToken;
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
 
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -283,12 +283,13 @@ export default function DataSourcesPage() {
       } else {
         toast({ variant: 'destructive', title: 'Connection Failed', description: 'Could not retrieve access token from Google.' });
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : 'Could not connect to your Google account.';
       console.error("Google sign-in popup error:", error);
       toast({
         variant: 'destructive',
         title: 'Connection Failed',
-        description: error.message || 'Could not connect to your Google account.',
+        description: msg,
       });
     } finally {
       setIsConnecting(false);
@@ -329,9 +330,10 @@ export default function DataSourcesPage() {
         toast({ title: 'Auto-Sync Complete', description: 'Background sync from Google Sheets finished.' });
       }
 
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : 'Could not fetch data from the Google Sheet. Check the ID, name, and permissions.';
       console.error("Google Sheet sync error:", error);
-      if (!isAuto) toast({ variant: 'destructive', title: 'Sync Failed', description: error.message || 'Could not fetch data from the Google Sheet. Check the ID, name, and permissions.' });
+      if (!isAuto) toast({ variant: 'destructive', title: 'Sync Failed', description: msg });
     } finally {
       setIsSyncing(false);
     }

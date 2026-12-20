@@ -87,7 +87,7 @@ export function SalesByRegion({ title, description, icon, data }: SalesByRegionP
 
   const totalValue = data.reduce((acc, entry) => acc + entry.value, 0);
 
-  const handlePieClick = (data: any) => {
+  const handlePieClick = (data: { name?: string }) => {
     if (data && data.name === 'Others') {
       setIsDialogOpen(true);
     }

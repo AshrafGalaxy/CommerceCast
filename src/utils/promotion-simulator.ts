@@ -21,7 +21,6 @@ export function simulatePromotion(input: SimulationInput): SimulationOutput {
     let total_baseline_revenue = 0;
     let total_projected_revenue_min = 0;
     let total_projected_revenue_max = 0;
-    let total_baseline_units = 0;
     let total_projected_units_min = 0;
     let total_projected_units_max = 0;
     let total_cost_of_discount = 0;
@@ -60,7 +59,6 @@ export function simulatePromotion(input: SimulationInput): SimulationOutput {
         const avg_cost = (cost_min + cost_max) / 2;
 
         total_baseline_revenue += baseline_rev;
-        total_baseline_units += baseline_units;
 
         total_projected_revenue_min += rev_min;
         total_projected_revenue_max += rev_max;

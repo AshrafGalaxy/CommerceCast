@@ -1,7 +1,5 @@
 'use client';
 
-import { motion } from 'framer-motion';
-
 const logosRow1 = [
   'Acme Corp', 'GlobalTech', 'Nexus', 'Vertex', 'Synergy', 'Apex', 'Zenith'
 ];

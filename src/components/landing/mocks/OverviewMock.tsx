@@ -1,7 +1,7 @@
 'use client';
 
 import { motion, AnimatePresence } from 'framer-motion';
-import { Filter, IndianRupee, ShoppingCart, Activity, Users, TrendingUp, Download } from 'lucide-react';
+import { IndianRupee, ShoppingCart, Activity, Users, TrendingUp, Download } from 'lucide-react';
 
 const KPIS = [
   { id: 'revenue', title: "Total Revenue", value: "₹24,590,200", trend: "+14.2%", positive: true, icon: <IndianRupee className="w-4 h-4 text-blue-500" /> },
@@ -10,8 +10,7 @@ const KPIS = [
   { id: 'customers', title: "Active Customers", value: "12,403", trend: "+18.9%", positive: true, icon: <Users className="w-4 h-4 text-emerald-500" /> },
 ];
 import { 
-  ResponsiveContainer, AreaChart, Area, BarChart, Bar, LineChart, Line, 
-  ComposedChart, Scatter, XAxis, YAxis
+  ResponsiveContainer, AreaChart, Area, BarChart, Bar, LineChart, Line
 } from 'recharts';
 
 const REVENUE_DATA = [

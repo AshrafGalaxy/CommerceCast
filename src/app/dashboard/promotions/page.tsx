@@ -3,7 +3,6 @@
 
 import { useState, useMemo } from 'react';
 import { Bot, Loader2, Gift, TrendingUp, AlertTriangle, Users, Calculator, CheckCircle, ArrowRight, RefreshCw, Download, UploadCloud } from 'lucide-react';
-import Link from 'next/link';
 import { calculatePromotionMetrics, generatePromotionCards, type PromotionMetric, type SalesRecord, type PromotionCard } from '@/utils/promotion-engine';
 import { useCurrency } from '@/contexts/currency-context';
 import { simulatePromotion, type SimulationOutput } from '@/utils/promotion-simulator';

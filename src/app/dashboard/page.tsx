@@ -38,12 +38,12 @@ export type SalesDataRow = {
   customer_gender: string;
   stock_level?: number;
   reorder_point?: number;
-  [key: string]: any;
+  [key: string]: unknown;
 };
 
 type SalesDataStorage = {
   currentData: string;
-  history: any[];
+  history: unknown[];
 };
 
 const allMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -113,7 +113,7 @@ function aggregateMonthly(data: SalesDataRow[]) {
         monthlyData[month].sales += item.sales || 0;
         monthlyData[month].revenue += item.revenue || 0;
       }
-    } catch (e) {
+    } catch {
       // Ignore invalid dates
     }
   });
@@ -124,7 +124,8 @@ function aggregateMonthly(data: SalesDataRow[]) {
 function aggregateSalesByGeneric(data: SalesDataRow[], key: keyof SalesDataRow) {
   if (!data || data.length === 0) return [];
   const regionSales = data.reduce((acc, item) => {
-    const itemKey = item[key];
+    const rawKey = item[key];
+    const itemKey = rawKey !== undefined && rawKey !== null ? String(rawKey) : '';
     if (itemKey && itemKey !== 'N/A') {
       if (!acc[itemKey]) {
         acc[itemKey] = { name: itemKey, value: 0 };
@@ -423,12 +424,6 @@ export default function DashboardPage() {
   const handleKPIClick = (kpi: string) => {
     let data: KPIDetailData | null = null;
 
-    // Helper to get growth
-    const getGrowth = (current: number, previous: number) => {
-      if (previous === 0) return current > 0 ? 100 : 0;
-      return ((current - previous) / previous) * 100;
-    };
-
     if (kpi === 'revenue') {
       const topProducts = aggregateSalesByGeneric(filteredData, 'product_id').slice(0, 5);
       const bottomProducts = aggregateSalesByGeneric(filteredData, 'product_id').reverse().slice(0, 5);
@@ -505,7 +500,6 @@ export default function DashboardPage() {
         ]
       };
     } else if (kpi === 'transactions') {
-      const topMethods = aggregateSalesByGeneric(filteredData, 'payment_method');
       const methodCounts = filteredData.reduce((acc, item) => {
         const method = item.payment_method || 'Unknown';
         acc[method] = (acc[method] || 0) + 1;

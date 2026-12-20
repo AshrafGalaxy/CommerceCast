@@ -4,16 +4,12 @@ import { useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  ShoppingBag,
-  Store,
-  Database,
   TrendingUp,
   Boxes,
   Percent,
   CheckCircle2,
   ArrowRight,
   ArrowLeft,
-  X,
   FileSpreadsheet,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -151,7 +147,8 @@ export function OnboardingModal() {
     const completed = typeof window !== 'undefined' && window.localStorage.getItem('has-completed-onboarding');
 
     if (onboardingParam || (!completed && typeof window !== 'undefined')) {
-      setIsOpen(true);
+      const id = window.setTimeout(() => setIsOpen(true), 0);
+      return () => window.clearTimeout(id);
     }
   }, [searchParams]);
 

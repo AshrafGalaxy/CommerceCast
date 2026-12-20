@@ -11,7 +11,6 @@ import useLocalStorage from '@/hooks/use-local-storage';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { useCurrency } from '@/contexts/currency-context';
 
 type InventoryItem = {
     product_id: string;
@@ -32,13 +31,25 @@ type SalesDataStorage = {
     history: unknown[];
 };
 
+function SortIcon({
+    column,
+    sortConfig,
+}: {
+    column: keyof InventoryItem;
+    sortConfig: { key: keyof InventoryItem; direction: 'asc' | 'desc' } | null;
+}) {
+    if (sortConfig?.key !== column) return <ArrowUpDown className="ml-2 h-4 w-4 text-muted-foreground/50" />;
+    return sortConfig.direction === 'asc'
+        ? <ArrowUp className="ml-2 h-4 w-4 text-primary" />
+        : <ArrowDown className="ml-2 h-4 w-4 text-primary" />;
+}
+
 export default function InventoryPage() {
     const [salesStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
     const [sortConfig, setSortConfig] = useState<{ key: keyof InventoryItem; direction: 'asc' | 'desc' } | null>(null);
     const [visibleCount, setVisibleCount] = useState(10);
-    const { formatCurrency } = useCurrency();
 
     const inventoryData = useMemo<InventoryItem[]>(() => {
         if (!salesStorage.currentData) return [];
@@ -166,22 +177,11 @@ export default function InventoryPage() {
         });
     };
 
-    const SortIcon = ({ column }: { column: keyof InventoryItem }) => {
-        if (sortConfig?.key !== column) return <ArrowUpDown className="ml-2 h-4 w-4 text-muted-foreground/50" />;
-        return sortConfig.direction === 'asc'
-            ? <ArrowUp className="ml-2 h-4 w-4 text-primary" />
-            : <ArrowDown className="ml-2 h-4 w-4 text-primary" />;
-    };
-
     const metrics = useMemo(() => {
         const lowStock = inventoryData.filter(i => i.status === 'Low Stock').length;
         const outOfStock = inventoryData.filter(i => i.status === 'Out of Stock').length;
         const overstock = inventoryData.filter(i => i.is_overstocked).length;
 
-        // Avg Stock to Sales Ratio
-        const totalStockValue = inventoryData.reduce((acc, i) => acc + (i.stock_level * i.unit_cost), 0);
-        const totalRevenue90d = inventoryData.reduce((acc, i) => acc + (i.unit_cost * i.total_sales_90d * 1.5), 0); // Approx revenue if not available
-        // Better to use the ratio average or aggregate ratio? Aggregate is safer.
         // Let's just average the non-zero ratios for a "typical" product health metric
         const validRatios = inventoryData.filter(i => i.stock_to_sales_ratio > 0);
         const avgRatio = validRatios.length > 0
@@ -280,17 +280,17 @@ export default function InventoryPage() {
                                     <TableHead>Product ID</TableHead>
                                     <TableHead>Category</TableHead>
                                     <TableHead className="text-right cursor-pointer hover:bg-muted/50 transition-colors" onClick={() => handleSort('stock_level')}>
-                                        <div className="flex items-center justify-end">Stock Level <SortIcon column="stock_level" /></div>
+                                        <div className="flex items-center justify-end">Stock Level <SortIcon column="stock_level" sortConfig={sortConfig} /></div>
                                     </TableHead>
                                     <TableHead className="text-right cursor-pointer hover:bg-muted/50 transition-colors" onClick={() => handleSort('reorder_point')}>
-                                        <div className="flex items-center justify-end">Reorder Point <SortIcon column="reorder_point" /></div>
+                                        <div className="flex items-center justify-end">Reorder Point <SortIcon column="reorder_point" sortConfig={sortConfig} /></div>
                                     </TableHead>
                                     <TableHead>Status</TableHead>
                                     <TableHead className="text-right cursor-pointer hover:bg-muted/50 transition-colors" onClick={() => handleSort('daily_sales_velocity')}>
-                                        <div className="flex items-center justify-end">Days Supply <SortIcon column="daily_sales_velocity" /></div>
+                                        <div className="flex items-center justify-end">Days Supply <SortIcon column="daily_sales_velocity" sortConfig={sortConfig} /></div>
                                     </TableHead>
                                     <TableHead className="text-right cursor-pointer hover:bg-muted/50 transition-colors" onClick={() => handleSort('stock_to_sales_ratio')}>
-                                        <div className="flex items-center justify-end">Stock/Sales Ratio <SortIcon column="stock_to_sales_ratio" /></div>
+                                        <div className="flex items-center justify-end">Stock/Sales Ratio <SortIcon column="stock_to_sales_ratio" sortConfig={sortConfig} /></div>
                                     </TableHead>
                                 </TableRow>
                             </TableHeader>

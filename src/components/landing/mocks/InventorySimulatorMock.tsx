@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { Target, Settings2, RefreshCw, Zap, TrendingUp, AlertCircle } from 'lucide-react';
+import { Target, Settings2, RefreshCw, Zap, AlertCircle } from 'lucide-react';
 
 export function InventorySimulatorMock() {
   return (

@@ -1,10 +1,9 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { AreaChart, Bot, Loader2, Database, Wand2, Download } from 'lucide-react';
 import {
   forecastDemand,
-  type ForecastDemandInput,
   type ForecastDemandOutput,
   recommendModel,
   type ForecastModel,
@@ -103,12 +102,14 @@ type SalesRecord = {
   sales?: number;
   predicted_sales?: number;
   quantity?: number;
-  [key: string]: any;
+  region?: string;
+  product_category?: string;
+  [key: string]: unknown;
 };
 
 type SalesDataStorage = {
   currentData: string;
-  history: any[];
+  history: unknown[];
 };
 
 type ForecastDataStorage = {
@@ -207,7 +208,7 @@ function aggregateData(data: SalesRecord[], periodInDays: number): SalesRecord[]
         };
       }
       aggregated[key].sales! += record.sales || record.quantity || 0;
-    } catch (e) {
+    } catch {
       console.warn(`Could not parse date for record:`, record);
     }
   });
@@ -269,8 +270,11 @@ export default function ForecastingPage() {
   const { toast } = useToast();
   const [salesStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
   const [, setForecastStorage] = useLocalStorage<ForecastDataStorage>('forecast-data', { forecastData: '' });
-  const [allData, setAllData] = useState<SalesRecord[]>([]);
-  const [filteredData, setFilteredData] = useState<SalesRecord[]>([]);
+  const allData = useMemo(() => {
+    const dataToParse = salesStorage.currentData || sampleSalesData;
+    return parseCsvToJson(dataToParse);
+  }, [salesStorage.currentData]);
+  const dataSourceStatus: 'sample' | 'synced' = salesStorage.currentData ? 'synced' : 'sample';
 
   const [forecastHorizon, setForecastHorizon] = useState(30);
   const [model, setModel] = useState<ForecastModel>('dynamic');
@@ -278,12 +282,10 @@ export default function ForecastingPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [result, setResult] = useState<(ForecastDemandOutput & { reasoning?: string }) | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [dataSourceStatus, setDataSourceStatus] = useState<'sample' | 'synced'>('sample');
-
   const [horizonError, setHorizonError] = useState<string | null>(null);
   const [aggregationError, setAggregationError] = useState<string | null>(null);
 
-  const [chartData, setChartData] = useState<any[]>([]);
+  const [chartData, setChartData] = useState<Array<{ date: string; sales?: number; predicted_sales?: number }>>([]);
 
   const [regionFilter, setRegionFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -297,18 +299,6 @@ export default function ForecastingPage() {
   const [isComparing, setIsComparing] = useState(false);
   const [comparisonResult, setComparisonResult] = useState<ComparisonResult | null>(null);
   const [comparisonError, setComparisonError] = useState<string | null>(null);
-
-
-  useEffect(() => {
-    const dataToParse = salesStorage.currentData || sampleSalesData;
-    const parsedData = parseCsvToJson(dataToParse);
-    setAllData(parsedData);
-    if (salesStorage.currentData) {
-      setDataSourceStatus('synced');
-    } else {
-      setDataSourceStatus('sample');
-    }
-  }, [salesStorage]);
 
   const handleRecommendModel = async () => {
     if (allData.length > 0) {
@@ -335,7 +325,7 @@ export default function ForecastingPage() {
     }
   };
 
-  useEffect(() => {
+  const filteredData = useMemo(() => {
     let data = allData;
     if (regionFilter !== 'all') {
       data = data.filter((d) => d.region === regionFilter);
@@ -343,7 +333,7 @@ export default function ForecastingPage() {
     if (categoryFilter !== 'all') {
       data = data.filter((d) => d.product_category === categoryFilter);
     }
-    setFilteredData(data);
+    return data;
   }, [regionFilter, categoryFilter, allData]);
 
   const { regions, categories } = useMemo(() => {
@@ -445,7 +435,7 @@ export default function ForecastingPage() {
       }
 
       const combinedData = [...originalParsed, ...forecastParsed].map((d) => {
-        const item: any = { date: d.date };
+        const item: { date: string; sales?: number; predicted_sales?: number } = { date: d.date };
         if (d.sales !== undefined) item.sales = d.sales;
         if (d.predicted_sales !== undefined) item.predicted_sales = d.predicted_sales;
         return item;
@@ -515,9 +505,9 @@ export default function ForecastingPage() {
 
       const result = await compareModels(selectedComparisonModels, dataForApi, forecastHorizon);
       setComparisonResult(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Comparison failed", err);
-      const msg = err.message || 'Failed to compare models. Ensure the ML backend is running.';
+      const msg = err instanceof Error ? err.message : 'Failed to compare models. Ensure the ML backend is running.';
       setComparisonError(msg);
       toast({
         variant: 'destructive',
@@ -874,7 +864,7 @@ export default function ForecastingPage() {
                 >
                   <ResponsiveContainer>
                     <LineChart data={comparisonResult.dates.map((date, i) => {
-                      const point: any = { date, actual: comparisonResult.actuals[i] };
+                      const point: Record<string, string | number> = { date, actual: comparisonResult.actuals[i] };
                       Object.entries(comparisonResult.models).forEach(([name, data]) => {
                         if (data.forecast[i] !== undefined) {
                           point[name] = data.forecast[i];
@@ -901,7 +891,7 @@ export default function ForecastingPage() {
                       <Tooltip content={<ChartTooltipContent />} />
                       <Legend verticalAlign="top" height={36} />
                       <Line type="monotone" dataKey="actual" stroke="var(--color-actual)" strokeWidth={2} dot={{ r: 3 }} />
-                      {selectedComparisonModels.map((m, idx) => (
+                      {selectedComparisonModels.map((m) => (
                         <Line
                           key={m}
                           type="monotone"

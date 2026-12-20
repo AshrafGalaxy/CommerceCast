@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
-import { motion, AnimatePresence, useScroll, useTransform, useMotionValueEvent } from 'framer-motion';
+import { motion, AnimatePresence, useScroll, useMotionValueEvent } from 'framer-motion';
 import { TrendingUp, Package, Zap, Activity, Box, Percent, MousePointer2 } from 'lucide-react';
 import { useState } from 'react';
 

@@ -51,10 +51,6 @@ export function RecentSales({ title, description, data }: RecentSalesProps) {
   const displayedData = data.slice(0, limit);
   const dialogData = data.slice(0, viewAllLimit);
 
-  const handleViewMore = () => {
-    setLimit((prev) => prev + 10);
-  };
-
   // Deterministic avatar generation helper
   const getAvatarUrl = (name: string, seed: string) => {
     if (seed && (seed.startsWith('http') || seed.startsWith('/'))) {

@@ -1,8 +1,8 @@
 'use client';
 
 import { useRef } from 'react';
-import { motion, useScroll, useTransform } from 'framer-motion';
-import { Database, BrainCircuit, LineChart, Zap, FileSpreadsheet, Cpu, TrendingUp } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { LineChart, Zap, FileSpreadsheet, Cpu, TrendingUp } from 'lucide-react';
 
 // --- MINI PREVIEW: Station 1 — CSV Row Parsing ---
 const IngestPreview = () => {
@@ -326,12 +326,6 @@ const stations = [
 
 export function HowItWorks() {
   const containerRef = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: containerRef,
-    offset: ['start 80%', 'end center'],
-  });
-  const pathLength = useTransform(scrollYProgress, [0, 0.8], [0, 1]);
-  const opacity = useTransform(scrollYProgress, [0, 0.05], [0, 1]);
 
   return (
     <section id="how-it-works" className="relative w-full py-24 md:py-32 bg-background overflow-hidden text-foreground">

@@ -1,14 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { Sparkles, Loader2, Sun, Moon, Menu, X } from 'lucide-react';
+import { Sun, Moon, Menu, X } from 'lucide-react';
 import { FaGithub, FaXTwitter, FaLinkedin } from 'react-icons/fa6';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/ui/Logo';
 import { LoadingScreen } from '@/components/ui/LoadingScreen';
 import { useUser } from '@/firebase';
 import { useTheme } from '@/contexts/theme-context';
-import { Suspense, useState, useEffect } from 'react';
+import { Suspense, useState, useSyncExternalStore } from 'react';
 import { motion, AnimatePresence, useScroll, useMotionValueEvent } from 'framer-motion';
 
 import { HeroSection } from '@/components/landing/HeroSection';
@@ -65,8 +65,11 @@ function Navbar() {
   const { scrollY } = useScroll();
   const { setTheme, resolvedTheme } = useTheme();
   const { user, isUserLoading } = useUser();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
 
   const isDark = resolvedTheme === 'dark';
 

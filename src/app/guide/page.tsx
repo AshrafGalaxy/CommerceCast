@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowLeft, BookOpen, BarChart2, Brain, LineChart, ShoppingCart, Percent, FileText, Settings, HelpCircle } from 'lucide-react';
+import { ArrowLeft, BookOpen, BarChart2, Brain, LineChart, ShoppingCart, Percent, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';

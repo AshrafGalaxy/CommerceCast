@@ -27,14 +27,6 @@ export const authorize = ai.defineFlow(
     oauth2Client.setCredentials({ access_token: token });
 
     try {
-      // Try to get the user's profile info as a validation step
-      // or just list spreadsheets (empty query) to check permissions
-      const sheets = google.sheets({ version: 'v4', auth: oauth2Client });
-      // We don't need to actually get data, just checking if the client works.
-      // A lightweight call would be better, but let's just return the token if no error thrown immediately.
-      // Actually, let's try to get token info if possible, or just assume it's valid if we can create the client.
-      // But creating the client doesn't validate the token.
-
       // Let's use oauth2.tokeninfo
       const oauth2 = google.oauth2({ version: 'v2', auth: oauth2Client });
       await oauth2.tokeninfo({ access_token: token });
@@ -88,10 +80,11 @@ export const getGoogleSheet = ai.defineFlow(
       }).join('\n');
       return csvContent;
 
-    } catch (error: any) {
-      console.error("Google Sheets API error:", error.message);
+    } catch (error: unknown) {
+      const err = error as { code?: number; message?: string };
+      console.error("Google Sheets API error:", err?.message ?? error);
       // Check for specific authentication errors
-      if (error.code === 401 || error.code === 403) {
+      if (err?.code === 401 || err?.code === 403) {
         throw new Error('Authentication failed. Please reconnect your Google account.');
       }
       throw new Error('Failed to fetch data from Google Sheet. Please check the Sheet ID, name, and sharing permissions.');

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
-import { FileSpreadsheet, Download } from 'lucide-react';
+import { FileSpreadsheet } from 'lucide-react';
 import { ReportData } from '@/utils/report-engine';
 
 interface ExportActionsProps {
