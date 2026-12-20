@@ -431,6 +431,91 @@ export default function ComparisonPage() {
 
         const hasDurationMismatch = comparisonMode === 'internal' && aDays > 0 && bDays > 0 && aDays !== bDays;
 
+        const formatRangeCompact = (range?: DateRange) =>
+            range?.from && range?.to
+                ? `${format(range.from, 'MMM d')} – ${format(range.to, 'MMM d, yyyy')}`
+                : 'No range';
+        const periodARangeLabel = formatRangeCompact(periodA);
+        const periodBRangeLabel = (() => {
+            if (comparisonMode === 'internal') return formatRangeCompact(periodB);
+            if (dataB.length === 0) return externalName;
+            let minB = dataB[0].date;
+            let maxB = dataB[0].date;
+            for (const r of dataB) {
+                if (r.date < minB) minB = r.date;
+                if (r.date > maxB) maxB = r.date;
+            }
+            return `${format(parseYmdLocal(minB), 'MMM d')} – ${format(parseYmdLocal(maxB), 'MMM d, yyyy')}`;
+        })();
+
+        const renderBarTooltip = (
+            chartTitle: string,
+            fmt: 'currency' | 'number',
+            colorA: string
+        ) => {
+            return function BarTooltip({
+                active,
+                payload,
+            }: {
+                active?: boolean;
+                payload?: ReadonlyArray<{ payload?: { A: number; B: number } }>;
+            }) {
+                if (!active || !payload || payload.length === 0) return null;
+                const row = payload[0]?.payload;
+                if (!row) return null;
+                const pct = row.B !== 0 ? ((row.A - row.B) / row.B) * 100 : row.A > 0 ? 100 : 0;
+                const labelB = comparisonMode === 'internal' ? 'Period B' : externalName;
+                return (
+                    <div className="rounded-lg border border-border/70 bg-popover px-3 py-2.5 text-xs shadow-md space-y-2 min-w-[240px]">
+                        <div className="flex items-center justify-between gap-3">
+                            <span className="font-semibold text-foreground">{chartTitle}</span>
+                            <span
+                                className={cn(
+                                    'font-semibold tabular-nums',
+                                    pct >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'
+                                )}
+                            >
+                                {pct > 0 ? '+' : ''}
+                                {pct.toFixed(1)}%
+                            </span>
+                        </div>
+                        <div className="space-y-1.5">
+                            <div className="flex items-start justify-between gap-4">
+                                <div className="space-y-0.5">
+                                    <span className="flex items-center gap-1.5 font-medium text-foreground">
+                                        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: colorA }} />
+                                        Period A ({aDays}d)
+                                    </span>
+                                    <p className="text-[11px] text-muted-foreground pl-3.5">{periodARangeLabel}</p>
+                                </div>
+                                <div className="text-right tabular-nums">
+                                    <p className="font-semibold text-foreground">{formatValue(row.A, fmt)}</p>
+                                    <p className="text-[11px] text-muted-foreground">
+                                        {formatValue(row.A / Math.max(1, aDays), fmt)}/d
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="flex items-start justify-between gap-4">
+                                <div className="space-y-0.5">
+                                    <span className="flex items-center gap-1.5 font-medium text-foreground">
+                                        <span className="h-2 w-2 rounded-full bg-[#94a3b8]" />
+                                        {labelB} ({bDays}d)
+                                    </span>
+                                    <p className="text-[11px] text-muted-foreground pl-3.5">{periodBRangeLabel}</p>
+                                </div>
+                                <div className="text-right tabular-nums">
+                                    <p className="font-semibold text-foreground">{formatValue(row.B, fmt)}</p>
+                                    <p className="text-[11px] text-muted-foreground">
+                                        {formatValue(row.B / Math.max(1, bDays), fmt)}/d
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+        };
+
         const handleExportComparison = () => {
             if (!metrics || dataA.length === 0) return;
             const rows = metrics.map((m) => `${m.label},${m.valueA.toFixed(2)},${m.valueB.toFixed(2)},${m.change.toFixed(2)},${m.percentChange.toFixed(1)}%`);
@@ -831,7 +916,9 @@ export default function ComparisonPage() {
                 <Card className="col-span-1 lg:col-span-1 rounded-lg border-border/70">
                     <CardHeader className="pb-2">
                         <CardTitle className="text-base">Total Revenue</CardTitle>
-                        <CardDescription>Period A vs {comparisonMode === 'internal' ? 'Period B' : externalName}</CardDescription>
+                        <CardDescription>
+                            {periodARangeLabel} ({aDays}d) vs {comparisonMode === 'internal' ? `${periodBRangeLabel} (${bDays}d)` : `${externalName} (${bDays}d)`}
+                        </CardDescription>
                     </CardHeader>
                     <CardContent className="h-[320px]">
                         <ResponsiveContainer width="100%" height="100%">
@@ -839,7 +926,7 @@ export default function ComparisonPage() {
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                                 <XAxis dataKey="name" tick={false} axisLine={false} tickLine={false} />
                                 <YAxis orientation="left" stroke="#2563eb" width={60} axisLine={false} tickLine={false} tickFormatter={(val) => new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: 'short' }).format(val)} />
-                                <Tooltip shared={false} cursor={{ fill: 'transparent' }} formatter={(value) => formatCurrency(Number(value ?? 0), { maximumFractionDigits: 0 })} />
+                                <Tooltip cursor={{ fill: 'transparent' }} content={renderBarTooltip('Total Revenue', 'currency', '#2563eb')} />
                                 <Legend verticalAlign="top" align="right" height={32} iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
                                 <Bar dataKey="A" name="Period A" fill="#2563eb" radius={[4, 4, 0, 0]} barSize={60} />
                                 <Bar dataKey="B" name={comparisonMode === 'internal' ? 'Period B' : externalName} fill="#94a3b8" radius={[4, 4, 0, 0]} barSize={60} />
@@ -852,7 +939,9 @@ export default function ComparisonPage() {
                 <Card className="col-span-1 lg:col-span-1 rounded-lg border-border/70">
                     <CardHeader className="pb-2">
                         <CardTitle className="text-base">Sales Volume (Units)</CardTitle>
-                        <CardDescription>Period A vs {comparisonMode === 'internal' ? 'Period B' : externalName}</CardDescription>
+                        <CardDescription>
+                            {periodARangeLabel} ({aDays}d) vs {comparisonMode === 'internal' ? `${periodBRangeLabel} (${bDays}d)` : `${externalName} (${bDays}d)`}
+                        </CardDescription>
                     </CardHeader>
                     <CardContent className="h-[320px]">
                         <ResponsiveContainer width="100%" height="100%">
@@ -860,7 +949,7 @@ export default function ComparisonPage() {
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                                 <XAxis dataKey="name" tick={false} axisLine={false} tickLine={false} />
                                 <YAxis orientation="left" stroke="#16a34a" width={60} axisLine={false} tickLine={false} tickFormatter={(val) => new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: 'short' }).format(val)} />
-                                <Tooltip shared={false} cursor={{ fill: 'transparent' }} />
+                                <Tooltip cursor={{ fill: 'transparent' }} content={renderBarTooltip('Sales Volume (Units)', 'number', '#16a34a')} />
                                 <Legend verticalAlign="top" align="right" height={32} iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
                                 <Bar dataKey="A" name="Period A" fill="#16a34a" radius={[4, 4, 0, 0]} barSize={60} />
                                 <Bar dataKey="B" name={comparisonMode === 'internal' ? 'Period B' : externalName} fill="#94a3b8" radius={[4, 4, 0, 0]} barSize={60} />
@@ -873,8 +962,10 @@ export default function ComparisonPage() {
             {/* Detailed Analysis Section */}
             <Card className="rounded-lg border-border/70">
                 <CardHeader>
-                    <CardTitle>Detailed Analysis</CardTitle>
-                    <CardDescription>Breakdown by Product, Region, and Category</CardDescription>
+                    <CardTitle className="text-base">Detailed Analysis</CardTitle>
+                    <CardDescription>
+                        Breakdown by Product, Region, and Category · {periodARangeLabel} ({aDays}d) vs {comparisonMode === 'internal' ? `${periodBRangeLabel} (${bDays}d)` : `${externalName} (${bDays}d)`}
+                    </CardDescription>
                 </CardHeader>
                 <CardContent>
                     <Tabs defaultValue="product">
@@ -890,6 +981,8 @@ export default function ComparisonPage() {
                                 dataA={dataA}
                                 dataB={dataB}
                                 formatValue={formatValue}
+                                labelA={`Period A (${periodARangeLabel})`}
+                                labelB={`${comparisonMode === 'internal' ? 'Period B' : externalName} (${periodBRangeLabel})`}
                             />
                         </TabsContent>
                         <TabsContent value="region" className="mt-4">
@@ -898,6 +991,8 @@ export default function ComparisonPage() {
                                 dataA={dataA}
                                 dataB={dataB}
                                 formatValue={formatValue}
+                                labelA={`Period A (${periodARangeLabel})`}
+                                labelB={`${comparisonMode === 'internal' ? 'Period B' : externalName} (${periodBRangeLabel})`}
                             />
                         </TabsContent>
                         <TabsContent value="category" className="mt-4">
@@ -906,6 +1001,8 @@ export default function ComparisonPage() {
                                 dataA={dataA}
                                 dataB={dataB}
                                 formatValue={formatValue}
+                                labelA={`Period A (${periodARangeLabel})`}
+                                labelB={`${comparisonMode === 'internal' ? 'Period B' : externalName} (${periodBRangeLabel})`}
                             />
                         </TabsContent>
                     </Tabs>
@@ -919,11 +1016,13 @@ export default function ComparisonPage() {
 
 // --- Sub-components ---
 
-function ComparisonTable({ type, dataA, dataB, formatValue }: {
+function ComparisonTable({ type, dataA, dataB, formatValue, labelA, labelB }: {
     type: 'product' | 'region' | 'category',
     dataA: SalesDataRow[],
     dataB: SalesDataRow[],
-    formatValue: (val: number, fmt: 'currency' | 'number' | 'percent') => string
+    formatValue: (val: number, fmt: 'currency' | 'number' | 'percent') => string,
+    labelA?: string,
+    labelB?: string,
 }) {
     const [sortKey, setSortKey] = useState<'revenueA' | 'revenueB' | 'change'>('change');
     const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
@@ -989,10 +1088,10 @@ function ComparisonTable({ type, dataA, dataB, formatValue }: {
                     <TableHeader>
                         <TableRow>
                             <TableHead className="w-[200px] capitalize">{type}</TableHead>
-                            <TableHead className="text-right cursor-pointer hover:bg-muted/50" onClick={() => handleSort('revenueA')}>
+                            <TableHead className="text-right cursor-pointer hover:bg-muted/50" onClick={() => handleSort('revenueA')} title={labelA}>
                                 Rev A {sortKey === 'revenueA' && (sortDir === 'asc' ? '↑' : '↓')}
                             </TableHead>
-                            <TableHead className="text-right cursor-pointer hover:bg-muted/50" onClick={() => handleSort('revenueB')}>
+                            <TableHead className="text-right cursor-pointer hover:bg-muted/50" onClick={() => handleSort('revenueB')} title={labelB}>
                                 Rev B {sortKey === 'revenueB' && (sortDir === 'asc' ? '↑' : '↓')}
                             </TableHead>
                             <TableHead className="text-right cursor-pointer hover:bg-muted/50" onClick={() => handleSort('change')}>
@@ -1003,7 +1102,10 @@ function ComparisonTable({ type, dataA, dataB, formatValue }: {
                     </TableHeader>
                     <TableBody>
                         {sorted.slice(0, limit).map((item) => (
-                            <TableRow key={item.id}>
+                            <TableRow
+                                key={item.id}
+                                title={`${item.name}: ${labelA ?? 'Period A'} ${formatValue(item.revenueA, 'currency')} vs ${labelB ?? 'Period B'} ${formatValue(item.revenueB, 'currency')}`}
+                            >
                                 <TableCell className="font-medium">{item.name}</TableCell>
                                 <TableCell className="text-right">{formatValue(item.revenueA, 'currency')}</TableCell>
                                 <TableCell className="text-right text-muted-foreground">{formatValue(item.revenueB, 'currency')}</TableCell>
