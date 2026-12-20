@@ -141,7 +141,7 @@ export default function DataSourcesPage() {
         }));
         window.dispatchEvent(new Event('commercecast:data-updated'));
 
-        if (firestore && user) {
+        if (firestore && user && (typeof navigator === 'undefined' || navigator.onLine)) {
           addDoc(collection(firestore, 'users', user.uid, 'datasets'), {
             userId: user.uid,
             fileName: selectedFile.name,

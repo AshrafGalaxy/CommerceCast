@@ -5,6 +5,7 @@ import '@fontsource/ibm-plex-mono/500.css';
 import '@fontsource/ibm-plex-mono/600.css';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
+import { NetworkStatusBanner } from '@/components/network-status-banner';
 import { FirebaseClientProvider } from '@/firebase';
 import { CurrencyProvider } from '@/contexts/currency-context';
 import { ThemeProvider } from 'next-themes';
@@ -39,7 +40,10 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <FirebaseClientProvider>
-            <CurrencyProvider>{children}</CurrencyProvider>
+            <CurrencyProvider>
+              <NetworkStatusBanner />
+              {children}
+            </CurrencyProvider>
           </FirebaseClientProvider>
           <Toaster />
         </ThemeProvider>

@@ -49,7 +49,7 @@ export function PricingSection() {
     }
     setIsSaving(true);
     try {
-      if (firestore) {
+      if (firestore && (typeof navigator === 'undefined' || navigator.onLine)) {
         await addDoc(collection(firestore, 'waitlist'), {
           email,
           plan: 'pro',
