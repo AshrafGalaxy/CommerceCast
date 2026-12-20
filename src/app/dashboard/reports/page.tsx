@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
-import { startOfMonth, endOfMonth } from 'date-fns';
+import { format, startOfMonth, endOfMonth, subDays } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import useLocalStorage from '@/hooks/use-local-storage';
 import { ReportTemplate } from '@/components/reports/ReportTemplate';
@@ -14,26 +14,30 @@ import { ExportActions } from '@/components/reports/ExportActions';
 import { generateReportData, ReportSection } from '@/utils/report-engine';
 import { parseCommerceCsv } from '@/lib/csv-parser';
 import { useCurrency } from '@/contexts/currency-context';
+import { DatasetEmptyState, buildDemoSalesStorage } from '@/components/dataset-empty-state';
 import { FileText, Loader2 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import jsPDF from 'jspdf';
 
 import { DateRange } from 'react-day-picker';
 
+const parseYmdLocal = (ymd: string): Date => {
+  const [y, m, d] = ymd.split('-').map(Number);
+  if (!y || !m || !d) return new Date(ymd);
+  return new Date(y, m - 1, d);
+};
+
 export default function ReportsPage() {
   const { toast } = useToast();
   const { currency } = useCurrency();
-  const [salesStorage] = useLocalStorage<{ currentData: string; history: unknown[] }>('sales-data', { currentData: '', history: [] });
+  const [salesStorage, setSalesStorage] = useLocalStorage<{ currentData: string; history: unknown[] }>('sales-data', { currentData: '', history: [] });
   // Inventory is stored as 'inventory-data' which is an array of items
   const [inventoryStorage] = useLocalStorage<Record<string, unknown>[]>('inventory-data', []);
   const [forecastStorage] = useLocalStorage<{ forecastData: string }>('forecast-data', { forecastData: '' });
-  const [pastPromotions] = useLocalStorage<{ revenue_lift?: number }[]>('past-promotions', []);
+  const [pastPromotions] = useLocalStorage<{ revenue_lift?: number; projected_revenue?: number; status?: string }[]>('past-promotions', []);
 
   // --- State ---
-  const [dateRange, setDateRange] = useState<DateRange | undefined>({
-    from: startOfMonth(new Date()),
-    to: endOfMonth(new Date())
-  });
+  const [dateRangeOverride, setDateRangeOverride] = useState<DateRange | undefined>(undefined);
 
   const [sections, setSections] = useState<Record<ReportSection, boolean>>({
     executive_summary: true,
@@ -47,17 +51,56 @@ export default function ReportsPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
 
+  const parsedSales = useMemo(
+    () =>
+      salesStorage.currentData
+        ? parseCommerceCsv(salesStorage.currentData).rows.map((row) => ({
+            ...row,
+            revenue: row.revenue ?? 0,
+            sales: row.sales ?? 0,
+          }))
+        : [],
+    [salesStorage.currentData]
+  );
+
+  const defaultDateRange = useMemo<DateRange>(() => {
+    if (parsedSales.length === 0) {
+      return { from: startOfMonth(new Date()), to: endOfMonth(new Date()) };
+    }
+    let minStr = parsedSales[0].date;
+    let maxStr = parsedSales[0].date;
+    for (const r of parsedSales) {
+      if (r.date < minStr) minStr = r.date;
+      if (r.date > maxStr) maxStr = r.date;
+    }
+    const minDate = parseYmdLocal(minStr);
+    const maxDate = parseYmdLocal(maxStr);
+    const start30 = subDays(maxDate, 29);
+    return {
+      from: start30 < minDate ? minDate : start30,
+      to: maxDate,
+    };
+  }, [parsedSales]);
+
+  const dateRange = dateRangeOverride ?? defaultDateRange;
+
+  const handleLoadDemoDataset = () => {
+    const { currentData, history, recordCount } = buildDemoSalesStorage(
+      (salesStorage?.history || []) as Array<{ fileName: string; uploadDate: string; size: number; recordCount: number; data: string }>
+    );
+    setSalesStorage({ currentData, history });
+    window.dispatchEvent(new Event('commercecast:data-updated'));
+    toast({
+      title: 'Demo Dataset Loaded',
+      description: `Loaded ${recordCount} records for report generation (${format(new Date(), 'MMM d')}).`,
+    });
+  };
+
   // --- Data Processing ---
   const reportData = useMemo(() => {
     if (!dateRange?.from || !dateRange?.to) return {};
 
-    const sales = salesStorage.currentData
-      ? parseCommerceCsv(salesStorage.currentData).rows.map((row) => ({
-          ...row,
-          revenue: row.revenue ?? 0,
-          sales: row.sales ?? 0,
-        }))
-      : [];
+    const sales = parsedSales;
 
     const inventory = (() => {
       if (Array.isArray(inventoryStorage) && inventoryStorage.length > 0) {
@@ -92,11 +135,13 @@ export default function ReportsPage() {
       yhat: Number(row.yhat ?? row.predicted_sales ?? row.sales ?? 0),
     }));
 
-    // Map Promotions Data
+    // Map Promotions Data without treating percentage lift as currency revenue
     const promotions = pastPromotions.map(p => ({
       ...p,
       lift: p.revenue_lift || 0,
-      revenue: p.revenue_lift || 0 // Using lift as revenue proxy if direct revenue missing
+      revenue: typeof p.projected_revenue === 'number' && Number.isFinite(p.projected_revenue)
+        ? p.projected_revenue
+        : 0,
     }));
 
     return generateReportData(
@@ -111,7 +156,7 @@ export default function ReportsPage() {
         currency,
       }
     );
-  }, [salesStorage, inventoryStorage, forecastStorage, pastPromotions, sections, dateRange, currency]);
+  }, [parsedSales, inventoryStorage, forecastStorage, pastPromotions, sections, dateRange, currency]);
 
   // --- Handlers ---
   const toggleSection = (section: ReportSection) => {
@@ -172,6 +217,13 @@ export default function ReportsPage() {
         <p className="text-sm text-muted-foreground">Generate executive PDF reports and export structured workspace data.</p>
       </div>
 
+      {parsedSales.length === 0 ? (
+        <DatasetEmptyState
+          title="No report data yet"
+          description="Upload your sales dataset in Data Sources or load the demo dataset to generate executive reports."
+          onLoadDemo={handleLoadDemoDataset}
+        />
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Configuration Panel */}
         <div className="lg:col-span-1 space-y-6">
@@ -184,7 +236,7 @@ export default function ReportsPage() {
               {/* Date Range */}
               <div className="space-y-2">
                 <Label>Report Period</Label>
-                <DateRangePicker date={dateRange} setDate={setDateRange} />
+                <DateRangePicker date={dateRange} setDate={setDateRangeOverride} />
               </div>
 
               {/* Sections */}
@@ -288,6 +340,7 @@ export default function ReportsPage() {
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }

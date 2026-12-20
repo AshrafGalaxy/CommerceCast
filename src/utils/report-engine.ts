@@ -1,5 +1,12 @@
-import { isWithinInterval } from 'date-fns';
+import { format } from 'date-fns';
 import { formatCurrencyValue, type CurrencyCode } from '@/contexts/currency-context';
+
+const filterSalesByDateRange = <T extends { date: string }>(rows: T[], from: Date, to: Date): T[] => {
+    const fromStr = format(from, 'yyyy-MM-dd');
+    const toStr = format(to, 'yyyy-MM-dd');
+    const [start, end] = fromStr <= toStr ? [fromStr, toStr] : [toStr, fromStr];
+    return rows.filter((d) => d.date >= start && d.date <= end);
+};
 
 // --- Types ---
 
@@ -57,7 +64,7 @@ export const generateReportData = (
 
     // 1. Sales Data
     if (config.sections.sales && salesData.length > 0) {
-        const filteredSales = salesData.filter(d => isWithinInterval(new Date(d.date), { start: from, end: to }));
+        const filteredSales = filterSalesByDateRange(salesData, from, to);
         const totalRevenue = filteredSales.reduce((sum, d) => sum + (Number(d.revenue) || 0), 0);
         const totalUnits = filteredSales.reduce((sum, d) => sum + (Number(d.sales) || 0), 0);
 
@@ -113,14 +120,15 @@ export const generateReportData = (
 
     // 4. Comparison (Simplified for now - compares selected period vs previous period)
     if (config.sections.comparison && salesData.length > 0) {
-        const currentSales = salesData.filter(d => isWithinInterval(new Date(d.date), { start: from, end: to }));
+        const currentSales = filterSalesByDateRange(salesData, from, to);
         const currentRevenue = currentSales.reduce((sum, d) => sum + (Number(d.revenue) || 0), 0);
 
-        const duration = to.getTime() - from.getTime();
-        const prevFrom = new Date(from.getTime() - duration);
-        const prevTo = new Date(to.getTime() - duration);
+        const duration = Math.abs(to.getTime() - from.getTime());
+        const baseStart = from <= to ? from : to;
+        const prevTo = new Date(baseStart.getTime() - 86400000);
+        const prevFrom = new Date(prevTo.getTime() - duration);
 
-        const prevSales = salesData.filter(d => isWithinInterval(new Date(d.date), { start: prevFrom, end: prevTo }));
+        const prevSales = filterSalesByDateRange(salesData, prevFrom, prevTo);
         const prevRevenue = prevSales.reduce((sum, d) => sum + (Number(d.revenue) || 0), 0);
 
         const revenueChange = prevRevenue !== 0 ? ((currentRevenue - prevRevenue) / prevRevenue) * 100 : 0;
