@@ -13,6 +13,7 @@ import { ReportTemplate } from '@/components/reports/ReportTemplate';
 import { ExportActions } from '@/components/reports/ExportActions';
 import { generateReportData, ReportSection } from '@/utils/report-engine';
 import { parseCommerceCsv } from '@/lib/csv-parser';
+import { computeDatasetKey, isForecastValidForDataset, type StoredForecastPayload } from '@/lib/dataset-fingerprint';
 import { useCurrency } from '@/contexts/currency-context';
 import { DatasetEmptyState, buildDemoSalesStorage } from '@/components/dataset-empty-state';
 import { FileText, Loader2 } from 'lucide-react';
@@ -33,11 +34,13 @@ export default function ReportsPage() {
   const [salesStorage, setSalesStorage] = useLocalStorage<{ currentData: string; history: unknown[] }>('sales-data', { currentData: '', history: [] });
   // Inventory is stored as 'inventory-data' which is an array of items
   const [inventoryStorage] = useLocalStorage<Record<string, unknown>[]>('inventory-data', []);
-  const [forecastStorage] = useLocalStorage<{ forecastData: string }>('forecast-data', { forecastData: '' });
+  const [forecastStorage] = useLocalStorage<StoredForecastPayload & { forecastData: string }>('forecast-data', { forecastData: '' });
   const [pastPromotions] = useLocalStorage<{ revenue_lift?: number; projected_revenue?: number; status?: string }[]>('past-promotions', []);
 
   // --- State ---
-  const [dateRangeOverride, setDateRangeOverride] = useState<DateRange | undefined>(undefined);
+  const [rangeState, setRangeState] = useState<{ datasetKey: string; range?: DateRange }>({
+    datasetKey: '',
+  });
 
   const [sections, setSections] = useState<Record<ReportSection, boolean>>({
     executive_summary: true,
@@ -63,6 +66,8 @@ export default function ReportsPage() {
     [salesStorage.currentData]
   );
 
+  const activeDatasetKey = useMemo(() => computeDatasetKey(parsedSales), [parsedSales]);
+
   const defaultDateRange = useMemo<DateRange>(() => {
     if (parsedSales.length === 0) {
       return { from: startOfMonth(new Date()), to: endOfMonth(new Date()) };
@@ -82,7 +87,10 @@ export default function ReportsPage() {
     };
   }, [parsedSales]);
 
-  const dateRange = dateRangeOverride ?? defaultDateRange;
+  const dateRange =
+    (rangeState.datasetKey === activeDatasetKey ? rangeState.range : undefined) ?? defaultDateRange;
+  const setDateRangeOverride = (range: DateRange | undefined) =>
+    setRangeState({ datasetKey: activeDatasetKey, range });
 
   const handleLoadDemoDataset = () => {
     const { currentData, history, recordCount } = buildDemoSalesStorage(
@@ -118,9 +126,12 @@ export default function ReportsPage() {
       return Array.from(byProduct.values());
     })();
 
-    // Parse Forecast Data (stored as JSON array by forecasting page, with CSV fallback)
+    // Parse Forecast Data only when valid for active dataset and aggregate scope
     let forecastRaw: Record<string, unknown>[] = [];
-    if (forecastStorage.forecastData) {
+    if (
+      forecastStorage.forecastData &&
+      isForecastValidForDataset(forecastStorage, activeDatasetKey, { requireAggregate: true })
+    ) {
       try {
         const parsedJson = JSON.parse(forecastStorage.forecastData);
         if (Array.isArray(parsedJson)) {
@@ -156,7 +167,7 @@ export default function ReportsPage() {
         currency,
       }
     );
-  }, [parsedSales, inventoryStorage, forecastStorage, pastPromotions, sections, dateRange, currency]);
+  }, [parsedSales, inventoryStorage, forecastStorage, activeDatasetKey, pastPromotions, sections, dateRange, currency]);
 
   // --- Handlers ---
   const toggleSection = (section: ReportSection) => {

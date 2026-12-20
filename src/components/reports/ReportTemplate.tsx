@@ -149,9 +149,15 @@ export const ReportTemplate = React.forwardRef<HTMLDivElement, ReportTemplatePro
                             <div>
                                 <p className="text-[10px] text-slate-500 uppercase">Revenue Change (vs Period B)</p>
                                 <div className="flex items-baseline gap-2">
-                                    <span className={`text-2xl font-bold ${data.comparison.revenueChange >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                        {data.comparison.revenueChange > 0 ? '+' : ''}{data.comparison.revenueChange.toFixed(1)}%
-                                    </span>
+                                    {data.comparison.hasPriorData ? (
+                                        <span className={`text-2xl font-bold ${data.comparison.revenueChange >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                            {data.comparison.revenueChange > 0 ? '+' : ''}{data.comparison.revenueChange.toFixed(1)}%
+                                        </span>
+                                    ) : (
+                                        <span className="text-sm font-semibold text-slate-500">
+                                            No prior-period data available
+                                        </span>
+                                    )}
                                     <span className="text-slate-400 text-[10px]">
                                         ({data.comparison.periodB})
                                     </span>

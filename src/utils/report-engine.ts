@@ -1,5 +1,11 @@
-import { format } from 'date-fns';
+import { format, subDays } from 'date-fns';
 import { formatCurrencyValue, type CurrencyCode } from '@/contexts/currency-context';
+
+const getCalendarSpanDays = (from: Date, to: Date): number => {
+    const a = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
+    const b = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
+    return Math.round(Math.abs(b - a) / 86400000) + 1;
+};
 
 const filterSalesByDateRange = <T extends { date: string }>(rows: T[], from: Date, to: Date): T[] => {
     const fromStr = format(from, 'yyyy-MM-dd');
@@ -41,6 +47,7 @@ export type ReportData = {
         periodA: string;
         periodB: string;
         revenueChange: number;
+        hasPriorData: boolean;
     };
     forecast?: {
         predictedRevenue: number;
@@ -127,29 +134,31 @@ export const generateReportData = (
         report.promotions = { activeCampaigns, totalLift, promoRevenue };
     }
 
-    // 4. Comparison (Simplified for now - compares selected period vs previous period)
+    // 4. Comparison (compares selected period vs immediately preceding calendar window)
     if (config.sections.comparison && salesData.length > 0) {
         const currentSales = filterSalesByDateRange(salesData, from, to);
         const currentRevenue = currentSales.reduce((sum, d) => sum + (Number(d.revenue) || 0), 0);
 
-        const duration = Math.abs(to.getTime() - from.getTime());
         const baseStart = from <= to ? from : to;
-        const prevTo = new Date(baseStart.getTime() - 86400000);
-        const prevFrom = new Date(prevTo.getTime() - duration);
+        const spanDays = getCalendarSpanDays(from, to);
+        const prevTo = subDays(baseStart, 1);
+        const prevFrom = subDays(prevTo, spanDays - 1);
 
         const prevSales = filterSalesByDateRange(salesData, prevFrom, prevTo);
         const prevRevenue = prevSales.reduce((sum, d) => sum + (Number(d.revenue) || 0), 0);
+        const hasPriorData = prevSales.length > 0 && prevRevenue > 0;
 
-        const revenueChange = prevRevenue !== 0 ? ((currentRevenue - prevRevenue) / prevRevenue) * 100 : 0;
+        const revenueChange = hasPriorData ? ((currentRevenue - prevRevenue) / prevRevenue) * 100 : 0;
 
         report.comparison = {
             periodA: `${from.toLocaleDateString()} - ${to.toLocaleDateString()}`,
             periodB: `${prevFrom.toLocaleDateString()} - ${prevTo.toLocaleDateString()}`,
-            revenueChange
+            revenueChange,
+            hasPriorData,
         };
     }
 
-    // 5. Forecast Data (convert forecasted units to projected revenue via historical avg unit price)
+    // 5. Forecast Data (convert forecasted units to projected revenue and compare daily run-rates)
     if (config.sections.forecast && forecastData.length > 0) {
         const predictedUnits = forecastData.reduce((sum, d) => sum + (Number(d.yhat) || 0), 0);
         const totalHistRevenue = salesData.reduce((sum, d) => sum + (Number(d.revenue) || 0), 0);
@@ -157,15 +166,21 @@ export const generateReportData = (
         const avgUnitPrice = totalHistUnits > 0 && totalHistRevenue > 0 ? totalHistRevenue / totalHistUnits : 1;
         const predictedRevenue = predictedUnits * avgUnitPrice;
 
-        let growthRate = 0;
-        if (report.sales?.totalRevenue && report.sales.totalRevenue > 0) {
-            growthRate = ((predictedRevenue - report.sales.totalRevenue) / report.sales.totalRevenue) * 100;
-        }
+        const periodSales = filterSalesByDateRange(salesData, from, to);
+        const periodRevenue = periodSales.reduce((sum, d) => sum + (Number(d.revenue) || 0), 0);
+        const spanDays = getCalendarSpanDays(from, to);
+        const historicalDailyRev = periodRevenue / Math.max(1, spanDays);
+        const predictedDailyRev = predictedRevenue / Math.max(1, forecastData.length);
+
+        const growthRate =
+            historicalDailyRev > 0
+                ? ((predictedDailyRev - historicalDailyRev) / historicalDailyRev) * 100
+                : undefined;
 
         report.forecast = {
             predictedRevenue,
             confidence: 0.85,
-            growthRate
+            growthRate,
         };
     }
 
@@ -177,13 +192,17 @@ export const generateReportData = (
             lines.push(`Top performing product was ${report.sales.topProducts[0]?.name || 'N/A'}.`);
         }
         if (report.comparison) {
-            lines.push(`Revenue ${report.comparison.revenueChange >= 0 ? 'increased' : 'decreased'} by ${Math.abs(report.comparison.revenueChange).toFixed(1)}% compared to the previous period.`);
+            if (report.comparison.hasPriorData) {
+                lines.push(`Revenue ${report.comparison.revenueChange >= 0 ? 'increased' : 'decreased'} by ${Math.abs(report.comparison.revenueChange).toFixed(1)}% compared to the previous period.`);
+            } else {
+                lines.push('Prior-period comparison data is not available before the selected range.');
+            }
         }
         if (report.inventory) {
             lines.push(`Inventory health check shows ${report.inventory.lowStockCount} items below reorder point.`);
         }
-        if (report.forecast && report.forecast.growthRate) {
-            lines.push(`Forecast models predict a ${report.forecast.growthRate >= 0 ? 'positive' : 'negative'} trend of ${Math.abs(report.forecast.growthRate).toFixed(1)}% for the next period.`);
+        if (report.forecast && report.forecast.growthRate !== undefined) {
+            lines.push(`Forecast models predict a ${report.forecast.growthRate >= 0 ? 'positive' : 'negative'} daily run-rate trend of ${Math.abs(report.forecast.growthRate).toFixed(1)}% ahead.`);
         }
         report.summary = lines.join(' ');
     }
