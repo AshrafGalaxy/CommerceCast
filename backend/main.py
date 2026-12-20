@@ -1,6 +1,7 @@
 from collections import OrderedDict
 import hashlib
 import json
+import math
 import os
 import secrets
 import time
@@ -79,6 +80,32 @@ def health_check():
     return {"status": "healthy"}
 
 
+def _compute_conformal_base_radius(model_name: str, df: pd.DataFrame) -> float:
+    y_orig = np.asarray(df["y_orig"].values, dtype=float)
+    std_fallback = float(np.std(y_orig)) * 1.28 if len(y_orig) > 1 else 0.0
+
+    if len(df) < 8:
+        return std_fallback
+
+    cal_len = min(14, max(3, len(df) // 5))
+    if len(df) - cal_len < 4:
+        return std_fallback
+
+    try:
+        train_cal = df.iloc[:-cal_len].copy()
+        actual_cal = y_orig[-cal_len:]
+        cal_preds, _ = run_model(model_name, train_cal, cal_len)
+        cal_preds_arr = np.maximum(0.0, np.asarray(cal_preds, dtype=float)[:cal_len])
+        if len(cal_preds_arr) == len(actual_cal):
+            residuals = np.abs(actual_cal - cal_preds_arr)
+            q80 = float(np.quantile(residuals, 0.8))
+            return max(q80, std_fallback * 0.25)
+    except Exception:
+        pass
+
+    return std_fallback
+
+
 @app.post("/forecast", dependencies=[Depends(verify_api_key)])
 async def forecast(request: ForecastRequest, response: Response):
     key = _cache_key("forecast", request.model_dump())
@@ -89,14 +116,18 @@ async def forecast(request: ForecastRequest, response: Response):
 
     df = prepare_dataframe(request.data)
     preds, dates = run_model(request.model, df, request.periods)
+    base_radius = _compute_conformal_base_radius(request.model, df)
+    cal_scale = max(7.0, float(min(14, max(3, len(df) // 5))))
+
     results = []
-    for dt, val in zip(dates, preds):
+    for step_idx, (dt, val) in enumerate(zip(dates, preds)):
         yhat = max(0.0, float(val))
+        radius = base_radius * math.sqrt(1.0 + step_idx / cal_scale)
         results.append({
             "ds": pd.Timestamp(dt).strftime("%Y-%m-%d"),
             "yhat": round(yhat, 2),
-            "yhat_lower": round(max(0.0, yhat * 0.88), 2),
-            "yhat_upper": round(yhat * 1.12, 2),
+            "yhat_lower": round(max(0.0, yhat - radius), 2),
+            "yhat_upper": round(yhat + radius, 2),
         })
     _cache_set(key, results)
     response.headers["X-Cache"] = "MISS"

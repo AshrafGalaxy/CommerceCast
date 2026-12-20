@@ -192,3 +192,19 @@ def test_arima_short_and_constant_series_fallback():
         body = res.json()
         assert len(body) == 5
         assert all(row["yhat"] >= 0.0 for row in body)
+
+
+def test_forecast_conformal_intervals_widen_with_horizon():
+    data = _make_series(days=35, base=50.0)
+    res = client.post(
+        "/forecast",
+        json={"data": data, "periods": 10, "model": "linear_regression"},
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert len(body) == 10
+    first_width = body[0]["yhat_upper"] - body[0]["yhat_lower"]
+    last_width = body[-1]["yhat_upper"] - body[-1]["yhat_lower"]
+    assert last_width > first_width
+    assert all(row["yhat_lower"] >= 0.0 for row in body)
+    assert all(row["yhat_lower"] <= row["yhat"] <= row["yhat_upper"] for row in body)
