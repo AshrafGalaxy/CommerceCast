@@ -9,6 +9,7 @@ import { NetworkStatusBanner } from '@/components/network-status-banner';
 import { FirebaseClientProvider } from '@/firebase';
 import { CurrencyProvider } from '@/contexts/currency-context';
 import { ThemeProvider } from 'next-themes';
+import { CookieBanner } from '@/components/consent/CookieBanner';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://commercecast.app';
 
@@ -108,6 +109,7 @@ export default function RootLayout({
             </CurrencyProvider>
           </FirebaseClientProvider>
           <Toaster />
+          <CookieBanner />
         </ThemeProvider>
       </body>
     </html>

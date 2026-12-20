@@ -3,7 +3,7 @@ import type { MetadataRoute } from 'next';
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://commercecast.app';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const routes = ['', '/guide', '/privacy', '/terms', '/login', '/signup'];
+  const routes = ['', '/guide', '/privacy', '/terms', '/cookies', '/login', '/signup'];
   const now = new Date();
   return routes.map((route) => ({
     url: `${SITE_URL}${route}`,

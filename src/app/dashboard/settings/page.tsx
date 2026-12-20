@@ -30,6 +30,11 @@ import {
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { getFirebaseAuthErrorMessage } from '@/lib/firebase-auth-errors';
+import {
+  CONSENT_UPDATED_EVENT,
+  getConsentPreferences,
+  setConsentPreferences,
+} from '@/lib/consent';
 import useLocalStorage from '@/hooks/use-local-storage';
 import {
   CheckCircle2,
@@ -123,6 +128,7 @@ export default function SettingsPage() {
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [isSendingReset, setIsSendingReset] = useState(false);
   const [hasGoogleSheets, setHasGoogleSheets] = useState(false);
+  const [analyticsConsent, setAnalyticsConsent] = useState(false);
 
   // Delete account re-auth state
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -132,6 +138,8 @@ export default function SettingsPage() {
 
   useEffect(() => {
     const readGoogleStatus = () => {
+      const consent = getConsentPreferences();
+      setAnalyticsConsent(consent?.analytics ?? false);
       if (typeof window === 'undefined') return;
       let connected = false;
       try {
@@ -164,10 +172,12 @@ export default function SettingsPage() {
     const syncTimer = window.setTimeout(readGoogleStatus, 0);
     window.addEventListener('storage', readGoogleStatus);
     window.addEventListener('commercecast:data-updated', readGoogleStatus);
+    window.addEventListener(CONSENT_UPDATED_EVENT, readGoogleStatus);
     return () => {
       window.clearTimeout(syncTimer);
       window.removeEventListener('storage', readGoogleStatus);
       window.removeEventListener('commercecast:data-updated', readGoogleStatus);
+      window.removeEventListener(CONSENT_UPDATED_EVENT, readGoogleStatus);
     };
   }, []);
 
@@ -525,6 +535,29 @@ export default function SettingsPage() {
                 </div>
               </dl>
 
+              <div className="flex items-center justify-between gap-3 text-sm pt-3 border-t border-border/50">
+                <div>
+                  <p className="font-medium text-foreground">Analytics &amp; Telemetry</p>
+                  <p className="text-xs text-muted-foreground">
+                    Share Core Web Vitals and anonymous page metrics
+                  </p>
+                </div>
+                <Switch
+                  checked={analyticsConsent}
+                  onCheckedChange={(checked) => {
+                    setConsentPreferences(checked);
+                    setAnalyticsConsent(checked);
+                    toast({
+                      title: checked ? 'Analytics enabled' : 'Analytics disabled',
+                      description: checked
+                        ? 'Performance and usage telemetry is now active.'
+                        : 'Optional analytics telemetry has been turned off.',
+                    });
+                  }}
+                  aria-label="Toggle analytics and performance telemetry"
+                />
+              </div>
+
               <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-border/50">
                 <Button
                   type="button"
@@ -596,6 +629,29 @@ export default function SettingsPage() {
                 )}
               </div>
 
+              <div className="flex items-center justify-between gap-3 text-sm pt-3 border-t border-border/50">
+                <div>
+                  <p className="font-medium text-foreground">Analytics &amp; Telemetry</p>
+                  <p className="text-xs text-muted-foreground">
+                    Share Core Web Vitals and anonymous page metrics
+                  </p>
+                </div>
+                <Switch
+                  checked={analyticsConsent}
+                  onCheckedChange={(checked) => {
+                    setConsentPreferences(checked);
+                    setAnalyticsConsent(checked);
+                    toast({
+                      title: checked ? 'Analytics enabled' : 'Analytics disabled',
+                      description: checked
+                        ? 'Performance and usage telemetry is now active.'
+                        : 'Optional analytics telemetry has been turned off.',
+                    });
+                  }}
+                  aria-label="Toggle analytics and performance telemetry"
+                />
+              </div>
+
               <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-border/50">
                 <Button
                   type="button"
@@ -638,6 +694,9 @@ export default function SettingsPage() {
                 </Link>
                 <Link href="/terms" className="hover:text-foreground underline underline-offset-4">
                   Terms of Service
+                </Link>
+                <Link href="/cookies" className="hover:text-foreground underline underline-offset-4">
+                  Cookie Policy
                 </Link>
               </div>
             </CardContent>

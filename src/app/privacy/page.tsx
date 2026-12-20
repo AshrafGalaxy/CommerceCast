@@ -61,6 +61,18 @@ export default function PrivacyPage() {
               your account credentials from the Settings page.
             </p>
           </div>
+
+          <div className="space-y-2">
+            <h2 className="text-base font-semibold text-foreground">5. Cookies &amp; Optional Telemetry</h2>
+            <p>
+              CommerceCast uses essential cookies for session routing and UI layout, plus optional
+              opt-in performance analytics. Review or update your preferences anytime on our{' '}
+              <Link href="/cookies" className="text-foreground underline underline-offset-4 hover:text-primary">
+                Cookie Policy
+              </Link>{' '}
+              page.
+            </p>
+          </div>
         </section>
       </main>
     </div>
