@@ -131,7 +131,7 @@ export function PreFooterCTA() {
           transition={{ duration: 0.6, delay: 0.2 }}
           className="text-base text-muted-foreground max-w-xl mb-10 leading-relaxed"
         >
-          Join forward-thinking e-commerce teams using CommerceCast to make every inventory and pricing decision with confidence.
+          Join forward-thinking e-commerce teams using CommerceCast to make every inventory and promotion decision with confidence.
         </motion.p>
 
         <motion.div

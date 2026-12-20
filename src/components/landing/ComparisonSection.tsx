@@ -29,11 +29,6 @@ const rows: { feature: string; category: string; us: CellValue; inventoryPlanner
   { category: 'Setup & UX', feature: '1-click integrations', us: true, inventoryPlanner: 'Partial', extensiv: false, sheets: false },
   { category: 'Setup & UX', feature: 'No engineering required', us: true, inventoryPlanner: 'Partial', extensiv: false, sheets: true },
   { category: 'Setup & UX', feature: 'Mobile-ready dashboard', us: true, inventoryPlanner: false, extensiv: false, sheets: 'Partial' },
-  // Pricing & Scale
-  { category: 'Pricing', feature: 'Transparent pricing', us: true, inventoryPlanner: 'Partial', extensiv: false, sheets: true },
-  { category: 'Pricing', feature: 'Free tier available', us: true, inventoryPlanner: false, extensiv: false, sheets: true },
-  { category: 'Pricing', feature: 'SOC 2 compliance', us: true, inventoryPlanner: true, extensiv: true, sheets: false },
-  { category: 'Pricing', feature: 'API access', us: true, inventoryPlanner: 'Paid add-on', extensiv: true, sheets: false },
 ];
 
 const columns = [
@@ -94,7 +89,7 @@ export function ComparisonSection() {
             Why teams leave legacy tools
           </h2>
           <p className="text-base text-muted-foreground max-w-xl mx-auto">
-            A side-by-side breakdown across forecasting, inventory, promotions, UX, and pricing.
+            A side-by-side breakdown across forecasting, inventory, promotions, and workflow UX.
           </p>
         </motion.div>
 

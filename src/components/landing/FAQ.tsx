@@ -8,7 +8,7 @@ const faqs = [
   {
     question: 'How long does setup actually take?',
     answer:
-      'Most stores are fully connected and producing their first accurate forecasts within 10–15 minutes. We offer 1-click integrations for Shopify, Amazon, WooCommerce, and Magento. For custom stacks, our REST API and CSV import cover any edge case.',
+      'Most stores are up and running in under 2 minutes. Upload a CSV/TSV/JSON export, paste rows from Excel, or connect Google Sheets via OAuth—or load our 60-day demo store dataset with one click.',
   },
   {
     question: 'Do I need a data scientist or technical team?',
@@ -28,12 +28,7 @@ const faqs = [
   {
     question: 'Is my data secure?',
     answer:
-      'Yes. All data is encrypted in transit (TLS 1.3) and at rest (AES-256). We are SOC 2 Type II compliant and never use your data to train models for other customers.',
-  },
-  {
-    question: 'Can I cancel my subscription anytime?',
-    answer:
-      'Absolutely. There are no lock-in contracts. You can downgrade or cancel from your billing dashboard at any time. If you cancel an annual plan, we prorate any unused months.',
+      'Yes. Uploaded datasets stay browser-first in your local workspace and are only sent over TLS when you run a forecast or AI summary. Authentication is handled via Firebase Auth, and you can export or clear your browser cache anytime in Settings.',
   },
   {
     question: 'Does CommerceCast work for D2C brands and marketplace sellers?',

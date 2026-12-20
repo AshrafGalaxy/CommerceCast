@@ -19,7 +19,6 @@ import { HowItWorks } from '@/components/landing/HowItWorks';
 import { BentoGrid } from '@/components/landing/BentoGrid';
 import { Testimonials } from '@/components/landing/Testimonials';
 import { ComparisonSection } from '@/components/landing/ComparisonSection';
-import { PricingSection } from '@/components/landing/PricingSection';
 import { FAQ } from '@/components/landing/FAQ';
 import { PreFooterCTA } from '@/components/landing/PreFooterCTA';
 
@@ -32,7 +31,6 @@ const GRAIN = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'
 const NAV_LINKS = [
   { label: 'Features', href: '#features' },
   { label: 'How it works', href: '#how-it-works' },
-  { label: 'Pricing', href: '#pricing' },
   { label: 'FAQ', href: '#faq' },
 ];
 
@@ -219,7 +217,6 @@ const FOOTER_COLS = [
     links: [
       { label: 'Features', href: '#features' },
       { label: 'How it works', href: '#how-it-works' },
-      { label: 'Pricing', href: '#pricing' },
       { label: 'FAQ', href: '#faq' },
     ],
   },
@@ -370,17 +367,12 @@ function LandingPageContent() {
         {/* 8. Proof vs. competition */}
         <ComparisonSection />
 
-        {/* 9. Pricing */}
-        <div id="pricing">
-          <PricingSection />
-        </div>
-
-        {/* 10. FAQ */}
+        {/* 9. FAQ */}
         <div id="faq">
           <FAQ />
         </div>
 
-        {/* 11. Final CTA */}
+        {/* 10. Final CTA */}
         <PreFooterCTA />
       </main>
 
