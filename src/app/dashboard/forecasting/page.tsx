@@ -24,78 +24,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-
-const sampleSalesData = `date,sales,product_id,product_category,region
-2024-01-01,230,prod_A,Electronics,North
-2024-01-02,250,prod_A,Electronics,North
-2024-01-03,240,prod_B,Clothing,South
-2024-01-04,260,prod_A,Electronics,North
-2024-01-05,270,prod_C,Groceries,West
-2024-01-06,280,prod_B,Clothing,South
-2024-01-07,290,prod_A,Electronics,East
-2024-01-08,300,prod_C,Groceries,West
-2024-01-09,310,prod_A,Electronics,North
-2024-01-10,305,prod_B,Clothing,South
-2024-01-11,320,prod_A,Electronics,North
-2024-01-12,315,prod_B,Clothing,South
-2024-01-13,330,prod_C,Groceries,West
-2024-01-14,340,prod_A,Electronics,East
-2024-01-15,350,prod_B,Clothing,South
-2024-01-16,360,prod_A,Electronics,North
-2024-01-17,355,prod_C,Groceries,West
-2024-01-18,370,prod_B,Clothing,South
-2024-01-19,380,prod_A,Electronics,East
-2024-01-20,375,prod_C,Groceries,West
-2024-01-21,390,prod_A,Electronics,North
-2024-01-22,400,prod_B,Clothing,South
-2024-01-23,410,prod_C,Groceries,West
-2024-01-24,420,prod_A,Electronics,East
-2024-01-25,415,prod_B,Clothing,South
-2024-01-26,430,prod_A,Electronics,North
-2024-01-27,440,prod_C,Groceries,West
-2024-01-28,450,prod_B,Clothing,South
-2024-01-29,460,prod_A,Electronics,East
-2024-01-30,455,prod_C,Groceries,West
-2024-01-31,470,prod_A,Electronics,North
-2024-02-01,480,prod_B,Clothing,South
-2024-02-02,490,prod_C,Groceries,West
-2024-02-03,500,prod_A,Electronics,East
-2024-02-04,510,prod_B,Clothing,South
-2024-02-05,520,prod_A,Electronics,North
-2024-02-06,530,prod_C,Groceries,West
-2024-02-07,540,prod_B,Clothing,South
-2024-02-08,550,prod_A,Electronics,East
-2024-02-09,560,prod_C,Groceries,West
-2024-02-10,570,prod_A,Electronics,North
-2024-02-11,580,prod_B,Clothing,South
-2024-02-12,590,prod_C,Groceries,West
-2024-02-13,600,prod_A,Electronics,East
-2024-02-14,610,prod_B,Clothing,South
-2024-02-15,620,prod_A,Electronics,North
-2024-02-16,630,prod_C,Groceries,West
-2024-02-17,640,prod_B,Clothing,South
-2024-02-18,650,prod_A,Electronics,East
-2024-02-19,660,prod_C,Groceries,West
-2024-02-20,670,prod_A,Electronics,North
-2024-02-21,680,prod_B,Clothing,South
-2024-02-22,690,prod_C,Groceries,West
-2024-02-23,700,prod_A,Electronics,East
-2024-02-24,710,prod_B,Clothing,South
-2024-02-25,720,prod_A,Electronics,North
-2024-02-26,730,prod_C,Groceries,West
-2024-02-27,740,prod_B,Clothing,South
-2024-02-28,750,prod_A,Electronics,East
-2024-02-29,760,prod_C,Groceries,West
-2024-03-01,770,prod_A,Electronics,North
-2024-03-02,780,prod_B,Clothing,South
-2024-03-03,790,prod_C,Groceries,West
-2024-03-04,800,prod_A,Electronics,East
-2024-03-05,810,prod_B,Clothing,South
-2024-03-06,820,prod_A,Electronics,North
-2024-03-07,830,prod_C,Groceries,West
-2024-03-08,840,prod_B,Clothing,South
-2024-03-09,850,prod_A,Electronics,East
-2024-03-10,860,prod_C,Groceries,West`;
+import { DatasetEmptyState, buildDemoSalesStorage } from '@/components/dataset-empty-state';
 
 type SalesRecord = {
   date: string;
@@ -268,13 +197,25 @@ function Markdown({ content }: { content: string }) {
 
 export default function ForecastingPage() {
   const { toast } = useToast();
-  const [salesStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
+  const [salesStorage, setSalesStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
   const [, setForecastStorage] = useLocalStorage<ForecastDataStorage>('forecast-data', { forecastData: '' });
   const allData = useMemo(() => {
-    const dataToParse = salesStorage.currentData || sampleSalesData;
-    return parseCsvToJson(dataToParse);
+    if (!salesStorage.currentData) return [];
+    return parseCsvToJson(salesStorage.currentData);
   }, [salesStorage.currentData]);
-  const dataSourceStatus: 'sample' | 'synced' = salesStorage.currentData ? 'synced' : 'sample';
+  const dataSourceStatus: 'empty' | 'synced' = allData.length > 0 ? 'synced' : 'empty';
+
+  const handleLoadDemoDataset = () => {
+    const { currentData, history, recordCount } = buildDemoSalesStorage(
+      (salesStorage?.history || []) as Array<{ fileName: string; uploadDate: string; size: number; recordCount: number; data: string }>
+    );
+    setSalesStorage({ currentData, history });
+    window.dispatchEvent(new Event('commercecast:data-updated'));
+    toast({
+      title: 'Demo Dataset Loaded',
+      description: `Loaded ${recordCount} records across 4 SKUs for instant testing.`,
+    });
+  };
 
   const [forecastHorizon, setForecastHorizon] = useState(30);
   const [model, setModel] = useState<ForecastModel>('dynamic');
@@ -551,12 +492,20 @@ export default function ForecastingPage() {
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Database className="h-4 w-4" />
             <span>Data Status:</span>
-            <span className={`font-semibold ${dataSourceStatus === 'synced' ? 'text-green-600' : 'text-amber-600'}`}>
-              {dataSourceStatus === 'synced' ? 'Synced with uploaded data' : 'Showing sample data'}
+            <span className={`font-semibold ${dataSourceStatus === 'synced' ? 'text-green-600' : 'text-muted-foreground'}`}>
+              {dataSourceStatus === 'synced' ? 'Synced with uploaded data' : 'No dataset loaded'}
             </span>
           </div>
         </div>
       </div>
+      {dataSourceStatus === 'empty' ? (
+        <DatasetEmptyState
+          title="No dataset for forecasting"
+          description="Upload your historical sales CSV in Data Sources or load the 60-day demo store dataset to run AI and statistical forecasts."
+          onLoadDemo={handleLoadDemoDataset}
+        />
+      ) : (
+        <>
       <Alert>
         <Wand2 className="h-4 w-4" />
         <AlertTitle>How It Works</AlertTitle>
@@ -968,6 +917,8 @@ export default function ForecastingPage() {
           </Accordion>
         </CardContent>
       </Card>
+        </>
+      )}
     </div >
   );
 }

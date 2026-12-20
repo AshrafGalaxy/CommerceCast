@@ -8,7 +8,7 @@ import { AIInsights } from '@/components/dashboard/ai-insights';
 import useLocalStorage from '@/hooks/use-local-storage';
 import { toast } from '@/hooks/use-toast';
 import { useCurrency } from '@/contexts/currency-context';
-import { salesData as defaultSalesData } from '@/lib/data';
+import { DatasetEmptyState, buildDemoSalesStorage } from '@/components/dataset-empty-state';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -48,24 +48,6 @@ type SalesDataStorage = {
 };
 
 const allMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-const defaultSalesDataRows: SalesDataRow[] = defaultSalesData.map(d => ({
-  ...d,
-  date: new Date(2024, (allMonths.indexOf(d.name)), 1).toISOString().split('T')[0],
-  product_id: 'default_prod',
-  product_category: 'Default',
-  product_subcategory: 'Default',
-  customer_id: 'default_cust',
-  region: 'Default',
-  sub_region: 'Default',
-  payment_method: 'Card',
-  unit_cost: 0,
-  promotion_id: 'N/A',
-  customer_age: 0,
-  customer_gender: 'N/A',
-  stock_level: 100,
-  reorder_point: 20
-}));
 
 
 import { parseCommerceCsv } from '@/lib/csv-parser';
@@ -165,12 +147,12 @@ function getRecentSales(data: SalesDataRow[], formatCurrency: (amount: number) =
 
 
 export default function DashboardPage() {
-  const [salesStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
-  const [dataSourceStatus, setDataSourceStatus] = useState<'sample' | 'synced'>('sample');
+  const [salesStorage, setSalesStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
+  const [dataSourceStatus, setDataSourceStatus] = useState<'empty' | 'synced'>('empty');
   const [companyName, setCompanyName] = useState<string | null>(null);
   const { formatCurrency } = useCurrency();
 
-  const [allData, setAllData] = useState<SalesDataRow[]>(defaultSalesDataRows);
+  const [allData, setAllData] = useState<SalesDataRow[]>([]);
 
   const [timeRangeFilter, setTimeRangeFilter] = useState('all');
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
@@ -219,7 +201,7 @@ export default function DashboardPage() {
         toast({
           variant: 'destructive',
           title: 'Could Not Load Dataset',
-          description: 'Showing sample data because your saved file could not be read.',
+          description: 'Your saved file could not be read. Upload a new dataset or load the demo dataset.',
         });
         parsedData = [];
       }
@@ -230,8 +212,8 @@ export default function DashboardPage() {
       setDataSourceStatus('synced');
       setCompanyName(parsedCompanyName);
     } else {
-      setAllData(defaultSalesDataRows);
-      setDataSourceStatus('sample');
+      setAllData([]);
+      setDataSourceStatus('empty');
       setCompanyName(null);
     }
     setRegionFilter('all');
@@ -696,6 +678,18 @@ export default function DashboardPage() {
 
 
 
+  const handleLoadDemoDataset = useCallback(() => {
+    const { currentData, history, recordCount } = buildDemoSalesStorage(
+      (salesStorage?.history || []) as Array<{ fileName: string; uploadDate: string; size: number; recordCount: number; data: string }>
+    );
+    setSalesStorage({ currentData, history });
+    window.dispatchEvent(new Event('commercecast:data-updated'));
+    toast({
+      title: 'Demo Dataset Loaded',
+      description: `Loaded ${recordCount} records across 4 SKUs for instant testing.`,
+    });
+  }, [salesStorage?.history, setSalesStorage]);
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -706,24 +700,36 @@ export default function DashboardPage() {
           <div className='flex items-center gap-2 text-sm text-muted-foreground'>
             <Database className="h-4 w-4" />
             <span>Data Status:</span>
-            <span className={`font-semibold ${dataSourceStatus === 'synced' ? 'text-green-600' : 'text-amber-600'}`}>
-              {dataSourceStatus === 'synced' ? 'Synced with uploaded data' : 'Showing sample data'}
+            <span className={`font-semibold ${dataSourceStatus === 'synced' ? 'text-green-600' : 'text-muted-foreground'}`}>
+              {dataSourceStatus === 'synced' ? 'Synced with uploaded data' : 'No dataset loaded'}
             </span>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={handleExportDashboardData}>
-            <Download className=' h-4 w-4' />
-            Export CSV
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => refreshData(true)}>
-            <RefreshCw className=' h-4 w-4' />
-            Refresh
-          </Button>
-          <AIInsights dashboardData={filteredData} />
+          {dataSourceStatus === 'synced' && (
+            <>
+              <Button variant="outline" size="sm" onClick={handleExportDashboardData}>
+                <Download className=' h-4 w-4' />
+                Export CSV
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => refreshData(true)}>
+                <RefreshCw className=' h-4 w-4' />
+                Refresh
+              </Button>
+              <AIInsights dashboardData={filteredData} />
+            </>
+          )}
         </div>
       </div>
 
+      {dataSourceStatus === 'empty' ? (
+        <DatasetEmptyState
+          title="No sales data yet"
+          description="Upload a sales CSV in Data Sources or load the 60-day demo store dataset to populate your KPIs, charts, and AI insights."
+          onLoadDemo={handleLoadDemoDataset}
+        />
+      ) : (
+        <>
       <Card>
         <div className="p-4 flex flex-col md:flex-row items-center gap-4 flex-wrap">
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -1242,6 +1248,8 @@ export default function DashboardPage() {
           </Accordion>
         </CardContent>
       </Card>
+        </>
+      )}
     </div >
   );
 }
