@@ -64,7 +64,7 @@ const navItems = [
 const PAGE_TITLES: Record<string, string> = {
   '/dashboard': 'Dashboard',
   '/dashboard/data-sources': 'Data Sources',
-  '/dashboard/forecasting': 'AI Forecasting',
+  '/dashboard/forecasting': 'Demand Forecasting',
   '/dashboard/promotions': 'Promotions',
   '/dashboard/inventory': 'Inventory',
   '/dashboard/comparison': 'Sales Comparison',
@@ -118,6 +118,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       }
     }
   }, [user, pathname]);
+
+  useEffect(() => {
+    document.title = `CommerceCast | ${pageTitle}`;
+  }, [pageTitle]);
 
   useEffect(() => {
     const initTimer = window.setTimeout(() => {

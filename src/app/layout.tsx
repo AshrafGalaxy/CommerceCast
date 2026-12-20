@@ -11,7 +11,10 @@ import { CurrencyProvider } from '@/contexts/currency-context';
 import { ThemeProvider } from 'next-themes';
 
 export const metadata: Metadata = {
-  title: 'CommerceCast',
+  title: {
+    default: 'CommerceCast',
+    template: 'CommerceCast | %s',
+  },
   description: 'AI-powered analytics and forecasting for e-commerce',
 };
 

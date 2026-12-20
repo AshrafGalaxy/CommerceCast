@@ -243,12 +243,12 @@ export default function ComparisonPage() {
     };
 
     return (
-        <div className="space-y-8">
+        <div className="mx-auto max-w-6xl space-y-6">
             {/* Header */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                <div>
-                    <h1 className="text-3xl font-headline font-bold">Sales Comparison</h1>
-                    <p className="text-muted-foreground">Analyze performance across periods or benchmarks.</p>
+                <div className="flex flex-col gap-1">
+                    <h1 className="text-2xl font-semibold tracking-tight">Sales Comparison</h1>
+                    <p className="text-sm text-muted-foreground">Analyze performance across periods or benchmarks.</p>
                 </div>
                 <div className="flex items-center gap-2 bg-muted p-1 rounded-lg">
                     <Button
