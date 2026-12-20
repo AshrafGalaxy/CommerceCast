@@ -46,9 +46,10 @@ import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
 import useLocalStorage from '@/hooks/use-local-storage';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { format } from 'date-fns';
+import { addDays, format } from 'date-fns';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { DatasetEmptyState, buildDemoSalesStorage } from '@/components/dataset-empty-state';
+import { parseCommerceCsv } from '@/lib/csv-parser';
 import { cn } from '@/lib/utils';
 
 type EngineModelId =
@@ -118,75 +119,70 @@ const SETTINGS_TO_ENGINE_MAP: Record<string, EngineModelId> = {
   ses: 'ses',
 };
 
+const parseYmdLocal = (ymd: string): Date => {
+  const [y, m, d] = ymd.split('-').map(Number);
+  if (!y || !m || !d) return new Date(ymd);
+  return new Date(y, m - 1, d);
+};
+
 function parseCsvToJson(csv: string): SalesRecord[] {
-  if (!csv || typeof csv !== 'string') return [];
-  const lines = csv.trim().split('\n');
-  if (lines.length < 2) return [];
-
-  let headerRowIndex = 0;
-  if (lines[0].toLowerCase().includes('company name')) {
-    headerRowIndex = 1;
-  }
-  if (lines.length <= headerRowIndex) return [];
-
-  const headers = lines[headerRowIndex].split(',').map((h) => h.trim().toLowerCase().replace(/['"]/g, ''));
-
-  return lines.slice(headerRowIndex + 1).map((line) => {
-    const values = line.split(',');
-    const obj: Record<string, string | number> = {};
-    headers.forEach((header, index) => {
-      const value = values[index] ? values[index].trim().replace(/['"]/g, '') : '';
-      const numValue = Number(value);
-      obj[header] = isNaN(numValue) || value === '' ? value : numValue;
-    });
-    return obj as unknown as SalesRecord;
-  });
+  const { rows } = parseCommerceCsv(csv);
+  return rows.map((row) => ({
+    date: row.date,
+    sales: row.sales,
+    quantity: row.sales,
+    product_id: row.product_id,
+    product_category: row.product_category,
+    region: row.region,
+  }));
 }
 
 function aggregateData(data: SalesRecord[], periodInDays: number): SalesRecord[] {
-  if (periodInDays <= 1) {
-    // Still aggregate by date so multi-SKU/multi-row dates sum into a clean time series
-    const daily: { [key: string]: SalesRecord } = {};
-    data.forEach((record) => {
-      if (!record.date) return;
-      const d = new Date(record.date);
-      if (isNaN(d.getTime())) return;
-      const key = format(d, 'yyyy-MM-dd');
-      if (!daily[key]) {
-        daily[key] = { date: key, sales: 0 };
-      }
-      daily[key].sales! += Number(record.sales ?? record.quantity ?? 0) || 0;
-    });
-    return Object.values(daily).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  }
+  const dailyMap = new Map<string, number>();
+  let minDateStr = '';
+  let maxDateStr = '';
 
-  const sortedData = [...data].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  if (sortedData.length === 0) return [];
-
-  const aggregated: { [key: string]: SalesRecord } = {};
-  const firstDate = new Date(sortedData[0].date);
-  if (isNaN(firstDate.getTime())) return [];
-
-  sortedData.forEach((record) => {
+  data.forEach((record) => {
     if (!record.date) return;
-    const d = new Date(record.date);
+    const d = parseYmdLocal(record.date);
     if (isNaN(d.getTime())) return;
-
-    const timeDiff = d.getTime() - firstDate.getTime();
-    const dayDiff = Math.floor(timeDiff / (1000 * 3600 * 24));
-    const periodIndex = Math.floor(dayDiff / periodInDays);
-
-    const periodStartDate = new Date(firstDate);
-    periodStartDate.setDate(firstDate.getDate() + periodIndex * periodInDays);
-    const key = format(periodStartDate, 'yyyy-MM-dd');
-
-    if (!aggregated[key]) {
-      aggregated[key] = { date: key, sales: 0 };
-    }
-    aggregated[key].sales! += Number(record.sales ?? record.quantity ?? 0) || 0;
+    const key = format(d, 'yyyy-MM-dd');
+    dailyMap.set(key, (dailyMap.get(key) ?? 0) + (Number(record.sales ?? record.quantity ?? 0) || 0));
+    if (!minDateStr || key < minDateStr) minDateStr = key;
+    if (!maxDateStr || key > maxDateStr) maxDateStr = key;
   });
 
-  return Object.values(aggregated).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  if (!minDateStr || !maxDateStr) return [];
+
+  const minDate = parseYmdLocal(minDateStr);
+  const maxDate = parseYmdLocal(maxDateStr);
+
+  if (periodInDays <= 1) {
+    const filled: SalesRecord[] = [];
+    for (let cur = minDate; cur <= maxDate; cur = addDays(cur, 1)) {
+      const key = format(cur, 'yyyy-MM-dd');
+      filled.push({ date: key, sales: dailyMap.get(key) ?? 0 });
+    }
+    return filled;
+  }
+
+  const totalDays = Math.max(0, Math.round((maxDate.getTime() - minDate.getTime()) / 86400000));
+  const maxBucket = Math.floor(totalDays / periodInDays);
+  const buckets = new Map<number, number>();
+
+  dailyMap.forEach((sales, key) => {
+    const d = parseYmdLocal(key);
+    const dayDiff = Math.max(0, Math.round((d.getTime() - minDate.getTime()) / 86400000));
+    const idx = Math.floor(dayDiff / periodInDays);
+    buckets.set(idx, (buckets.get(idx) ?? 0) + sales);
+  });
+
+  const aggregated: SalesRecord[] = [];
+  for (let idx = 0; idx <= maxBucket; idx++) {
+    const bucketDate = format(addDays(minDate, idx * periodInDays), 'yyyy-MM-dd');
+    aggregated.push({ date: bucketDate, sales: buckets.get(idx) ?? 0 });
+  }
+  return aggregated;
 }
 
 function Markdown({ content }: { content: string }) {
@@ -392,6 +388,7 @@ export default function ForecastingPage() {
 
     try {
       const dataForApi = aggregateData(filteredData, aggregationPeriod);
+      const dailyDataForApi = aggregationPeriod > 1 ? aggregateData(filteredData, 1) : dataForApi;
       if (dataForApi.length === 0) {
         setError('Not enough data to generate a forecast with the current filters. Broaden your criteria.');
         setIsLoading(false);
@@ -400,7 +397,8 @@ export default function ForecastingPage() {
 
       const series = dataForApi.map((d) => Number(d.sales ?? d.quantity ?? 0));
       const dates = dataForApi.map((d) => d.date);
-      const lastDate = new Date(dates[dates.length - 1] || Date.now());
+      const lastDateStr = dates[dates.length - 1] || format(new Date(), 'yyyy-MM-dd');
+      const lastDate = parseYmdLocal(lastDateStr);
       const steps = Math.max(1, Math.ceil(forecastHorizon / aggregationPeriod));
 
       let futureRows: Array<{
@@ -414,16 +412,12 @@ export default function ForecastingPage() {
 
       const buildLocalConformalRows = (localModel: LocalForecastModel) => {
         const res = conformalIntervalForecast(series, localModel, steps);
-        return res.forecast.map((yhat, idx) => {
-          const dt = new Date(lastDate);
-          dt.setDate(lastDate.getDate() + (idx + 1) * aggregationPeriod);
-          return {
-            date: dt.toISOString().slice(0, 10),
-            predicted_sales: yhat,
-            yhat_lower: res.lower[idx],
-            yhat_upper: res.upper[idx],
-          };
-        });
+        return res.forecast.map((yhat, idx) => ({
+          date: format(addDays(lastDate, (idx + 1) * aggregationPeriod), 'yyyy-MM-dd'),
+          predicted_sales: yhat,
+          yhat_lower: res.lower[idx],
+          yhat_upper: res.upper[idx],
+        }));
       };
 
       const isPythonRequested =
@@ -435,13 +429,28 @@ export default function ForecastingPage() {
       if (isPythonRequested) {
         const backendModelName = model.replace('-python', '');
         try {
-          const pythonResult = await getPythonForecast(backendModelName, dataForApi, steps);
-          futureRows = pythonResult.map((d) => ({
-            date: d.ds,
-            predicted_sales: Math.max(0, Math.round(d.yhat)),
-            yhat_lower: Math.max(0, Math.round(d.yhat_lower)),
-            yhat_upper: Math.max(0, Math.round(d.yhat_upper)),
-          }));
+          const pythonResult = await getPythonForecast(backendModelName, dailyDataForApi, forecastHorizon);
+          if (aggregationPeriod <= 1) {
+            futureRows = pythonResult.map((d) => ({
+              date: d.ds,
+              predicted_sales: Math.max(0, Math.round(d.yhat)),
+              yhat_lower: Math.max(0, Math.round(d.yhat_lower)),
+              yhat_upper: Math.max(0, Math.round(d.yhat_upper)),
+            }));
+          } else {
+            const grouped: typeof futureRows = [];
+            for (let b = 0; b < steps; b++) {
+              const slice = pythonResult.slice(b * aggregationPeriod, (b + 1) * aggregationPeriod);
+              if (slice.length === 0) break;
+              grouped.push({
+                date: slice[0].ds,
+                predicted_sales: Math.max(0, Math.round(slice.reduce((s, r) => s + r.yhat, 0))),
+                yhat_lower: Math.max(0, Math.round(slice.reduce((s, r) => s + r.yhat_lower, 0))),
+                yhat_upper: Math.max(0, Math.round(slice.reduce((s, r) => s + r.yhat_upper, 0))),
+              });
+            }
+            futureRows = grouped;
+          }
           usedLabel = `${backendModelName.toUpperCase()} (Python ML)`;
           summaryMarkdown = `Forecast generated using **${backendModelName.toUpperCase()}** with calibrated prediction intervals across **${steps}** horizon period(s).`;
         } catch {
@@ -548,7 +557,8 @@ export default function ForecastingPage() {
       }
 
       try {
-        const pyResult = await compareModels(selectedComparisonModels, dataForApi, forecastHorizon);
+        const compareInput = aggregationPeriod > 1 ? aggregateData(filteredData, 1) : dataForApi;
+        const pyResult = await compareModels(selectedComparisonModels, compareInput, forecastHorizon);
         setComparisonResult(pyResult);
         setComparisonSource('python');
       } catch {
