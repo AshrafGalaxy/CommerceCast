@@ -10,12 +10,66 @@ import { FirebaseClientProvider } from '@/firebase';
 import { CurrencyProvider } from '@/contexts/currency-context';
 import { ThemeProvider } from 'next-themes';
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://commercecast.app';
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  applicationName: 'CommerceCast',
   title: {
-    default: 'CommerceCast',
-    template: 'CommerceCast | %s',
+    default: 'CommerceCast · E-Commerce Demand Forecasting & Analytics',
+    template: 'CommerceCast · %s',
   },
-  description: 'AI-powered analytics and forecasting for e-commerce',
+  description:
+    'CommerceCast is an AI-powered e-commerce analytics platform for demand forecasting, inventory optimization, promotion unit-economics simulation, and period comparison.',
+  keywords: [
+    'CommerceCast',
+    'e-commerce analytics',
+    'demand forecasting',
+    'inventory optimization',
+    'promotion ROI simulator',
+    'Prophet',
+    'XGBoost',
+    'SARIMAX',
+    'conformal prediction',
+  ],
+  authors: [{ name: 'CommerceCast' }],
+  creator: 'CommerceCast',
+  openGraph: {
+    type: 'website',
+    locale: 'en_US',
+    url: SITE_URL,
+    siteName: 'CommerceCast',
+    title: 'CommerceCast · E-Commerce Demand Forecasting & Analytics',
+    description:
+      'Forecast demand with calibrated P10-P90 intervals, optimize inventory cover, and simulate promotion unit economics.',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'CommerceCast · E-Commerce Demand Forecasting & Analytics',
+    description:
+      'AI-powered demand forecasting, inventory health, and promotion unit economics for modern commerce teams.',
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-snippet': -1,
+      'max-image-preview': 'large',
+    },
+  },
+};
+
+const SOFTWARE_JSON_LD = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'CommerceCast',
+  applicationCategory: 'BusinessApplication',
+  operatingSystem: 'Web',
+  description:
+    'E-commerce analytics platform featuring multi-model ML demand forecasting, split-conformal intervals, inventory health scoring, and promotion unit economics.',
+  url: SITE_URL,
 };
 
 export default function RootLayout({
@@ -25,7 +79,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
-      <head />
+      <head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(SOFTWARE_JSON_LD) }}
+        />
+      </head>
       <body className="min-h-screen bg-background font-body antialiased">
         {/*
           next-themes ThemeProvider:

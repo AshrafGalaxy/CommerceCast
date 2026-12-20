@@ -1,0 +1,18 @@
+# CommerceCast
+
+> AI-powered e-commerce analytics platform for demand forecasting, inventory optimization, promotion unit-economics simulation, and period comparison.
+
+## Core Capabilities
+- **Demand Forecasting**: Multi-model ML and statistical forecasting via FastAPI (Prophet, XGBoost, SARIMAX, Weighted Ensemble, Linear Regression, Moving Average) and in-browser fallbacks (Holt-Winters, Croston SBA, Double & Simple Exponential Smoothing) with empirical Split Conformal P10–P90 intervals and holdout backtesting (MAE, RMSE, WMAPE).
+- **Data Sources**: Multi-format ingestion supporting CSV, TSV, pasted JSON arrays, public CSV URLs, remote JSON APIs, and Google Sheets sync with canonical schema mapping.
+- **Executive Dashboard**: Dataset-anchored time filtering, KPI breakdown modals, customer insights (CLV, repeat rate, churn, CAC), and plain-language AI business analysis.
+- **Inventory & Stock Alerts**: Unified 60-day overstock threshold, ABC inventory health classification, days-of-supply modeling, and reorder quantity planning.
+- **Promotion Command Center**: Unit-economics simulator supporting percentage and fixed-amount discounts, price elasticity, ad spend, break-even lift, and margin erosion guardrails.
+- **Sales Comparison & Reports**: Internal period-over-period and external benchmark comparison, Top Gainer/Decliner diagnostics, and A4 PDF/CSV executive report generation.
+
+## Public Documentation & Legal Routes
+- `/`: Product overview and capabilities
+- `/guide`: Interactive user & setup guide
+- `/privacy`: Privacy policy
+- `/terms`: Terms of service
+- `/login`, `/signup`: Account access
