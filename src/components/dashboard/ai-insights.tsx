@@ -69,18 +69,26 @@ type AIInsightsProps = {
 export function AIInsights({ dashboardData }: AIInsightsProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [insights, setInsights] = useState<{ summary: string; actionableAdvice: string } | null>(
-    null
-  );
-  const [error, setError] = useState<string | null>(null);
+  const dataKey = `${dashboardData?.length ?? 0}:${dashboardData?.[0]?.date ?? ''}:${dashboardData?.[dashboardData.length - 1]?.date ?? ''}`;
+  const [resultState, setResultState] = useState<{
+    key: string;
+    insights: { summary: string; actionableAdvice: string } | null;
+    error: string | null;
+  }>({ key: '', insights: null, error: null });
+
+  const insights = resultState.key === dataKey ? resultState.insights : null;
+  const error = resultState.key === dataKey ? resultState.error : null;
 
   const handleGenerateInsights = async () => {
     setIsLoading(true);
-    setError(null);
-    setInsights(null);
+    setResultState({ key: dataKey, insights: null, error: null });
 
     if (!dashboardData || dashboardData.length === 0) {
-        setError('No data available to analyze. Please upload data or clear filters.');
+        setResultState({
+          key: dataKey,
+          insights: null,
+          error: 'No data available to analyze. Please upload data or clear filters.',
+        });
         setIsLoading(false);
         return;
     }
@@ -89,10 +97,14 @@ export function AIInsights({ dashboardData }: AIInsightsProps) {
 
     try {
       const result = await generateBusinessInsights({ dashboardData: dataString });
-      setInsights(result);
+      setResultState({ key: dataKey, insights: result, error: null });
     } catch (e) {
       console.warn('Business insights fallback triggered:', e);
-      setError('We could not generate insights right now. Please try again in a moment.');
+      setResultState({
+        key: dataKey,
+        insights: null,
+        error: 'We could not generate insights right now. Please try again in a moment.',
+      });
     } finally {
       setIsLoading(false);
     }

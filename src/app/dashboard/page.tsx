@@ -17,7 +17,7 @@ import { SalesByRegion } from '@/components/dashboard/sales-by-region';
 import { SalesByAge } from '@/components/dashboard/sales-by-age';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { KPIDetailsDialog, KPIDetailData } from '@/components/dashboard/kpi-details-dialog';
-import { DateRangePicker } from '@/components/ui/date-range-picker';
+import { DateRangePicker, type DateRangePreset } from '@/components/ui/date-range-picker';
 import { DateRange } from 'react-day-picker';
 import { addDays, format, subDays } from 'date-fns';
 
@@ -88,8 +88,10 @@ function aggregateMonthly(data: SalesDataRow[]) {
     if (y) years.add(y);
   });
 
+  if (data.length === 0) return [];
+
+  const bucketMap = new Map<string, { name: string; sales: number; revenue: number }>();
   if (years.size > 1) {
-    const bucketMap = new Map<string, { name: string; sales: number; revenue: number }>();
     data.forEach((item) => {
       const [y, m] = item.date.split('-').map(Number);
       if (!y || !m || m < 1 || m > 12) return;
@@ -110,26 +112,34 @@ function aggregateMonthly(data: SalesDataRow[]) {
       .map(([, v]) => v);
   }
 
-  const monthlyData: Record<string, { name: string; sales: number; revenue: number }> = {};
-  allMonths.forEach((month) => {
-    monthlyData[month] = { name: month, sales: 0, revenue: 0 };
+  let minMonth = 12;
+  let maxMonth = 1;
+  data.forEach((item) => {
+    const [, m] = item.date.split('-').map(Number);
+    if (m >= 1 && m <= 12) {
+      if (m < minMonth) minMonth = m;
+      if (m > maxMonth) maxMonth = m;
+    }
   });
+  if (minMonth > maxMonth) return [];
+
+  for (let m = minMonth; m <= maxMonth; m++) {
+    const label = allMonths[m - 1];
+    bucketMap.set(label, { name: label, sales: 0, revenue: 0 });
+  }
 
   data.forEach((item) => {
-    try {
-      const d = new Date(item.date);
-      if (isNaN(d.getTime())) return;
-      const month = allMonths[d.getUTCMonth()];
-      if (monthlyData[month]) {
-        monthlyData[month].sales += item.sales || 0;
-        monthlyData[month].revenue += item.revenue || 0;
+    const [, m] = item.date.split('-').map(Number);
+    if (m >= 1 && m <= 12) {
+      const entry = bucketMap.get(allMonths[m - 1]);
+      if (entry) {
+        entry.sales += item.sales || 0;
+        entry.revenue += item.revenue || 0;
       }
-    } catch {
-      // Ignore invalid dates
     }
   });
 
-  return Object.values(monthlyData);
+  return Array.from(bucketMap.values());
 }
 
 function aggregateSalesByGeneric(
@@ -189,10 +199,7 @@ export default function DashboardPage() {
   const [allData, setAllData] = useState<SalesDataRow[]>([]);
 
   const [timeRangeFilter, setTimeRangeFilter] = useState('all');
-  const [dateRange, setDateRange] = useState<DateRange | undefined>({
-    from: addDays(new Date(), -30),
-    to: new Date(),
-  });
+  const [dateRangeOverride, setDateRangeOverride] = useState<DateRange | undefined>(undefined);
   const [regionFilter, setRegionFilter] = useState('all');
   const [subregionFilter, setSubregionFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -260,6 +267,7 @@ export default function DashboardPage() {
     setSubcategoryFilter('all');
     setPaymentMethodFilter('all');
     setTimeRangeFilter('all');
+    setDateRangeOverride(undefined);
   }, [salesStorage]);
 
   useEffect(() => {
@@ -268,6 +276,48 @@ export default function DashboardPage() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [refreshData]);
+
+  const datasetBounds = useMemo(() => {
+    if (allData.length === 0) {
+      return {
+        minDate: undefined as Date | undefined,
+        maxDate: undefined as Date | undefined,
+        defaultRange: undefined as DateRange | undefined,
+        presets: [] as DateRangePreset[],
+      };
+    }
+    let minStr = allData[0].date;
+    let maxStr = allData[0].date;
+    for (const r of allData) {
+      if (r.date < minStr) minStr = r.date;
+      if (r.date > maxStr) maxStr = r.date;
+    }
+    const parseLocal = (ymd: string) => {
+      const [y, m, d] = ymd.split('-').map(Number);
+      return y && m && d ? new Date(y, m - 1, d) : new Date(ymd);
+    };
+    const minDate = parseLocal(minStr);
+    const maxDate = parseLocal(maxStr);
+    const spanDays =
+      Math.round(
+        (Date.UTC(maxDate.getFullYear(), maxDate.getMonth(), maxDate.getDate()) -
+          Date.UTC(minDate.getFullYear(), minDate.getMonth(), minDate.getDate())) /
+          86400000
+      ) + 1;
+    const rawStart = subDays(maxDate, 29);
+    const defaultRange: DateRange = {
+      from: rawStart < minDate ? minDate : rawStart,
+      to: maxDate,
+    };
+    const presets: DateRangePreset[] = [];
+    if (spanDays >= 7) presets.push({ label: 'Last 7 days', range: { from: subDays(maxDate, 6), to: maxDate } });
+    if (spanDays >= 14) presets.push({ label: 'Last 14 days', range: { from: subDays(maxDate, 13), to: maxDate } });
+    if (spanDays >= 30) presets.push({ label: 'Last 30 days', range: { from: subDays(maxDate, 29), to: maxDate } });
+    presets.push({ label: 'Full Dataset', range: { from: minDate, to: maxDate } });
+    return { minDate, maxDate, defaultRange, presets };
+  }, [allData]);
+
+  const dateRange = dateRangeOverride ?? datasetBounds.defaultRange;
 
   const datasetMaxDateStr = useMemo(() => {
     if (allData.length === 0) return '';
@@ -364,17 +414,44 @@ export default function DashboardPage() {
         customers: 'Unique customers in selected range',
       };
     }
-    const sorted = [...filteredData].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    const mid = Math.floor(sorted.length / 2);
-    const prev = sorted.slice(0, mid);
-    const curr = sorted.slice(mid);
+
+    let minStr = filteredData[0].date;
+    let maxStr = filteredData[0].date;
+    for (const r of filteredData) {
+      if (r.date < minStr) minStr = r.date;
+      if (r.date > maxStr) maxStr = r.date;
+    }
+    if (!minStr || !maxStr || minStr === maxStr) {
+      return {
+        revenue: 'Total revenue on selected date',
+        sales: 'Total units sold on selected date',
+        customers: 'Unique customers on selected date',
+      };
+    }
+
+    const parseLocal = (ymd: string) => {
+      const [y, m, d] = ymd.split('-').map(Number);
+      return y && m && d ? new Date(y, m - 1, d) : new Date(ymd);
+    };
+    const minD = parseLocal(minStr);
+    const maxD = parseLocal(maxStr);
+    const spanDays =
+      Math.round(
+        (Date.UTC(maxD.getFullYear(), maxD.getMonth(), maxD.getDate()) -
+          Date.UTC(minD.getFullYear(), minD.getMonth(), minD.getDate())) /
+          86400000
+      ) + 1;
+    const midDateStr = format(addDays(minD, Math.floor(spanDays / 2)), 'yyyy-MM-dd');
+
+    const prev = filteredData.filter((r) => r.date < midDateStr);
+    const curr = filteredData.filter((r) => r.date >= midDateStr);
 
     const prevRev = prev.reduce((s, r) => s + (r.revenue || 0), 0);
     const currRev = curr.reduce((s, r) => s + (r.revenue || 0), 0);
     const prevSales = prev.reduce((s, r) => s + (r.sales || 0), 0);
     const currSales = curr.reduce((s, r) => s + (r.sales || 0), 0);
-    const prevCust = new Set(prev.map(r => r.customer_id).filter(id => id && id !== 'N/A')).size;
-    const currCust = new Set(curr.map(r => r.customer_id).filter(id => id && id !== 'N/A')).size;
+    const prevCust = new Set(prev.map((r) => r.customer_id).filter((id) => id && id !== 'N/A')).size;
+    const currCust = new Set(curr.map((r) => r.customer_id).filter((id) => id && id !== 'N/A')).size;
 
     const fmtPct = (c: number, p: number) => {
       if (p <= 0) return 'No prior period baseline';
@@ -796,7 +873,14 @@ export default function DashboardPage() {
             </Select>
             {timeRangeFilter === 'custom' && (
               <div className="col-span-1 sm:col-span-2 lg:col-span-3 xl:col-span-2">
-                <DateRangePicker date={dateRange} setDate={setDateRange} className="w-full" />
+                <DateRangePicker
+                  date={dateRange}
+                  setDate={setDateRangeOverride}
+                  presets={datasetBounds.presets}
+                  minDate={datasetBounds.minDate}
+                  maxDate={datasetBounds.maxDate}
+                  className="w-full"
+                />
               </div>
             )}
             <Select value={regionFilter} onValueChange={setRegionFilter} disabled={regions.length <= 2}>
@@ -1145,7 +1229,7 @@ export default function DashboardPage() {
           {salesByRegionData.length > 0 ? (
             <SalesByRegion
               title="Sales by Region"
-              description="This month's sales distribution by region."
+              description="Sales distribution by region for the selected period."
               icon={<PieChart className="h-4 w-4 text-muted-foreground" />}
               data={salesByRegionData}
             />
