@@ -122,13 +122,44 @@ export default function SettingsPage() {
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
   useEffect(() => {
-    const syncTimer = window.setTimeout(() => {
+    const readGoogleStatus = () => {
       if (typeof window === 'undefined') return;
-      const hasToken = !!window.localStorage.getItem('google-auth-token');
-      const hasSyncConfig = !!window.localStorage.getItem('google-sheet-sync-config');
-      setHasGoogleSheets(hasToken || hasSyncConfig);
-    }, 0);
-    return () => window.clearTimeout(syncTimer);
+      let connected = false;
+      try {
+        const rawToken = window.localStorage.getItem('google-auth-token');
+        if (rawToken) {
+          const parsedToken = JSON.parse(rawToken) as { accessToken?: string | null };
+          if (parsedToken?.accessToken) connected = true;
+        }
+      } catch {
+        // ignore malformed token
+      }
+      try {
+        const rawConfig = window.localStorage.getItem('google-sheet-sync-config');
+        if (rawConfig) {
+          const parsedConfig = JSON.parse(rawConfig) as {
+            spreadsheetId?: string;
+            sheetUrl?: string;
+            enabled?: boolean;
+          };
+          if (parsedConfig?.enabled && (parsedConfig?.spreadsheetId || parsedConfig?.sheetUrl)) {
+            connected = true;
+          }
+        }
+      } catch {
+        // ignore malformed config
+      }
+      setHasGoogleSheets(connected);
+    };
+
+    const syncTimer = window.setTimeout(readGoogleStatus, 0);
+    window.addEventListener('storage', readGoogleStatus);
+    window.addEventListener('commercecast:data-updated', readGoogleStatus);
+    return () => {
+      window.clearTimeout(syncTimer);
+      window.removeEventListener('storage', readGoogleStatus);
+      window.removeEventListener('commercecast:data-updated', readGoogleStatus);
+    };
   }, []);
 
   const hasPasswordProvider = user?.providerData?.some((p) => p.providerId === 'password') ?? false;
@@ -533,10 +564,10 @@ export default function SettingsPage() {
                 <div>
                   <p className="font-medium text-foreground">Google Sheets</p>
                   <p className="text-xs text-muted-foreground">
-                    {hasGoogleSheets ? 'Token stored locally' : 'Not connected'}
+                    {hasGoogleSheets ? 'Connected in this browser' : 'Not connected'}
                   </p>
                 </div>
-                {hasGoogleSheets && (
+                {hasGoogleSheets ? (
                   <Button
                     type="button"
                     variant="outline"
@@ -546,6 +577,10 @@ export default function SettingsPage() {
                   >
                     <Unlink className="h-3.5 w-3.5" />
                     Disconnect
+                  </Button>
+                ) : (
+                  <Button asChild type="button" variant="outline" size="sm" className="rounded-md">
+                    <Link href="/dashboard/data-sources">Connect</Link>
                   </Button>
                 )}
               </div>
@@ -722,12 +757,14 @@ export default function SettingsPage() {
             <CardContent>
               {hasPasswordProvider ? (
                 <form onSubmit={handleChangePassword} className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-2 sm:col-span-2 max-w-sm">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="space-y-2">
                       <Label htmlFor="current-password">Current Password</Label>
                       <div className="relative">
                         <Input
                           id="current-password"
+                          name="currentPassword"
+                          autoComplete="current-password"
                           type={showCurrentPw ? 'text' : 'password'}
                           value={currentPassword}
                           onChange={(e) => {
@@ -757,6 +794,8 @@ export default function SettingsPage() {
                       <div className="relative">
                         <Input
                           id="new-password"
+                          name="newPassword"
+                          autoComplete="new-password"
                           type={showNewPw ? 'text' : 'password'}
                           value={newPassword}
                           onChange={(e) => {
@@ -786,6 +825,8 @@ export default function SettingsPage() {
                       <div className="relative">
                         <Input
                           id="confirm-password"
+                          name="confirmPassword"
+                          autoComplete="new-password"
                           type={showConfirmPw ? 'text' : 'password'}
                           value={confirmPassword}
                           onChange={(e) => {
