@@ -195,13 +195,30 @@ function formatUploadDateSafe(iso: string): string {
   return format(parsed, 'MMM d, yyyy, p');
 }
 
-function normalizeJsonOrTabularToCsv(rawText: string): { csvText: string; error?: string } {
+function normalizeJsonOrTabularToCsv(
+  rawText: string,
+  formatMode: 'auto' | 'csv' | 'tsv' | 'json' = 'auto'
+): { csvText: string; error?: string } {
   const trimmed = rawText.trim();
   if (!trimmed) {
     return { csvText: '', error: 'The provided content is empty.' };
   }
 
-  if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+  if (formatMode === 'csv' && (trimmed.startsWith('[') || trimmed.startsWith('{'))) {
+    return {
+      csvText: '',
+      error: 'Selected CSV format, but input looks like JSON. Switch format to Auto or JSON Array.',
+    };
+  }
+
+  if (formatMode === 'tsv' && !trimmed.includes('\t')) {
+    return {
+      csvText: '',
+      error: 'Selected TSV format, but no tab-delimited columns were detected.',
+    };
+  }
+
+  if (formatMode === 'json' || (formatMode === 'auto' && (trimmed.startsWith('[') || trimmed.startsWith('{')))) {
     try {
       const parsedJson: unknown = JSON.parse(trimmed);
       const records = Array.isArray(parsedJson)
@@ -347,16 +364,59 @@ export default function DataSourcesPage() {
         data: rawCsvText,
       };
 
-      setSalesDataStorage((prev) => {
-        const deduped = (prev?.history || []).filter(
-          (h) => !(h.fileName === newHistoryItem.fileName && h.data === newHistoryItem.data)
-        );
-        return {
-          currentData: rawCsvText,
-          history: [newHistoryItem, ...deduped].slice(0, 10),
-        };
+      const deduped = (salesDataStorage?.history || []).filter(
+        (h) => !(h.fileName === newHistoryItem.fileName && h.data === newHistoryItem.data)
+      );
+      const candidateHistories: SalesDataHistoryItem[][] = [
+        [newHistoryItem, ...deduped].slice(0, 10),
+        [newHistoryItem, ...deduped].slice(0, 3),
+        [newHistoryItem],
+        [],
+      ];
+
+      let persisted = false;
+      let chosenHistory: SalesDataHistoryItem[] = candidateHistories[0];
+      let evictedHistory = false;
+
+      for (let i = 0; i < candidateHistories.length; i++) {
+        const cand = candidateHistories[i];
+        try {
+          window.localStorage.setItem(
+            'sales-data',
+            JSON.stringify({ currentData: rawCsvText, history: cand })
+          );
+          chosenHistory = cand;
+          persisted = true;
+          evictedHistory = i > 0;
+          break;
+        } catch {
+          // Try trimming older raw CSV snapshots from history to fit browser quota
+        }
+      }
+
+      if (!persisted) {
+        if (!silent) {
+          toast({
+            variant: 'destructive',
+            title: 'Storage Quota Exceeded',
+            description: 'This dataset is too large for browser local storage. Try filtering or reducing the file size.',
+          });
+        }
+        return false;
+      }
+
+      setSalesDataStorage({
+        currentData: rawCsvText,
+        history: chosenHistory,
       });
       window.dispatchEvent(new Event('commercecast:data-updated'));
+
+      if (evictedHistory && !silent) {
+        toast({
+          title: 'Older History Trimmed',
+          description: 'Trimmed older upload snapshots to fit this dataset within browser storage.',
+        });
+      }
 
       if (firestore && user && (typeof navigator === 'undefined' || navigator.onLine)) {
         addDoc(collection(firestore, 'users', user.uid, 'datasets'), {
@@ -386,7 +446,7 @@ export default function DataSourcesPage() {
       }
       return true;
     },
-    [firestore, setSalesDataStorage, toast, user]
+    [firestore, salesDataStorage?.history, setSalesDataStorage, toast, user]
   );
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -460,7 +520,7 @@ export default function DataSourcesPage() {
   };
 
   const handleImportPasted = () => {
-    const normalized = normalizeJsonOrTabularToCsv(pastedText);
+    const normalized = normalizeJsonOrTabularToCsv(pastedText, pasteFormat);
     if (normalized.error) {
       toast({
         variant: 'destructive',

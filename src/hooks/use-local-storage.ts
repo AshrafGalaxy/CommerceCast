@@ -51,6 +51,12 @@ function useLocalStorage<T>(key: string, initialValue: T): [T, (value: T | ((val
       window.dispatchEvent(new CustomEvent("local-storage", { detail: { key } }));
     } catch (error) {
       console.warn(`Error setting localStorage key “${key}”:`, error);
+      if (
+        error instanceof DOMException &&
+        (error.name === 'QuotaExceededError' || error.name === 'NS_ERROR_DOM_QUOTA_REACHED' || error.code === 22)
+      ) {
+        window.dispatchEvent(new CustomEvent('commercecast:storage-quota-exceeded', { detail: { key } }));
+      }
     }
   };
 
