@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { AreaChart, Bot, Loader2, Database, Wand2, Download } from 'lucide-react';
 import {
   forecastDemand,
@@ -219,6 +219,25 @@ export default function ForecastingPage() {
 
   const [forecastHorizon, setForecastHorizon] = useState(30);
   const [model, setModel] = useState<ForecastModel>('dynamic');
+
+  useEffect(() => {
+    const syncTimer = window.setTimeout(() => {
+      try {
+        const raw = window.localStorage.getItem('commercecast-forecast-defaults');
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as { horizon?: number; model?: ForecastModel };
+        if (typeof parsed.horizon === 'number' && parsed.horizon >= 1 && parsed.horizon <= 365) {
+          setForecastHorizon(parsed.horizon);
+        }
+        if (parsed.model) {
+          setModel(parsed.model);
+        }
+      } catch {
+        // ignore malformed forecast defaults
+      }
+    }, 0);
+    return () => window.clearTimeout(syncTimer);
+  }, []);
   const [aggregationPeriod, setAggregationPeriod] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [result, setResult] = useState<(ForecastDemandOutput & { reasoning?: string }) | null>(null);
