@@ -50,6 +50,7 @@ import { addDays, format } from 'date-fns';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { DatasetEmptyState, buildDemoSalesStorage } from '@/components/dataset-empty-state';
 import { parseCommerceCsv } from '@/lib/csv-parser';
+import { computeDatasetKey } from '@/lib/dataset-fingerprint';
 import { cn } from '@/lib/utils';
 
 type EngineModelId =
@@ -84,6 +85,7 @@ type SalesDataStorage = {
 type ForecastDataStorage = {
   forecastData: string;
   scope?: 'all' | 'filtered';
+  datasetKey?: string;
 };
 
 type ChartPoint = {
@@ -178,7 +180,11 @@ function aggregateData(data: SalesRecord[], periodInDays: number): SalesRecord[]
   });
 
   const aggregated: SalesRecord[] = [];
-  for (let idx = 0; idx <= maxBucket; idx++) {
+  const trailingDays = (totalDays % periodInDays) + 1;
+  const effectiveMaxBucket =
+    maxBucket >= 2 && trailingDays < periodInDays ? maxBucket - 1 : maxBucket;
+
+  for (let idx = 0; idx <= effectiveMaxBucket; idx++) {
     const bucketDate = format(addDays(minDate, idx * periodInDays), 'yyyy-MM-dd');
     aggregated.push({ date: bucketDate, sales: buckets.get(idx) ?? 0 });
   }
@@ -263,9 +269,28 @@ export default function ForecastingPage() {
   const [aggregationError, setAggregationError] = useState<string | null>(null);
   const [chartData, setChartData] = useState<ChartPoint[]>([]);
 
-  const [regionFilter, setRegionFilter] = useState('all');
-  const [categoryFilter, setCategoryFilter] = useState('all');
-  const [skuFilter, setSkuFilter] = useState('all');
+  const activeDatasetKey = useMemo(() => computeDatasetKey(allData), [allData]);
+  const [outputScopeKey, setOutputScopeKey] = useState('');
+
+  const [filterOverride, setFilterOverride] = useState<{
+    datasetKey: string;
+    region: string;
+    category: string;
+    sku: string;
+  }>({ datasetKey: '', region: 'all', category: 'all', sku: 'all' });
+
+  const regionFilter = filterOverride.datasetKey === activeDatasetKey ? filterOverride.region : 'all';
+  const categoryFilter = filterOverride.datasetKey === activeDatasetKey ? filterOverride.category : 'all';
+  const skuFilter = filterOverride.datasetKey === activeDatasetKey ? filterOverride.sku : 'all';
+  const currentOutputKey = `${activeDatasetKey}|${regionFilter}|${categoryFilter}|${skuFilter}`;
+  const isOutputCurrent = outputScopeKey === currentOutputKey;
+
+  const setRegionFilter = (val: string) =>
+    setFilterOverride({ datasetKey: activeDatasetKey, region: val, category: categoryFilter, sku: skuFilter });
+  const setCategoryFilter = (val: string) =>
+    setFilterOverride({ datasetKey: activeDatasetKey, region: regionFilter, category: val, sku: skuFilter });
+  const setSkuFilter = (val: string) =>
+    setFilterOverride({ datasetKey: activeDatasetKey, region: regionFilter, category: categoryFilter, sku: val });
 
   const [recommendedModel, setRecommendedModel] = useState<ForecastModel | null>(null);
   const [recommendationReason, setRecommendationReason] = useState<string | null>(null);
@@ -323,6 +348,7 @@ export default function ForecastingPage() {
   }, [allData]);
 
   const forecastSummary = useMemo(() => {
+    if (!isOutputCurrent) return null;
     const future = chartData.filter((d) => d.predicted_sales !== undefined);
     const historical = chartData.filter((d) => d.sales !== undefined);
     if (future.length === 0) return null;
@@ -348,7 +374,7 @@ export default function ForecastingPage() {
       peakValue: Math.round(peak.predicted_sales || 0),
       growthPct,
     };
-  }, [chartData, appliedAggregation]);
+  }, [chartData, appliedAggregation, isOutputCurrent]);
 
   const handleRecommendModel = async () => {
     if (filteredData.length === 0) return;
@@ -487,7 +513,9 @@ export default function ForecastingPage() {
           regionFilter === 'all' && categoryFilter === 'all' && skuFilter === 'all'
             ? 'all'
             : 'filtered',
+        datasetKey: activeDatasetKey,
       });
+      setOutputScopeKey(currentOutputKey);
       window.dispatchEvent(new Event('commercecast:data-updated'));
 
       const historicalPoints: ChartPoint[] = dataForApi.map((d) => ({
@@ -565,6 +593,7 @@ export default function ForecastingPage() {
         const pyResult = await compareModels(selectedComparisonModels, compareInput, forecastHorizon);
         setComparisonResult(pyResult);
         setComparisonSource('python');
+        setOutputScopeKey(currentOutputKey);
       } catch {
         const series = dataForApi.map((d) => Number(d.sales ?? d.quantity ?? 0));
         const dates = dataForApi.map((d) => d.date);
@@ -580,6 +609,7 @@ export default function ForecastingPage() {
         );
         setComparisonResult(localResult);
         setComparisonSource('local');
+        setOutputScopeKey(currentOutputKey);
         const trainLen = series.length - holdoutPeriods;
         toast({
           title: 'Holdout Backtest Complete',
@@ -601,7 +631,7 @@ export default function ForecastingPage() {
   };
 
   const bestComparisonModel = useMemo(() => {
-    if (!comparisonResult) return null;
+    if (!comparisonResult || !isOutputCurrent) return null;
     let winner: string | null = null;
     let lowestWmape = Number.POSITIVE_INFINITY;
     Object.entries(comparisonResult.models).forEach(([name, data]) => {
@@ -615,12 +645,12 @@ export default function ForecastingPage() {
       }
     });
     return winner;
-  }, [comparisonResult]);
+  }, [comparisonResult, isOutputCurrent]);
 
   const hasErrors = !!horizonError || !!aggregationError;
 
   const handleExportForecast = () => {
-    if (!chartData || chartData.length === 0) return;
+    if (!isOutputCurrent || !chartData || chartData.length === 0) return;
 
     const exportData = chartData.map((row) => ({
       Date: row.date,
@@ -1065,7 +1095,7 @@ export default function ForecastingPage() {
                 </Alert>
               )}
 
-              {comparisonResult && (
+              {isOutputCurrent && comparisonResult && (
                 <div className="space-y-5">
                   <div className="rounded-md border border-border/70 overflow-x-auto">
                     <Table>
