@@ -15,16 +15,26 @@ import {
   Moon,
   Bell,
   CheckCheck,
+  X,
 } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { useTheme } from '@/contexts/theme-context';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { parseCommerceCsv } from '@/lib/csv-parser';
+import { useUser } from '@/firebase';
+import {
+  computeAppNotifications,
+  dismissNotification,
+  markAllNotificationsRead,
+  markNotificationRead,
+  resetDismissedNotifications,
+  type AppNotification,
+  type NotificationSeverity,
+} from '@/lib/notifications';
 
 import {
   SidebarProvider,
@@ -62,114 +72,59 @@ const PAGE_TITLES: Record<string, string> = {
   '/dashboard/settings': 'Settings',
 };
 
-type NotificationItem = {
-  id: string;
-  title: string;
-  desc: string;
-  time: string;
-  href: string;
-  unread: boolean;
+const SEVERITY_DOT: Record<NotificationSeverity, string> = {
+  critical: 'bg-destructive',
+  warning: 'bg-amber-500',
+  info: 'bg-primary',
+  success: 'bg-emerald-500',
 };
-
-function computeDatasetNotifications(): NotificationItem[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem('sales-data');
-    const parsed = raw ? JSON.parse(raw) : null;
-    const csv: string = parsed?.currentData || '';
-
-    if (!csv.trim()) {
-      return [
-        {
-          id: 'no-data',
-          title: 'No dataset uploaded',
-          desc: 'Upload a CSV or load the 60-day demo store dataset to see live alerts.',
-          time: 'Action',
-          href: '/dashboard/data-sources',
-          unread: true,
-        },
-      ];
-    }
-
-    const { rows } = parseCommerceCsv(csv);
-    if (rows.length === 0) return [];
-
-    const latestStock = new Map<string, { stock: number; reorder: number }>();
-    for (const row of rows) {
-      if (row.product_id && row.stock_level !== undefined) {
-        latestStock.set(row.product_id, {
-          stock: row.stock_level,
-          reorder: row.reorder_point ?? 30,
-        });
-      }
-    }
-
-    const lowStock: string[] = [];
-    const overStock: string[] = [];
-    latestStock.forEach((v, pid) => {
-      if (v.stock <= v.reorder) lowStock.push(pid);
-      else if (v.stock > v.reorder * 4) overStock.push(pid);
-    });
-
-    const items: NotificationItem[] = [];
-    if (lowStock.length > 0) {
-      items.push({
-        id: 'low-stock',
-        title: `${lowStock.length} SKU${lowStock.length > 1 ? 's' : ''} below reorder point`,
-        desc: `Restock recommended for ${lowStock.slice(0, 3).join(', ')}.`,
-        time: 'Inventory',
-        href: '/dashboard/inventory',
-        unread: true,
-      });
-    }
-    if (overStock.length > 0) {
-      items.push({
-        id: 'overstock',
-        title: `${overStock.length} overstocked SKU${overStock.length > 1 ? 's' : ''}`,
-        desc: `Consider running a promotion on ${overStock.slice(0, 3).join(', ')}.`,
-        time: 'Promotions',
-        href: '/dashboard/promotions',
-        unread: true,
-      });
-    }
-    items.push({
-      id: 'dataset-ready',
-      title: 'Dataset synced',
-      desc: `${rows.length} records ready for forecasting.`,
-      time: 'Live',
-      href: '/dashboard/forecasting',
-      unread: false,
-    });
-    return items;
-  } catch {
-    return [];
-  }
-}
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { user } = useUser();
   const pageTitle = PAGE_TITLES[pathname] ?? 'Dashboard';
   const { setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifFilter, setNotifFilter] = useState<'all' | 'unread'>('all');
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [dismissedCount, setDismissedCount] = useState(0);
 
   const unreadCount = notifications.filter((n) => n.unread).length;
+  const visibleNotifications =
+    notifFilter === 'unread' ? notifications.filter((n) => n.unread) : notifications;
+
+  const refreshNotifications = useCallback(() => {
+    const online = typeof navigator === 'undefined' ? true : navigator.onLine;
+    const { items, dismissedCount: dismissed } = computeAppNotifications({
+      user,
+      isOnline: online,
+      pathname,
+    });
+    setNotifications(items);
+    setDismissedCount(dismissed);
+  }, [user, pathname]);
 
   useEffect(() => {
-    const refresh = () => setNotifications(computeDatasetNotifications());
     const initTimer = window.setTimeout(() => {
       setMounted(true);
-      refresh();
+      refreshNotifications();
     }, 0);
-    window.addEventListener('commercecast:data-updated', refresh);
-    window.addEventListener('storage', refresh);
+    window.addEventListener('commercecast:data-updated', refreshNotifications);
+    window.addEventListener('commercecast:profile-updated', refreshNotifications);
+    window.addEventListener('storage', refreshNotifications);
+    window.addEventListener('online', refreshNotifications);
+    window.addEventListener('offline', refreshNotifications);
     return () => {
       window.clearTimeout(initTimer);
-      window.removeEventListener('commercecast:data-updated', refresh);
-      window.removeEventListener('storage', refresh);
+      window.removeEventListener('commercecast:data-updated', refreshNotifications);
+      window.removeEventListener('commercecast:profile-updated', refreshNotifications);
+      window.removeEventListener('storage', refreshNotifications);
+      window.removeEventListener('online', refreshNotifications);
+      window.removeEventListener('offline', refreshNotifications);
     };
-  }, []);
+  }, [refreshNotifications]);
 
   return (
     <SidebarProvider>
@@ -243,7 +198,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
           <div className="flex items-center gap-2">
             {/* Notification Panel */}
-            <Popover>
+            <Popover open={notifOpen} onOpenChange={setNotifOpen}>
               <PopoverTrigger asChild>
                 <button
                   type="button"
@@ -252,19 +207,48 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 >
                   <Bell className="h-4 w-4" />
                   {unreadCount > 0 && (
-                    <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-primary" />
+                    <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
                   )}
                 </button>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-80 p-0 rounded-lg">
-                <div className="flex items-center justify-between px-4 py-3 border-b border-border/60">
-                  <span className="text-xs font-semibold">Notifications</span>
+              <PopoverContent align="end" className="w-80 sm:w-96 p-0 rounded-lg">
+                <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-border/60">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold">Notifications</span>
+                    <div className="flex items-center rounded-md border border-border/60 p-0.5 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setNotifFilter('all')}
+                        className={`rounded-sm px-2 py-0.5 transition-colors ${
+                          notifFilter === 'all'
+                            ? 'bg-muted font-medium text-foreground'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        All ({notifications.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setNotifFilter('unread')}
+                        className={`rounded-sm px-2 py-0.5 transition-colors ${
+                          notifFilter === 'unread'
+                            ? 'bg-muted font-medium text-foreground'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        Unread ({unreadCount})
+                      </button>
+                    </div>
+                  </div>
                   {unreadCount > 0 && (
                     <button
                       type="button"
-                      onClick={() =>
-                        setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })))
-                      }
+                      onClick={() => {
+                        markAllNotificationsRead(notifications);
+                        refreshNotifications();
+                      }}
                       className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
                     >
                       <CheckCheck className="h-3 w-3" />
@@ -272,30 +256,84 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     </button>
                   )}
                 </div>
-                <div className="divide-y divide-border/50 max-h-72 overflow-y-auto">
-                  {notifications.map((item) => (
-                    <div
-                      key={item.id}
-                      onClick={() => {
-                        setNotifications((prev) =>
-                          prev.map((n) => (n.id === item.id ? { ...n, unread: false } : n))
-                        );
-                        router.push(item.href);
-                      }}
-                      className={`px-4 py-3 text-xs cursor-pointer transition-colors hover:bg-muted/40 ${
-                        item.unread ? 'bg-primary/[0.03]' : ''
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-medium text-foreground">{item.title}</span>
-                        <span className="text-[10px] text-muted-foreground shrink-0">{item.time}</span>
-                      </div>
-                      <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
-                        {item.desc}
+                <div className="divide-y divide-border/50 max-h-80 overflow-y-auto">
+                  {visibleNotifications.length === 0 ? (
+                    <div className="px-4 py-8 text-center text-xs text-muted-foreground space-y-2">
+                      <p>
+                        {notifFilter === 'unread'
+                          ? 'You are all caught up — no unread notifications.'
+                          : 'No active notifications right now.'}
                       </p>
+                      {dismissedCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            resetDismissedNotifications();
+                            refreshNotifications();
+                          }}
+                          className="text-[11px] font-medium text-primary hover:underline"
+                        >
+                          Restore {dismissedCount} dismissed
+                        </button>
+                      )}
                     </div>
-                  ))}
+                  ) : (
+                    visibleNotifications.map((item) => (
+                      <div
+                        key={item.signature}
+                        onClick={() => {
+                          markNotificationRead(item.signature);
+                          refreshNotifications();
+                          setNotifOpen(false);
+                          router.push(item.href);
+                        }}
+                        className={`group/notif px-4 py-3 text-xs cursor-pointer transition-colors hover:bg-muted/40 ${
+                          item.unread ? 'bg-primary/[0.03]' : ''
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className={`h-2 w-2 shrink-0 rounded-full ${SEVERITY_DOT[item.severity]}`} />
+                            <span className="font-medium text-foreground truncate">{item.title}</span>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[10px] text-muted-foreground">{item.category}</span>
+                            <button
+                              type="button"
+                              aria-label={`Dismiss ${item.title}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                dismissNotification(item.signature);
+                                refreshNotifications();
+                              }}
+                              className="rounded-sm p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover/notif:opacity-100"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground mt-1 pl-4 leading-relaxed">
+                          {item.desc}
+                        </p>
+                      </div>
+                    ))
+                  )}
                 </div>
+                {dismissedCount > 0 && visibleNotifications.length > 0 && (
+                  <div className="flex items-center justify-between border-t border-border/60 px-4 py-2 text-[11px] text-muted-foreground">
+                    <span>{dismissedCount} dismissed</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetDismissedNotifications();
+                        refreshNotifications();
+                      }}
+                      className="font-medium text-primary hover:underline"
+                    >
+                      Restore all
+                    </button>
+                  </div>
+                )}
               </PopoverContent>
             </Popover>
 
