@@ -20,38 +20,37 @@ function Calendar({
       showOutsideDays={showOutsideDays}
       className={cn("relative p-3", className)}
       classNames={{
-        months: "relative flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
-        month: "space-y-4",
-        month_caption: "flex justify-center pt-1 relative items-center",
-        caption_label: "text-sm font-medium",
+        months: "relative flex flex-col sm:flex-row gap-6",
+        month: "space-y-3",
+        month_caption: "flex justify-center h-7 relative items-center",
+        caption_label: "text-sm font-semibold tracking-tight",
         nav: "flex items-center",
-        button_previous: cn(
-          buttonVariants({ variant: "outline" }),
-          "h-7 w-7 bg-transparent p-0 opacity-60 hover:opacity-100 absolute left-3 top-3 z-10"
-        ),
-        button_next: cn(
-          buttonVariants({ variant: "outline" }),
-          "h-7 w-7 bg-transparent p-0 opacity-60 hover:opacity-100 absolute right-3 top-3 z-10"
-        ),
-        month_grid: "w-full border-collapse space-y-1",
-        weekdays: "flex",
+        button_previous:
+          "h-7 w-7 inline-flex items-center justify-center p-0 text-muted-foreground hover:text-foreground transition-colors absolute left-3 top-3 z-10 bg-transparent border-0 shadow-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-md",
+        button_next:
+          "h-7 w-7 inline-flex items-center justify-center p-0 text-muted-foreground hover:text-foreground transition-colors absolute right-3 top-3 z-10 bg-transparent border-0 shadow-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-md",
+        month_grid: "w-full border-collapse",
+        weekdays: "flex mb-1",
         weekday:
-          "text-muted-foreground rounded-md w-9 font-normal text-[0.8rem]",
-        week: "flex w-full mt-2",
-        day: "h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected].day-range-end)]:rounded-r-md [&:has([aria-selected].day-outside)]:bg-accent/50 [&:has([aria-selected])]:bg-accent first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20",
+          "text-muted-foreground w-9 font-medium text-[0.75rem] text-center",
+        week: "flex w-full mt-1",
+        day: "h-9 w-9 text-center text-sm p-0 relative focus-within:relative focus-within:z-20",
         day_button: cn(
           buttonVariants({ variant: "ghost" }),
-          "h-9 w-9 p-0 font-normal aria-selected:opacity-100"
+          "h-9 w-9 p-0 font-normal rounded-md transition-colors hover:bg-muted hover:text-foreground aria-selected:opacity-100 tabular-nums"
         ),
-        range_end: "day-range-end",
+        range_start:
+          "bg-primary text-primary-foreground rounded-l-md [&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary [&>button]:hover:text-primary-foreground",
+        range_end:
+          "bg-primary text-primary-foreground rounded-r-md [&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary [&>button]:hover:text-primary-foreground",
         selected:
-          "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground",
-        today: "bg-accent text-accent-foreground",
+          "bg-primary text-primary-foreground rounded-md [&>button]:hover:bg-primary [&>button]:hover:text-primary-foreground",
+        today: "[&>button]:border [&>button]:border-primary/50 [&>button]:font-semibold",
         outside:
-          "day-outside text-muted-foreground aria-selected:bg-accent/50 aria-selected:text-muted-foreground",
-        disabled: "text-muted-foreground opacity-50",
+          "text-muted-foreground/40 opacity-50 aria-selected:bg-primary/10 aria-selected:text-muted-foreground",
+        disabled: "text-muted-foreground/30 opacity-40 pointer-events-none",
         range_middle:
-          "aria-selected:bg-accent aria-selected:text-accent-foreground",
+          "bg-primary/15 text-foreground rounded-none [&>button]:bg-transparent [&>button]:text-foreground [&>button]:hover:bg-primary/25 [&>button]:hover:text-foreground",
         hidden: "invisible",
         ...classNames,
       }}
