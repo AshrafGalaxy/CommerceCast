@@ -85,6 +85,65 @@ const COMMON_TIMEZONES = [
   'Australia/Sydney',
 ];
 
+const COUNTRIES = [
+  { name: 'India', flag: '🇮🇳' },
+  { name: 'United States', flag: '🇺🇸' },
+  { name: 'United Kingdom', flag: '🇬🇧' },
+  { name: 'Canada', flag: '🇨🇦' },
+  { name: 'Australia', flag: '🇦🇺' },
+  { name: 'Germany', flag: '🇩🇪' },
+  { name: 'France', flag: '🇫🇷' },
+  { name: 'Netherlands', flag: '🇳🇱' },
+  { name: 'Singapore', flag: '🇸🇬' },
+  { name: 'United Arab Emirates', flag: '🇦🇪' },
+  { name: 'Japan', flag: '🇯🇵' },
+  { name: 'Brazil', flag: '🇧🇷' },
+  { name: 'South Africa', flag: '🇿🇦' },
+  { name: 'Other', flag: '🌍' },
+];
+
+type ProfileFieldErrors = Partial<Record<keyof ProfileFormState, string>>;
+
+function validateProfileForm(form: ProfileFormState): ProfileFieldErrors {
+  const errors: ProfileFieldErrors = {};
+
+  if (!form.displayName.trim() || form.displayName.trim().length < 2) {
+    errors.displayName = 'Enter at least 2 characters for your full name.';
+  }
+
+  const phone = form.phone.trim();
+  if (phone) {
+    const digits = phone.replace(/\D/g, '');
+    if (!/^[+\d\s().-]+$/.test(phone) || digits.length < 7 || digits.length > 15) {
+      errors.phone = 'Enter a valid phone number (7–15 digits).';
+    }
+  }
+
+  const website = form.companyWebsite.trim();
+  if (website) {
+    try {
+      const parsed = new URL(website);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        errors.companyWebsite = 'Website must start with http:// or https://.';
+      }
+    } catch {
+      errors.companyWebsite = 'Enter a valid URL (e.g., https://acme.com).';
+    }
+  }
+
+  const billingEmail = form.billingEmail.trim();
+  if (billingEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(billingEmail)) {
+    errors.billingEmail = 'Enter a valid email address.';
+  }
+
+  const vat = form.vatGst.trim();
+  if (vat && !/^[A-Za-z0-9-]{5,20}$/.test(vat)) {
+    errors.vatGst = 'Enter 5–20 letters, numbers, or hyphens.';
+  }
+
+  return errors;
+}
+
 function getDetectedTimezone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -133,6 +192,7 @@ function ProfileContent() {
 
   const [form, setForm] = useState<ProfileFormState>(createEmptyProfileState);
   const [savedSnapshot, setSavedSnapshot] = useState<ProfileFormState>(createEmptyProfileState);
+  const [fieldErrors, setFieldErrors] = useState<ProfileFieldErrors>({});
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isSendingVerification, setIsSendingVerification] = useState(false);
@@ -147,6 +207,14 @@ function ProfileContent() {
     if (form.timezone) list.add(form.timezone);
     return Array.from(list);
   }, [form.timezone]);
+
+  const countryOptions = useMemo(() => {
+    const current = form.country.trim();
+    if (current && !COUNTRIES.some((c) => c.name.toLowerCase() === current.toLowerCase())) {
+      return [{ name: current, flag: '🏳️' }, ...COUNTRIES];
+    }
+    return COUNTRIES;
+  }, [form.country]);
 
   useEffect(() => {
     let active = true;
@@ -244,6 +312,13 @@ function ProfileContent() {
 
   const updateField = <K extends keyof ProfileFormState>(key: K, value: ProfileFormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
+    if (fieldErrors[key]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    }
   };
 
   const applyAvatar = async (nextUrl: string, description: string) => {
@@ -315,25 +390,20 @@ function ProfileContent() {
       return;
     }
 
-    const trimmedWebsite = form.companyWebsite.trim();
-    if (trimmedWebsite && !/^https?:\/\/.+/i.test(trimmedWebsite)) {
+    const errors = validateProfileForm(form);
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
       toast({
         variant: 'destructive',
-        title: 'Invalid Website URL',
-        description: 'Please include http:// or https:// in your company website.',
+        title: 'Check Highlighted Fields',
+        description: Object.values(errors)[0] || 'Please fix the highlighted profile fields.',
       });
       return;
     }
+    setFieldErrors({});
 
+    const trimmedWebsite = form.companyWebsite.trim();
     const trimmedBillingEmail = form.billingEmail.trim();
-    if (trimmedBillingEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedBillingEmail)) {
-      toast({
-        variant: 'destructive',
-        title: 'Invalid Billing Email',
-        description: 'Please enter a valid billing or support email address.',
-      });
-      return;
-    }
 
     setIsUpdating(true);
     try {
@@ -501,7 +571,7 @@ function ProfileContent() {
       : 'Email & Password';
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Profile</h1>
@@ -565,14 +635,14 @@ function ProfileContent() {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-2 pt-3 border-t border-border/50">
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-3 border-t border-border/50">
                 <Button
                   variant="outline"
                   size="sm"
                   type="button"
                   onClick={() => setIsAvatarModalOpen(true)}
                   disabled={isUpdating}
-                  className="w-full rounded-md"
+                  className="rounded-md"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                   Change Avatar
@@ -584,14 +654,14 @@ function ProfileContent() {
                     type="button"
                     onClick={handleSendVerification}
                     disabled={isSendingVerification}
-                    className="w-full rounded-md"
+                    className="rounded-md"
                   >
                     {isSendingVerification ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
                       <MailCheck className="h-3.5 w-3.5" />
                     )}
-                    Resend Verification Email
+                    Resend Verification
                   </Button>
                 )}
               </div>
@@ -631,21 +701,21 @@ function ProfileContent() {
                 </div>
               </dl>
 
-              <div className="pt-3 border-t border-border/50">
+              <div className="pt-3 border-t border-border/50 flex justify-start">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={handleSendPasswordReset}
                   disabled={isSendingReset || !user?.email}
-                  className="w-full rounded-md"
+                  className="rounded-md"
                 >
                   {isSendingReset ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
                     <KeyRound className="h-3.5 w-3.5" />
                   )}
-                  Send Password Reset Email
+                  Send Reset Email
                 </Button>
               </div>
             </CardContent>
@@ -673,7 +743,12 @@ function ProfileContent() {
                     value={form.displayName}
                     onChange={(e) => updateField('displayName', e.target.value)}
                     placeholder="Your Name"
+                    aria-invalid={!!fieldErrors.displayName}
+                    className={fieldErrors.displayName ? 'border-destructive focus-visible:ring-destructive' : ''}
                   />
+                  {fieldErrors.displayName && (
+                    <p className="text-xs text-destructive">{fieldErrors.displayName}</p>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="email">Account Email</Label>
@@ -702,9 +777,14 @@ function ProfileContent() {
                     value={form.phone}
                     onChange={(e) => updateField('phone', e.target.value)}
                     placeholder="e.g., +91 98765 43210"
+                    aria-invalid={!!fieldErrors.phone}
+                    className={fieldErrors.phone ? 'border-destructive focus-visible:ring-destructive' : ''}
                   />
+                  {fieldErrors.phone && (
+                    <p className="text-xs text-destructive">{fieldErrors.phone}</p>
+                  )}
                 </div>
-                <div className="space-y-2 sm:col-span-2">
+                <div className="space-y-2">
                   <Label htmlFor="timezone">Timezone</Label>
                   <Select
                     value={form.timezone}
@@ -765,7 +845,12 @@ function ProfileContent() {
                     value={form.companyWebsite}
                     onChange={(e) => updateField('companyWebsite', e.target.value)}
                     placeholder="https://acme.com"
+                    aria-invalid={!!fieldErrors.companyWebsite}
+                    className={fieldErrors.companyWebsite ? 'border-destructive focus-visible:ring-destructive' : ''}
                   />
+                  {fieldErrors.companyWebsite && (
+                    <p className="text-xs text-destructive">{fieldErrors.companyWebsite}</p>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="business-industry">Business Industry</Label>
@@ -830,16 +915,33 @@ function ProfileContent() {
                     value={form.billingEmail}
                     onChange={(e) => updateField('billingEmail', e.target.value)}
                     placeholder="billing@acme.com"
+                    aria-invalid={!!fieldErrors.billingEmail}
+                    className={fieldErrors.billingEmail ? 'border-destructive focus-visible:ring-destructive' : ''}
                   />
+                  {fieldErrors.billingEmail && (
+                    <p className="text-xs text-destructive">{fieldErrors.billingEmail}</p>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="country">Country</Label>
-                  <Input
-                    id="country"
+                  <Select
                     value={form.country}
-                    onChange={(e) => updateField('country', e.target.value)}
-                    placeholder="e.g., India"
-                  />
+                    onValueChange={(value) => updateField('country', value)}
+                  >
+                    <SelectTrigger id="country">
+                      <SelectValue placeholder="Select country" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {countryOptions.map((c) => (
+                        <SelectItem key={c.name} value={c.name}>
+                          <span className="inline-flex items-center gap-2">
+                            <span>{c.flag}</span>
+                            <span>{c.name}</span>
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="vat-gst">VAT / GST Number</Label>
@@ -848,9 +950,14 @@ function ProfileContent() {
                     value={form.vatGst}
                     onChange={(e) => updateField('vatGst', e.target.value)}
                     placeholder="e.g., 22AAAAA0000A1Z5"
+                    aria-invalid={!!fieldErrors.vatGst}
+                    className={fieldErrors.vatGst ? 'border-destructive focus-visible:ring-destructive' : ''}
                   />
+                  {fieldErrors.vatGst && (
+                    <p className="text-xs text-destructive">{fieldErrors.vatGst}</p>
+                  )}
                 </div>
-                <div className="space-y-2 sm:col-span-2">
+                <div className="space-y-2">
                   <Label htmlFor="city-address">City / Business Address</Label>
                   <Input
                     id="city-address"
@@ -866,7 +973,10 @@ function ProfileContent() {
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setForm(savedSnapshot)}
+                    onClick={() => {
+                      setForm(savedSnapshot);
+                      setFieldErrors({});
+                    }}
                     disabled={isUpdating}
                     className="rounded-md"
                   >
