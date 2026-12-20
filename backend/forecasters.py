@@ -38,15 +38,24 @@ def train_predict_prophet(df: pd.DataFrame, periods: int):
 
 
 def train_predict_arima(history, periods: int):
-    p_values = [0, 1, 2, 4]
-    d_values = [0, 1, 2]
-    q_values = [0, 1, 2]
+    if len(history) < 4 or float(history.std() or 0.0) == 0.0:
+        fallback_log = np.full(periods, float(history.iloc[-7:].mean()))
+        return inverse_transform(fallback_log), None
+
+    use_seasonal = len(history) >= 21
+    p_values = [0, 1, 2, 4] if use_seasonal else [0, 1, 2]
+    d_values = [0, 1, 2] if use_seasonal else [0, 1]
+    q_values = [0, 1, 2] if use_seasonal else [0, 1]
     best_aic = float("inf")
     best_model = None
 
     for p, d, q in itertools.product(p_values, d_values, q_values):
         try:
-            model = ARIMA(history, order=(p, d, q), seasonal_order=(0, 1, 1, 7))
+            model = (
+                ARIMA(history, order=(p, d, q), seasonal_order=(0, 1, 1, 7))
+                if use_seasonal
+                else ARIMA(history, order=(p, d, q))
+            )
             model_fit = model.fit()
             if model_fit.aic < best_aic:
                 best_aic = model_fit.aic
@@ -56,9 +65,16 @@ def train_predict_arima(history, periods: int):
 
     if best_model is None:
         try:
-            best_model = ARIMA(history, order=(1, 1, 1), seasonal_order=(0, 1, 1, 7)).fit()
+            if use_seasonal:
+                best_model = ARIMA(history, order=(1, 1, 1), seasonal_order=(0, 1, 1, 7)).fit()
+            else:
+                best_model = ARIMA(history, order=(1, 1, 0)).fit()
         except Exception:
-            best_model = ARIMA(history, order=(1, 1, 1)).fit()
+            try:
+                best_model = ARIMA(history, order=(1, 1, 1)).fit()
+            except Exception:
+                fallback_log = np.full(periods, float(history.iloc[-7:].mean()))
+                return inverse_transform(fallback_log), None
 
     forecast_log = best_model.forecast(steps=periods)
     return inverse_transform(forecast_log.values), best_model

@@ -179,3 +179,16 @@ def test_xgboost_medium_and_long_series_predictions_are_valid():
         body = res.json()
         assert len(body) == 10
         assert all(row["yhat"] >= 0.0 for row in body)
+
+
+def test_arima_short_and_constant_series_fallback():
+    for days, base in [(2, 15.0), (10, 20.0), (12, 0.0)]:
+        data = [{"ds": f"2025-01-{i+1:02d}", "y": base} for i in range(days)]
+        res = client.post(
+            "/forecast",
+            json={"data": data, "periods": 5, "model": "arima"},
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert len(body) == 5
+        assert all(row["yhat"] >= 0.0 for row in body)
