@@ -58,7 +58,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/dashboard/inventory': 'Inventory',
   '/dashboard/comparison': 'Sales Comparison',
   '/dashboard/reports': 'Reports',
-  '/dashboard/profile': 'Business Profile',
+  '/dashboard/profile': 'Profile',
   '/dashboard/settings': 'Settings',
 };
 

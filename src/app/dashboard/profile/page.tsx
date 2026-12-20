@@ -14,6 +14,13 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
@@ -24,7 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Building2, Loader2, RotateCcw, Upload, User as UserIcon } from 'lucide-react';
+import { Building2, Check, Loader2, Pencil, RotateCcw, Upload, User as UserIcon } from 'lucide-react';
 import { PRESET_AVATARS, getDefaultAvatarUrl } from '@/lib/avatars';
 import { cn } from '@/lib/utils';
 
@@ -44,6 +51,7 @@ function ProfileContent() {
   const [country, setCountry] = useState('');
   const [vatGst, setVatGst] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
+  const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -73,7 +81,8 @@ function ProfileContent() {
             }
           }
         }
-        if (firestore) {
+        const isOnline = typeof navigator === 'undefined' || navigator.onLine;
+        if (firestore && isOnline) {
           getDoc(doc(firestore, 'users', user.uid))
             .then((snap) => {
               if (!active || !snap.exists()) return;
@@ -106,6 +115,7 @@ function ProfileContent() {
     setAvatarUrl(dataUrl);
     window.localStorage.setItem(`commercecast_avatar_${user.uid}`, dataUrl);
     window.dispatchEvent(new Event('commercecast:profile-updated'));
+    setIsAvatarModalOpen(false);
     toast({
       title: 'Avatar Updated',
       description,
@@ -168,7 +178,8 @@ function ProfileContent() {
         }
         window.dispatchEvent(new Event('commercecast:profile-updated'));
 
-        if (firestore) {
+        const isOnline = typeof navigator === 'undefined' || navigator.onLine;
+        if (firestore && isOnline) {
           setDoc(
             doc(firestore, 'users', user.uid),
             {
@@ -186,7 +197,7 @@ function ProfileContent() {
 
       toast({
         title: 'Profile Updated',
-        description: 'Your personal and company details have been saved.',
+        description: 'Your personal and organization details have been saved.',
       });
 
       const isOnboarding = searchParams.get('onboarding') === 'true';
@@ -215,6 +226,7 @@ function ProfileContent() {
       const defaultPeep = getDefaultAvatarUrl(user.uid || user.email);
       setAvatarUrl(defaultPeep);
       window.dispatchEvent(new Event('commercecast:profile-updated'));
+      setIsAvatarModalOpen(false);
       toast({
         title: 'Avatar Reset',
         description: 'Restored your default workspace portrait.',
@@ -249,11 +261,8 @@ function ProfileContent() {
   return (
     <div className="max-w-4xl space-y-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold tracking-tight font-headline">
-          Account &amp; Organization
-        </h1>
         <p className="text-sm text-muted-foreground">
-          Customize your workspace identity, organization details, and tax registration.
+          Manage your profile portrait, contact details, and organization settings.
         </p>
       </div>
 
@@ -266,9 +275,9 @@ function ProfileContent() {
                 <UserIcon className="h-4 w-4" />
               </div>
               <div>
-                <CardTitle className="text-base">Personal Identity</CardTitle>
+                <CardTitle className="text-base">Personal Details</CardTitle>
                 <CardDescription>
-                  Upload a photo or choose a human portrait for your workspace profile.
+                  Your name, account email, and workspace avatar.
                 </CardDescription>
               </div>
             </div>
@@ -276,85 +285,50 @@ function ProfileContent() {
           <CardContent className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-lg border border-border/60 bg-muted/25 p-4">
               <div className="flex items-center gap-4">
-                <Avatar className="h-16 w-16 border border-border/80 shadow-sm">
-                  <AvatarImage src={effectiveAvatar} alt="User Avatar" />
-                  <AvatarFallback>{getAvatarFallback(displayName)}</AvatarFallback>
-                </Avatar>
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold text-foreground">
+                <button
+                  type="button"
+                  onClick={() => setIsAvatarModalOpen(true)}
+                  aria-label="Edit profile picture"
+                  className="group/avatar relative h-16 w-16 shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                  <Avatar className="h-16 w-16 border border-border/80 shadow-sm">
+                    <AvatarImage src={effectiveAvatar} alt="User Avatar" />
+                    <AvatarFallback>{getAvatarFallback(displayName)}</AvatarFallback>
+                  </Avatar>
+                  <span className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-black/55 opacity-0 transition-opacity duration-150 group-hover/avatar:opacity-100">
+                    <Pencil className="h-4 w-4 text-white" />
+                  </span>
+                </button>
+                <div className="space-y-0.5 min-w-0">
+                  <p className="text-sm font-semibold text-foreground truncate">
                     {displayName || 'Workspace Owner'}
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground truncate">
                     {user?.email || 'Not signed in'}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground/80">
+                    Hover or click portrait to customize
                   </p>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <input
-                  ref={avatarInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleAvatarChange}
-                  className="hidden"
-                />
                 <Button
                   variant="outline"
                   size="sm"
                   type="button"
-                  onClick={() => avatarInputRef.current?.click()}
+                  onClick={() => setIsAvatarModalOpen(true)}
                   disabled={isUpdating}
                 >
-                  <Upload className="h-3.5 w-3.5" />
+                  <Pencil className="h-3.5 w-3.5" />
                   Change Avatar
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  type="button"
-                  onClick={handleResetAvatar}
-                  disabled={isUpdating}
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reset Default
-                </Button>
-              </div>
-            </div>
-
-            {/* Human Peep Preset Selector */}
-            <div className="space-y-2.5">
-              <Label className="text-xs uppercase tracking-wider text-muted-foreground">
-                Preset Portraits
-              </Label>
-              <div className="flex flex-wrap items-center gap-2.5">
-                {PRESET_AVATARS.map((preset) => {
-                  const isSelected = effectiveAvatar === preset.url;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => applyAvatar(preset.url, `Switched portrait to ${preset.label}.`)}
-                      title={`Use ${preset.label} portrait`}
-                      className={cn(
-                        'group relative rounded-full p-0.5 border-2 transition-colors',
-                        isSelected
-                          ? 'border-blue-600 ring-2 ring-blue-600/20'
-                          : 'border-transparent hover:border-border'
-                      )}
-                    >
-                      <Avatar className="h-10 w-10">
-                        <AvatarImage src={preset.url} alt={preset.label} />
-                        <AvatarFallback>{preset.label[0]}</AvatarFallback>
-                      </Avatar>
-                    </button>
-                  );
-                })}
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-border/50">
               <div className="space-y-2">
-                <Label htmlFor="name">Owner Name</Label>
+                <Label htmlFor="name">Full Name</Label>
                 <Input
                   id="name"
                   value={displayName}
@@ -384,7 +358,7 @@ function ProfileContent() {
                 <Building2 className="h-4 w-4" />
               </div>
               <div>
-                <CardTitle className="text-base">Organization Details</CardTitle>
+                <CardTitle className="text-base">Organization &amp; Billing</CardTitle>
                 <CardDescription>
                   Used across executive reports, workspace headers, and tax summaries.
                 </CardDescription>
@@ -448,12 +422,85 @@ function ProfileContent() {
             <div className="flex items-center justify-end pt-4 border-t border-border/50">
               <Button type="submit" disabled={isUpdating}>
                 {isUpdating && <Loader2 className="h-4 w-4 animate-spin" />}
-                Update Profile
+                Save Profile
               </Button>
             </div>
           </CardContent>
         </Card>
       </form>
+
+      {/* Avatar Picker Modal */}
+      <Dialog open={isAvatarModalOpen} onOpenChange={setIsAvatarModalOpen}>
+        <DialogContent className="sm:max-w-md rounded-lg">
+          <DialogHeader>
+            <DialogTitle>Customize Profile Portrait</DialogTitle>
+            <DialogDescription>
+              Upload your own photo or pick one of the workspace portraits below.
+            </DialogDescription>
+          </DialogHeader>
+
+          <input
+            ref={avatarInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleAvatarChange}
+            className="hidden"
+          />
+
+          <div className="space-y-5 pt-2">
+            <div className="grid grid-cols-3 gap-3">
+              {PRESET_AVATARS.map((preset) => {
+                const isSelected = effectiveAvatar === preset.url;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => applyAvatar(preset.url, `Switched portrait to ${preset.label}.`)}
+                    className={cn(
+                      'relative flex flex-col items-center gap-2 rounded-lg border p-3 transition-colors',
+                      isSelected
+                        ? 'border-blue-600 bg-blue-600/5 ring-2 ring-blue-600/20'
+                        : 'border-border/70 hover:bg-muted/50'
+                    )}
+                  >
+                    <Avatar className="h-14 w-14">
+                      <AvatarImage src={preset.url} alt={preset.label} />
+                      <AvatarFallback>{preset.label[0]}</AvatarFallback>
+                    </Avatar>
+                    <span className="text-xs font-medium">{preset.label}</span>
+                    {isSelected && (
+                      <span className="absolute top-2 right-2 flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 text-white">
+                        <Check className="h-2.5 w-2.5" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2 pt-3 border-t border-border/60">
+              <Button
+                type="button"
+                className="flex-1"
+                onClick={() => avatarInputRef.current?.click()}
+                disabled={isUpdating}
+              >
+                <Upload className="h-4 w-4" />
+                Upload Photo
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleResetAvatar}
+                disabled={isUpdating}
+              >
+                <RotateCcw className="h-4 w-4" />
+                Reset Default
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
