@@ -473,6 +473,12 @@ export default function ComparisonPage() {
                                     maxDate={datasetBounds.maxDate}
                                     className="w-full sm:w-auto"
                                 />
+                                {metrics && (
+                                    <span className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-background/80 px-2.5 py-1.5 text-xs font-medium tabular-nums text-foreground">
+                                        {formatCurrency(metrics[0].valueA / Math.max(1, aDays), { maximumFractionDigits: 0 })}
+                                        <span className="text-[11px] font-normal text-muted-foreground">/ day</span>
+                                    </span>
+                                )}
                             </div>
                         </div>
 
@@ -528,6 +534,12 @@ export default function ComparisonPage() {
                                         align="end"
                                         className="w-full sm:w-auto"
                                     />
+                                    {metrics && (
+                                        <span className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-background/80 px-2.5 py-1.5 text-xs font-medium tabular-nums text-foreground">
+                                            {formatCurrency(metrics[0].valueB / Math.max(1, bDays), { maximumFractionDigits: 0 })}
+                                            <span className="text-[11px] font-normal text-muted-foreground">/ day</span>
+                                        </span>
+                                    )}
                                 </div>
                             ) : (
                                 <div className="flex items-center gap-2">
