@@ -174,18 +174,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <SidebarHeader className="h-16 px-4 border-b border-sidebar-border/70 flex flex-row items-center justify-between group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2">
           {/* Expanded: Logo + Title on left, Trigger on right */}
           {/* Collapsed: Centered Logo icon that reveals Trigger on hover */}
-          <div className="relative flex items-center gap-2.5 min-w-0 group/brand group-data-[collapsible=icon]:justify-center">
+          <div className="relative flex items-center gap-2.5 min-w-0 group/brand group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:w-8 group-data-[collapsible=icon]:justify-center">
             <Link
               href="/dashboard"
-              className="flex items-center gap-2 text-sidebar-foreground group-data-[collapsible=icon]:group-hover/brand:opacity-0"
+              className="flex items-center justify-center gap-2 text-sidebar-foreground group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:w-8 group-data-[collapsible=icon]:group-hover/brand:opacity-0"
             >
               <Logo className="h-5 w-5 text-primary shrink-0" />
               <span className="text-[15px] font-bold font-headline tracking-tight truncate group-data-[collapsible=icon]:hidden">
                 CommerceCast
               </span>
             </Link>
-            {/* Collapsed-only hover trigger overlaid on the logo */}
-            <SidebarTrigger className="hidden group-data-[collapsible=icon]:group-hover/brand:flex absolute inset-0 m-auto h-8 w-8 items-center justify-center rounded-md bg-sidebar-accent text-sidebar-accent-foreground shadow-sm" />
+            {/* Collapsed-only hover trigger centered identically over the logo */}
+            <SidebarTrigger className="hidden group-data-[collapsible=icon]:group-hover/brand:flex absolute top-0 left-0 h-8 w-8 items-center justify-center rounded-md bg-sidebar-accent text-sidebar-accent-foreground shadow-sm" />
           </div>
 
           {/* Expanded-only trigger beside CommerceCast */}
