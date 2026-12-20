@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { DollarSign, ShoppingCart, Users, Activity, Filter, PieChart, TrendingUp, CreditCard, MapPin, RefreshCw, Database, Scale, Download } from 'lucide-react';
+import { ShoppingCart, Users, Activity, Filter, PieChart, TrendingUp, CreditCard, MapPin, RefreshCw, Database, Scale, Download } from 'lucide-react';
 import { KpiCard } from '@/components/dashboard/kpi-card';
 import { SalesOverTime } from '@/components/dashboard/sales-over-time';
 import { RecentSales } from '@/components/dashboard/recent-sales';
@@ -150,7 +150,7 @@ export default function DashboardPage() {
   const [salesStorage, setSalesStorage] = useLocalStorage<SalesDataStorage>('sales-data', { currentData: '', history: [] });
   const [dataSourceStatus, setDataSourceStatus] = useState<'empty' | 'synced'>('empty');
   const [companyName, setCompanyName] = useState<string | null>(null);
-  const { formatCurrency } = useCurrency();
+  const { formatCurrency, symbol } = useCurrency();
 
   const [allData, setAllData] = useState<SalesDataRow[]>([]);
 
@@ -168,9 +168,13 @@ export default function DashboardPage() {
   const [selectedKPI, setSelectedKPI] = useState<KPIDetailData | null>(null);
   const [isKPIDialogOpen, setIsKPIDialogOpen] = useState(false);
 
-  // Customer Insights Calculations
-  const [marketingSpend, setMarketingSpend] = useState<number>(0);
-  const [fixedCosts, setFixedCosts] = useState<number>(0);
+  // Customer Insights & Financial Cost Assumptions (persisted locally)
+  const [costInputs, setCostInputs] = useLocalStorage<{ marketingSpend: number; fixedCosts: number }>(
+    'commercecast-cost-inputs',
+    { marketingSpend: 0, fixedCosts: 0 }
+  );
+  const marketingSpend = costInputs?.marketingSpend || 0;
+  const fixedCosts = costInputs?.fixedCosts || 0;
 
 
 
@@ -691,7 +695,7 @@ export default function DashboardPage() {
   }, [salesStorage?.history, setSalesStorage]);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className='flex flex-col'>
           <h1 className="text-2xl font-semibold md:text-3xl font-headline">
@@ -708,12 +712,12 @@ export default function DashboardPage() {
         <div className="flex items-center gap-2">
           {dataSourceStatus === 'synced' && (
             <>
-              <Button variant="outline" size="sm" onClick={handleExportDashboardData}>
-                <Download className=' h-4 w-4' />
+              <Button variant="outline" size="sm" onClick={handleExportDashboardData} className="rounded-md">
+                <Download className="h-4 w-4" />
                 Export CSV
               </Button>
-              <Button variant="outline" size="sm" onClick={() => refreshData(true)}>
-                <RefreshCw className=' h-4 w-4' />
+              <Button variant="outline" size="sm" onClick={() => refreshData(true)} className="rounded-md">
+                <RefreshCw className="h-4 w-4" />
                 Refresh
               </Button>
               <AIInsights dashboardData={filteredData} />
@@ -804,7 +808,7 @@ export default function DashboardPage() {
           title="Total Revenue"
           value={formatCurrency(totalRevenue, { compact: true })}
           description={kpiTrends.revenue}
-          icon={<DollarSign className="h-4 w-4 text-muted-foreground" />}
+          icon={<span className="text-sm font-semibold text-muted-foreground">{symbol}</span>}
           onClick={() => handleKPIClick('revenue')}
         />
         <KpiCard
@@ -872,14 +876,26 @@ export default function DashboardPage() {
                 <span className="text-sm font-medium text-muted-foreground">Acquisition Cost (CAC)</span>
                 <span className="text-2xl font-bold">{formatCurrency(customerInsights.cac)}</span>
                 <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                  <Input
-                    type="number"
-                    placeholder="Mktg Spend"
-                    className="h-6 w-24 text-xs"
-                    value={marketingSpend || ''}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMarketingSpend(parseFloat(e.target.value) || 0)}
-                  />
-                  <span className="text-[10px] text-muted-foreground">Input Spend</span>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                      {symbol}
+                    </span>
+                    <Input
+                      type="number"
+                      min="0"
+                      placeholder="0"
+                      className="h-8 w-28 pl-6 text-xs rounded-md"
+                      value={marketingSpend || ''}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                        const val = Math.max(0, parseFloat(e.target.value) || 0);
+                        setCostInputs((prev) => ({
+                          marketingSpend: val,
+                          fixedCosts: prev?.fixedCosts || 0,
+                        }));
+                      }}
+                    />
+                  </div>
+                  <span className="text-xs text-muted-foreground">Mktg Spend</span>
                 </div>
               </div>
             </div>
@@ -907,8 +923,8 @@ export default function DashboardPage() {
                     })()}
                   </p>
                 </div>
-                <div className="p-2 bg-green-100 rounded-full">
-                  <TrendingUp className="h-4 w-4 text-green-700" />
+                <div className="rounded-md border border-emerald-500/20 bg-emerald-500/10 p-2">
+                  <TrendingUp className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                 </div>
               </div>
               <div className="space-y-1">
@@ -976,7 +992,7 @@ export default function DashboardPage() {
         <Card className="cursor-pointer hover:bg-muted/50 transition-colors" onClick={() => handleKPIClick('cogs')}>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">COGS</CardTitle>
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
+            <span className="text-sm font-semibold text-muted-foreground">{symbol}</span>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
@@ -1017,15 +1033,27 @@ export default function DashboardPage() {
                 return formatCurrency(netProfit);
               })()}
             </div>
-            <div className="flex items-center gap-2 mt-1" onClick={(e) => e.stopPropagation()}>
-              <Input
-                type="number"
-                placeholder="Fixed Costs"
-                className="h-6 w-24 text-xs"
-                value={fixedCosts || ''}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFixedCosts(parseFloat(e.target.value) || 0)}
-              />
-              <span className="text-[10px] text-muted-foreground">Fixed Costs</span>
+            <div className="flex items-center gap-2 mt-1.5" onClick={(e) => e.stopPropagation()}>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                  {symbol}
+                </span>
+                <Input
+                  type="number"
+                  min="0"
+                  placeholder="0"
+                  className="h-8 w-28 pl-6 text-xs rounded-md"
+                  value={fixedCosts || ''}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                    const val = Math.max(0, parseFloat(e.target.value) || 0);
+                    setCostInputs((prev) => ({
+                      marketingSpend: prev?.marketingSpend || 0,
+                      fixedCosts: val,
+                    }));
+                  }}
+                />
+              </div>
+              <span className="text-xs text-muted-foreground">Fixed Costs</span>
             </div>
           </CardContent>
         </Card>
@@ -1088,7 +1116,7 @@ export default function DashboardPage() {
           )}
         </div>
       </div>
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         {salesBySubRegionData.length > 0 ? (
           <SalesByRegion
             title="Sales by Sub-Region"
@@ -1125,7 +1153,7 @@ export default function DashboardPage() {
         )}
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         {salesByGenderData.length > 0 ? (
           <SalesByRegion
             title="Sales by Gender"

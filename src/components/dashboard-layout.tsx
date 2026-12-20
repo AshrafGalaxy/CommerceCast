@@ -51,7 +51,7 @@ const navItems = [
 ];
 
 const PAGE_TITLES: Record<string, string> = {
-  '/dashboard': 'Executive Dashboard',
+  '/dashboard': 'Dashboard',
   '/dashboard/data-sources': 'Data Sources',
   '/dashboard/forecasting': 'AI Forecasting',
   '/dashboard/promotions': 'Promotions',

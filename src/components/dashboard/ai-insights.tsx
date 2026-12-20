@@ -101,8 +101,8 @@ export function AIInsights({ dashboardData }: AIInsightsProps) {
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button>
-          <Bot className=" h-4 w-4" />
+        <Button size="sm" className="rounded-md">
+          <Bot className="h-4 w-4" />
           Generate AI Insights
         </Button>
       </DialogTrigger>
