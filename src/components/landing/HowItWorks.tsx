@@ -22,12 +22,12 @@ const IngestPreview = ({ isActive }: { isActive: boolean }) => {
   ];
 
   return (
-    <div className="w-full min-h-[164px] rounded-md bg-background/70 border border-border/70 p-3.5 flex flex-col justify-between">
+    <div className="w-full min-h-[168px] rounded-md bg-background/80 border border-border/70 p-3.5 flex flex-col justify-between transition-colors duration-300">
       <div className="flex items-center justify-between border-b border-border/50 pb-2 mb-2">
         <span className="text-[11px] font-medium text-muted-foreground">
           CSV · JSON · Google Sheets
         </span>
-        <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 text-[10px] font-semibold text-blue-600 dark:text-blue-400">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/10 border border-blue-500/25 px-2 py-0.5 text-[10px] font-semibold text-blue-600 dark:text-blue-400">
           <span className={cn('h-1.5 w-1.5 rounded-full bg-blue-500', isActive && 'animate-pulse')} />
           Normalized
         </span>
@@ -39,10 +39,10 @@ const IngestPreview = ({ isActive }: { isActive: boolean }) => {
             key={row.source}
             initial={false}
             animate={{
-              opacity: isActive ? 1 : 0.78,
-              x: isActive ? 0 : -2,
+              opacity: isActive ? 1 : 0.72,
+              x: isActive ? 0 : -1,
             }}
-            transition={{ duration: 0.25, delay: idx * 0.04 }}
+            transition={{ duration: 0.25, delay: idx * 0.04, ease: [0.22, 1, 0.36, 1] }}
             className="flex items-center justify-between gap-2 text-xs font-mono"
           >
             <div className="flex items-center gap-1.5 min-w-0">
@@ -50,7 +50,7 @@ const IngestPreview = ({ isActive }: { isActive: boolean }) => {
               <span className="text-border">→</span>
               <span className="font-semibold text-blue-600 dark:text-blue-400">{row.target}</span>
             </div>
-            <span className="shrink-0 text-[11px] text-foreground/80 tabular-nums">{row.sample}</span>
+            <span className="shrink-0 text-[11px] text-foreground/85 tabular-nums">{row.sample}</span>
           </motion.div>
         ))}
       </div>
@@ -67,12 +67,12 @@ const AIPreview = ({ isActive }: { isActive: boolean }) => {
   ];
 
   return (
-    <div className="w-full min-h-[164px] rounded-md bg-background/70 border border-border/70 p-3.5 flex flex-col justify-between">
+    <div className="w-full min-h-[168px] rounded-md bg-background/80 border border-border/70 p-3.5 flex flex-col justify-between transition-colors duration-300">
       <div className="flex items-center justify-between border-b border-border/50 pb-2 mb-2">
         <span className="text-[11px] font-medium text-muted-foreground">
           Backtest Tournament
         </span>
-        <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/10 border border-violet-500/20 px-2 py-0.5 text-[10px] font-semibold text-violet-600 dark:text-violet-400">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/10 border border-violet-500/25 px-2 py-0.5 text-[10px] font-semibold text-violet-600 dark:text-violet-400">
           <span className={cn('h-1.5 w-1.5 rounded-full bg-violet-500', isActive && 'animate-pulse')} />
           P10–P90 Calibrated
         </span>
@@ -83,9 +83,11 @@ const AIPreview = ({ isActive }: { isActive: boolean }) => {
           <div
             key={eng.name}
             className={cn(
-              'flex items-center justify-between rounded-md px-2.5 py-1.5 text-xs transition-colors',
+              'flex items-center justify-between rounded-md px-2.5 py-1.5 text-xs transition-all duration-300',
               eng.winner
-                ? 'bg-violet-500/10 border border-violet-500/30 text-foreground'
+                ? isActive
+                  ? 'bg-violet-500/12 border border-violet-500/35 text-foreground'
+                  : 'bg-violet-500/8 border border-violet-500/20 text-foreground'
                 : 'bg-muted/30 border border-transparent text-muted-foreground'
             )}
           >
@@ -117,7 +119,7 @@ const OutputPreview = ({ isActive }: { isActive: boolean }) => {
   const maxBar = 88;
 
   return (
-    <div className="w-full min-h-[164px] rounded-md bg-background/70 border border-border/70 p-3.5 flex flex-col justify-between">
+    <div className="w-full min-h-[168px] rounded-md bg-background/80 border border-border/70 p-3.5 flex flex-col justify-between transition-colors duration-300">
       <div className="flex items-center justify-between border-b border-border/50 pb-2">
         <span className="text-[11px] font-medium text-muted-foreground">7-Day Outlook</span>
         <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
@@ -140,8 +142,8 @@ const OutputPreview = ({ isActive }: { isActive: boolean }) => {
                   : 'rgba(16, 185, 129, 0.28)',
             }}
             animate={{
-              scaleY: isActive ? 1 : 0.9,
-              opacity: isActive ? 1 : 0.75,
+              scaleY: isActive ? 1 : 0.88,
+              opacity: isActive ? 1 : 0.72,
             }}
             transition={{ duration: 0.35, delay: i * 0.04, ease: [0.22, 1, 0.36, 1] }}
           />
@@ -169,12 +171,13 @@ const stations = [
     desc: 'Upload CSV/TSV/JSON files, paste spreadsheet rows, or connect Google Sheets with automatic column aliasing.',
     icon: FileSpreadsheet,
     preview: IngestPreview,
-    activeBorder: 'border-blue-500/60 shadow-lg shadow-blue-500/10',
-    idleBorder: 'border-border/70',
-    topBarClass: 'bg-blue-500',
-    nodeActiveClass: 'border-blue-500 bg-blue-500/15 text-blue-600 dark:text-blue-400 shadow-[0_0_16px_rgba(59,130,246,0.35)]',
+    activeCardClass: 'border-blue-500/45 shadow-[0_10px_30px_-14px_rgba(59,130,246,0.28)]',
+    topGlowStyle: 'radial-gradient(65% 55% at 50% 0%, rgba(59,130,246,0.12), transparent 70%)',
+    stemColorClass: 'bg-blue-500',
+    nodeTintClass: 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400 shadow-[0_0_16px_rgba(59,130,246,0.3)]',
     badgeClass: 'bg-blue-500/10 border-blue-500/25 text-blue-600 dark:text-blue-400',
     iconClass: 'bg-blue-500/10 border-blue-500/20 text-blue-600 dark:text-blue-400',
+    pulseDotClass: 'bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.9)]',
   },
   {
     step: '02',
@@ -183,12 +186,13 @@ const stations = [
     desc: 'Evaluate Prophet, XGBoost, SARIMAX, and Croston SBA via FastAPI with calibrated P10–P90 conformal intervals.',
     icon: Cpu,
     preview: AIPreview,
-    activeBorder: 'border-violet-500/60 shadow-lg shadow-violet-500/10',
-    idleBorder: 'border-border/70',
-    topBarClass: 'bg-violet-500',
-    nodeActiveClass: 'border-violet-500 bg-violet-500/15 text-violet-600 dark:text-violet-400 shadow-[0_0_16px_rgba(139,92,246,0.35)]',
+    activeCardClass: 'border-violet-500/45 shadow-[0_10px_30px_-14px_rgba(139,92,246,0.28)]',
+    topGlowStyle: 'radial-gradient(65% 55% at 50% 0%, rgba(139,92,246,0.12), transparent 70%)',
+    stemColorClass: 'bg-violet-500',
+    nodeTintClass: 'bg-violet-500/15 border-violet-500 text-violet-600 dark:text-violet-400 shadow-[0_0_16px_rgba(139,92,246,0.3)]',
     badgeClass: 'bg-violet-500/10 border-violet-500/25 text-violet-600 dark:text-violet-400',
     iconClass: 'bg-violet-500/10 border-violet-500/20 text-violet-600 dark:text-violet-400',
+    pulseDotClass: 'bg-violet-500 shadow-[0_0_10px_rgba(139,92,246,0.9)]',
   },
   {
     step: '03',
@@ -197,12 +201,13 @@ const stations = [
     desc: 'Turn forecasts into exact SKU reorder quantities, promotion break-even plans, and executive PDF reports.',
     icon: LineChart,
     preview: OutputPreview,
-    activeBorder: 'border-emerald-500/60 shadow-lg shadow-emerald-500/10',
-    idleBorder: 'border-border/70',
-    topBarClass: 'bg-emerald-500',
-    nodeActiveClass: 'border-emerald-500 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shadow-[0_0_16px_rgba(16,185,129,0.35)]',
+    activeCardClass: 'border-emerald-500/45 shadow-[0_10px_30px_-14px_rgba(16,185,129,0.28)]',
+    topGlowStyle: 'radial-gradient(65% 55% at 50% 0%, rgba(16,185,129,0.12), transparent 70%)',
+    stemColorClass: 'bg-emerald-500',
+    nodeTintClass: 'bg-emerald-500/15 border-emerald-500 text-emerald-600 dark:text-emerald-400 shadow-[0_0_16px_rgba(16,185,129,0.3)]',
     badgeClass: 'bg-emerald-500/10 border-emerald-500/25 text-emerald-600 dark:text-emerald-400',
     iconClass: 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400',
+    pulseDotClass: 'bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.9)]',
   },
 ] as const;
 
@@ -253,18 +258,51 @@ export function HowItWorks() {
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
         >
-          {/* Desktop 3-Node Synchronized Pipeline Rail (exact center alignment with cards) */}
+          {/* Mobile Compact Step Switcher */}
+          <div className="flex md:hidden items-center justify-center gap-2 mb-5">
+            {stations.map((station, idx) => {
+              const isActive = idx === activeStep;
+              return (
+                <button
+                  key={station.step}
+                  type="button"
+                  onClick={() => setActiveStep(idx)}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-all',
+                    isActive
+                      ? station.badgeClass
+                      : 'border-border/70 bg-background text-muted-foreground'
+                  )}
+                >
+                  <span className="font-mono font-bold">{station.step}</span>
+                  <span>{station.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Desktop 3-Node Synchronized Pipeline Rail */}
           <div className="hidden md:block relative mb-0">
             <div className="relative grid grid-cols-3 gap-6 items-start">
-              {/* Continuous horizontal rail from center of Col 1 to center of Col 3 */}
+              {/* Continuous horizontal rail behind nodes (masked cleanly by solid bg-background node halos) */}
               <div
                 aria-hidden
-                className="absolute top-5 left-[calc(16.6667%)] right-[calc(16.6667%)] h-[2px] bg-border/70 rounded-full overflow-hidden"
+                className="absolute top-[20px] left-[calc(16.6667%)] right-[calc(16.6667%)] h-[2px] bg-border/60 rounded-full"
               >
                 <motion.div
-                  className="h-full bg-gradient-to-r from-blue-500 via-violet-500 to-emerald-500"
+                  className="h-full rounded-full bg-gradient-to-r from-blue-500 via-violet-500 to-emerald-500"
                   initial={false}
                   animate={{ width: progressWidth }}
+                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                />
+                {/* Traveling signal pulse indicator along rail */}
+                <motion.span
+                  className={cn(
+                    'absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-2 w-2 rounded-full transition-colors duration-300',
+                    stations[activeStep].pulseDotClass
+                  )}
+                  initial={false}
+                  animate={{ left: progressWidth }}
                   transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
                 />
               </div>
@@ -275,29 +313,32 @@ export function HowItWorks() {
                 const isCompleted = idx < activeStep;
                 return (
                   <div key={station.step} className="relative z-10 flex flex-col items-center">
-                    <button
-                      type="button"
-                      onClick={() => setActiveStep(idx)}
-                      aria-label={`Inspect Step ${station.step}: ${station.title}`}
-                      className={cn(
-                        'flex h-10 w-10 items-center justify-center rounded-full border-2 text-xs font-bold font-mono transition-all duration-300 bg-background cursor-pointer',
-                        isActive
-                          ? station.nodeActiveClass
-                          : isCompleted
-                            ? 'border-primary/50 bg-primary/10 text-primary'
-                            : 'border-border/80 text-muted-foreground hover:border-foreground/40 hover:text-foreground'
-                      )}
-                    >
-                      {station.step}
-                    </button>
+                    {/* Solid opaque backing disc prevents the rail behind from ever showing through the numbers */}
+                    <div className="relative rounded-full bg-background ring-4 ring-background">
+                      <button
+                        type="button"
+                        onClick={() => setActiveStep(idx)}
+                        aria-label={`Inspect Step ${station.step}: ${station.title}`}
+                        className={cn(
+                          'relative flex h-10 w-10 items-center justify-center rounded-full border-2 text-xs font-bold font-mono transition-all duration-300 cursor-pointer',
+                          isActive
+                            ? station.nodeTintClass
+                            : isCompleted
+                              ? 'border-primary/60 bg-primary/10 text-primary'
+                              : 'border-border/80 bg-background text-muted-foreground hover:border-foreground/40 hover:text-foreground'
+                        )}
+                      >
+                        {station.step}
+                      </button>
+                    </div>
 
-                    {/* Vertical stem connecting node cleanly into card top border */}
-                    <div className="relative h-7 w-[2px] bg-border/70 overflow-hidden">
+                    {/* Vertical stem connecting node cleanly into card terminal socket */}
+                    <div className="relative h-7 w-[2px] bg-border/60 overflow-hidden">
                       <motion.div
-                        className={cn('w-full', station.topBarClass)}
+                        className={cn('w-full', station.stemColorClass)}
                         initial={false}
                         animate={{ height: isActive ? '100%' : '0%' }}
-                        transition={{ duration: 0.35, ease: 'easeOut' }}
+                        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
                       />
                     </div>
                   </div>
@@ -319,31 +360,41 @@ export function HowItWorks() {
                   initial={{ opacity: 0, y: 24 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
-                  transition={{ duration: 0.45, delay: idx * 0.1, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{ duration: 0.45, delay: idx * 0.08, ease: [0.22, 1, 0.36, 1] }}
                   onMouseEnter={() => setActiveStep(idx)}
                   onClick={() => setActiveStep(idx)}
                   className={cn(
-                    'group relative flex flex-col justify-between rounded-lg border bg-card/85 backdrop-blur-xl p-6 transition-all duration-300 cursor-pointer overflow-hidden',
+                    'group relative flex flex-col justify-between rounded-lg border bg-card/85 backdrop-blur-xl p-6 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer overflow-hidden',
                     isActive
-                      ? station.activeBorder
-                      : `${station.idleBorder} opacity-90 hover:opacity-100 hover:border-border`
+                      ? `${station.activeCardClass} -translate-y-0.5`
+                      : 'border-border/70 opacity-90 hover:opacity-100 hover:border-border/90 hover:-translate-y-0.5'
                   )}
                 >
-                  {/* Top illuminated active edge */}
+                  {/* Subtle top-center ambient spotlight where stem meets card */}
                   <div
+                    aria-hidden
                     className={cn(
-                      'absolute inset-x-0 top-0 h-[2px] transition-opacity duration-300',
-                      station.topBarClass,
+                      'pointer-events-none absolute inset-0 transition-opacity duration-500',
                       isActive ? 'opacity-100' : 'opacity-0'
+                    )}
+                    style={{ background: station.topGlowStyle }}
+                  />
+
+                  {/* Precision top-center terminal socket where stem plugs in */}
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'hidden md:block absolute top-0 left-1/2 -translate-x-1/2 h-[3px] w-5 rounded-b-sm transition-all duration-300',
+                      isActive ? station.stemColorClass : 'bg-border/60 w-3'
                     )}
                   />
 
-                  <div>
+                  <div className="relative z-10">
                     {/* Step Badge + Icon Pod */}
                     <div className="flex items-center justify-between mb-5">
                       <span
                         className={cn(
-                          'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold uppercase tracking-wider',
+                          'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold uppercase tracking-wider transition-colors duration-300',
                           station.badgeClass
                         )}
                       >
@@ -351,8 +402,9 @@ export function HowItWorks() {
                       </span>
                       <div
                         className={cn(
-                          'flex h-8 w-8 items-center justify-center rounded-md border',
-                          station.iconClass
+                          'flex h-8 w-8 items-center justify-center rounded-md border transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                          station.iconClass,
+                          isActive ? 'scale-105' : 'group-hover:scale-105'
                         )}
                       >
                         <Icon className="w-4 h-4" />
@@ -369,7 +421,9 @@ export function HowItWorks() {
                   </div>
 
                   {/* Equal-height Live Preview */}
-                  <Preview isActive={isActive} />
+                  <div className="relative z-10">
+                    <Preview isActive={isActive} />
+                  </div>
                 </motion.div>
               );
             })}
