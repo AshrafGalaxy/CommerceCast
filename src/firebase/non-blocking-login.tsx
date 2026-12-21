@@ -5,15 +5,22 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
   GoogleAuthProvider,
+  sendEmailVerification,
   sendPasswordResetEmail,
   UserCredential,
 } from 'firebase/auth';
 
 const googleProvider = new GoogleAuthProvider();
 
-/** Initiate email/password sign-up (non-blocking). */
-export function initiateEmailSignUp(authInstance: Auth, email: string, password: string): Promise<UserCredential> {
-  return createUserWithEmailAndPassword(authInstance, email, password);
+/** Initiate email/password sign-up and trigger a non-blocking verification email. */
+export async function initiateEmailSignUp(authInstance: Auth, email: string, password: string): Promise<UserCredential> {
+  const credential = await createUserWithEmailAndPassword(authInstance, email, password);
+  if (credential.user && !credential.user.emailVerified) {
+    sendEmailVerification(credential.user).catch(() => {
+      // Non-blocking: user can also resend from Profile
+    });
+  }
+  return credential;
 }
 
 /**
