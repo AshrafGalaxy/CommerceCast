@@ -59,23 +59,6 @@ function GoogleIcon({ className = 'w-4 h-4' }: { className?: string }) {
   );
 }
 
-function GoldStarIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 20 20" fill="none">
-      <defs>
-        <linearGradient id="gold-star" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#FBBF24" />
-          <stop offset="100%" stopColor="#D97706" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M10 2L12.5 7.5L18.5 8.2L14 12.3L15.3 18.2L10 15.2L4.7 18.2L6 12.3L1.5 8.2L7.5 7.5L10 2Z"
-        fill="url(#gold-star)"
-      />
-    </svg>
-  );
-}
-
 function LoginForm() {
   const auth = useAuth();
   const { user, isUserLoading } = useUser();
@@ -357,25 +340,14 @@ function LoginForm() {
       </div>
 
       {/* ── Right: Visual Showcase Panel (Desktop) ── */}
-      <div className="hidden lg:flex lg:col-span-6 xl:col-span-7 bg-muted/20 border-l border-border/50 relative overflow-hidden flex-col justify-between p-12 lg:p-16">
+      <div className="hidden lg:flex lg:col-span-6 xl:col-span-7 bg-muted/20 border-l border-border/50 relative overflow-hidden flex-col justify-center p-12 lg:p-16">
         {/* Background Decorative Mesh & Radial Glow */}
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-blue-500/10 via-transparent to-transparent pointer-events-none" />
         <div className="absolute top-1/4 -right-20 w-80 h-80 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-20 -left-20 w-80 h-80 bg-violet-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        {/* Top Tagline */}
-        <div className="relative z-10 flex items-center justify-between">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-background/80 border border-border/60 text-xs font-semibold backdrop-blur-md shadow-sm">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Autonomous E-Commerce Intelligence</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
-            <span>High-Throughput ML Pipeline</span>
-          </div>
-        </div>
+        <div className="absolute -bottom-20 -left-20 w-80 h-80 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
 
         {/* Center Live Forecast Simulation Card */}
-        <div className="relative z-10 my-auto py-8">
+        <div className="relative z-10 my-auto">
           <motion.div
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -450,18 +422,6 @@ function LoginForm() {
               </div>
             </div>
           </motion.div>
-        </div>
-
-        {/* Bottom Testimonial & Endorsement */}
-        <div className="relative z-10 rounded-lg border border-border/60 bg-background/50 backdrop-blur-md p-4 flex items-center gap-4">
-          <div className="flex -space-x-0.5 shrink-0">
-            {[...Array(5)].map((_, i) => (
-              <GoldStarIcon key={i} className="w-3.5 h-3.5" />
-            ))}
-          </div>
-          <p className="text-xs text-muted-foreground italic leading-relaxed">
-            &ldquo;CommerceCast eliminated overstock and saved us over $140,000 in holding costs within the first quarter.&rdquo;
-          </p>
         </div>
       </div>
     </div>

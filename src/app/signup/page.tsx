@@ -6,7 +6,6 @@ import { motion } from 'framer-motion';
 import {
   ArrowLeft,
   Loader2,
-  ShieldCheck,
 } from 'lucide-react';
 import { useAuth, useUser } from '@/firebase';
 import {
@@ -91,7 +90,7 @@ function CheckmarkIcon({ className = 'w-3 h-3' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 16 16" fill="none">
       <path
-        d="M3.5 8.5L6.5 11.5L12.5 4.5"
+        d="M3.5 8L6.5 11L12.5 5"
         stroke="currentColor"
         strokeWidth="2"
         strokeLinecap="round"
@@ -372,7 +371,7 @@ function SignupForm() {
                     <span>Creating Workspace...</span>
                   </div>
                 ) : (
-                  'Get Started Free'
+                  'Create Workspace'
                 )}
               </Button>
             </form>
@@ -387,37 +386,26 @@ function SignupForm() {
           </motion.div>
         </div>
 
-        {/* Bottom Compliance & Security Tag */}
+        {/* Bottom Legal Links */}
         <div className="flex items-center justify-between text-[11px] text-muted-foreground/70 border-t border-border/40 pt-4">
           <span>© 2026 CommerceCast Inc.</span>
           <div className="flex items-center gap-3">
-            <span>Enterprise Grade</span>
+            <Link href="/terms" className="hover:text-foreground transition-colors">Terms</Link>
             <span>•</span>
-            <span>NoDatabase™ Privacy</span>
+            <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
           </div>
         </div>
       </div>
 
       {/* ── Right: Visual Showcase Panel (Desktop) ── */}
-      <div className="hidden lg:flex lg:col-span-6 xl:col-span-7 bg-muted/20 border-l border-border/50 relative overflow-hidden flex-col justify-between p-8 lg:px-12 lg:py-6">
+      <div className="hidden lg:flex lg:col-span-6 xl:col-span-7 bg-muted/20 border-l border-border/50 relative overflow-hidden flex-col justify-center p-8 lg:px-12 lg:py-8">
         {/* Background Decorative Mesh & Radial Glow */}
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-blue-500/10 via-transparent to-transparent pointer-events-none" />
         <div className="absolute top-1/4 -right-20 w-80 h-80 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-20 -left-20 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 
-        {/* Top Tagline */}
-        <div className="relative z-10 flex items-center justify-between">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-background/80 border border-border/60 text-xs font-semibold backdrop-blur-md shadow-sm">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Autonomous E-Commerce Intelligence</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
-            <span>Zero Card Required</span>
-          </div>
-        </div>
-
         {/* Center Showcase Graphic */}
-        <div className="relative z-10 my-auto py-3">
+        <div className="relative z-10 my-auto">
           <motion.div
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -441,7 +429,7 @@ function SignupForm() {
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-foreground">1. Universal Data Ingestion</h4>
-                  <p className="text-[11px] text-muted-foreground">Google Sheets, Shopify, CSV, or live database streams.</p>
+                  <p className="text-[11px] text-muted-foreground">Google Sheets, CSV/TSV/JSON, or public data feeds.</p>
                 </div>
               </div>
 
@@ -468,45 +456,32 @@ function SignupForm() {
 
             {/* Feature Highlights Grid */}
             <div className="grid grid-cols-2 gap-2.5 pt-1 text-[11px] text-muted-foreground">
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 rounded-full bg-emerald-500/15 flex items-center justify-center text-emerald-500 shrink-0">
+              <div className="flex items-center gap-2 leading-none">
+                <span className="w-4 h-4 rounded-full bg-emerald-500/15 inline-flex items-center justify-center text-emerald-500 shrink-0">
                   <CheckmarkIcon className="w-2.5 h-2.5" />
-                </div>
-                <span>Unlimited Historical Uploads</span>
+                </span>
+                <span className="leading-none">Unlimited Historical Uploads</span>
               </div>
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 rounded-full bg-emerald-500/15 flex items-center justify-center text-emerald-500 shrink-0">
+              <div className="flex items-center gap-2 leading-none">
+                <span className="w-4 h-4 rounded-full bg-emerald-500/15 inline-flex items-center justify-center text-emerald-500 shrink-0">
                   <CheckmarkIcon className="w-2.5 h-2.5" />
-                </div>
-                <span>Multi-Model Accuracy Ranks</span>
+                </span>
+                <span className="leading-none">Multi-Model Accuracy Ranks</span>
               </div>
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 rounded-full bg-emerald-500/15 flex items-center justify-center text-emerald-500 shrink-0">
+              <div className="flex items-center gap-2 leading-none">
+                <span className="w-4 h-4 rounded-full bg-emerald-500/15 inline-flex items-center justify-center text-emerald-500 shrink-0">
                   <CheckmarkIcon className="w-2.5 h-2.5" />
-                </div>
-                <span>Price Elasticity Simulator</span>
+                </span>
+                <span className="leading-none">Price Elasticity Simulator</span>
               </div>
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 rounded-full bg-emerald-500/15 flex items-center justify-center text-emerald-500 shrink-0">
+              <div className="flex items-center gap-2 leading-none">
+                <span className="w-4 h-4 rounded-full bg-emerald-500/15 inline-flex items-center justify-center text-emerald-500 shrink-0">
                   <CheckmarkIcon className="w-2.5 h-2.5" />
-                </div>
-                <span>Export PDF Executive Reports</span>
+                </span>
+                <span className="leading-none">Export PDF Executive Reports</span>
               </div>
             </div>
           </motion.div>
-        </div>
-
-        {/* Bottom Security Assurance */}
-        <div className="relative z-10 rounded-lg border border-border/60 bg-background/50 backdrop-blur-md p-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-              <ShieldCheck className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="text-xs font-bold text-foreground">Bank-Grade Data Privacy</div>
-              <div className="text-[10px] text-muted-foreground">Your financial figures never leave your secure browser session.</div>
-            </div>
-          </div>
         </div>
       </div>
     </div>
