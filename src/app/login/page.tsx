@@ -99,6 +99,11 @@ function LoginForm() {
 
     try {
       setIsLoading(true);
+      if (rememberMe) {
+        window.sessionStorage.removeItem('cc_session_only');
+      } else {
+        window.sessionStorage.setItem('cc_session_only', '1');
+      }
       await setPersistence(auth, rememberMe ? browserLocalPersistence : browserSessionPersistence);
       await initiateEmailSignIn(auth, email.trim(), password);
     } catch (error: unknown) {
@@ -115,6 +120,11 @@ function LoginForm() {
     if (!auth) return;
     try {
       setIsGoogleLoading(true);
+      if (rememberMe) {
+        window.sessionStorage.removeItem('cc_session_only');
+      } else {
+        window.sessionStorage.setItem('cc_session_only', '1');
+      }
       await setPersistence(auth, rememberMe ? browserLocalPersistence : browserSessionPersistence);
       await initiateGoogleSignIn(auth);
     } catch (error: unknown) {

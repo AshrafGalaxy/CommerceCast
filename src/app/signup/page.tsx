@@ -5,7 +5,10 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
+  Cpu,
+  Database,
   Loader2,
+  PackageCheck,
 } from 'lucide-react';
 import { useAuth, useUser } from '@/firebase';
 import {
@@ -48,44 +51,6 @@ function GoogleIcon({ className = 'w-4 h-4' }: { className?: string }) {
   );
 }
 
-function IngestPipelineIcon({ className = 'w-5 h-5' }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-      <path d="M4 6c0-1.657 3.582-3 8-3s8 1.343 8 3" stroke="#60A5FA" />
-      <path d="M4 6v6c0 1.657 3.582 3 8 3s8-1.343 8-3V6" stroke="#3B82F6" />
-      <path d="M4 12v6c0 1.657 3.582 3 8 3s8-1.343 8-3v-6" stroke="#2563EB" />
-      <circle cx="12" cy="6" r="1.5" fill="#60A5FA" />
-      <circle cx="12" cy="12" r="1.5" fill="#3B82F6" />
-      <circle cx="12" cy="18" r="1.5" fill="#2563EB" />
-    </svg>
-  );
-}
-
-function NeuralEnsembleIcon({ className = 'w-5 h-5' }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-      <circle cx="6" cy="6" r="2.5" stroke="#C4B5FD" fill="#8B5CF6" fillOpacity="0.3" />
-      <circle cx="18" cy="6" r="2.5" stroke="#C4B5FD" fill="#8B5CF6" fillOpacity="0.3" />
-      <circle cx="12" cy="18" r="3" stroke="#A78BFA" fill="#7C3AED" fillOpacity="0.4" />
-      <path d="M7.5 8L10.5 15.5" stroke="#A78BFA" strokeDasharray="2 2" />
-      <path d="M16.5 8L13.5 15.5" stroke="#A78BFA" strokeDasharray="2 2" />
-      <path d="M8.5 6H15.5" stroke="#C4B5FD" />
-    </svg>
-  );
-}
-
-function InventoryVelocityIcon({ className = 'w-5 h-5' }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-      <path d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5L12 3Z" stroke="#34D399" />
-      <path d="M12 12L20 7.5" stroke="#10B981" />
-      <path d="M12 12V21" stroke="#059669" />
-      <path d="M12 12L4 7.5" stroke="#10B981" />
-      <circle cx="12" cy="12" r="1.75" fill="#34D399" />
-    </svg>
-  );
-}
-
 function CheckmarkIcon({ className = 'w-3 h-3' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 16 16" fill="none">
@@ -107,7 +72,7 @@ function SignupForm() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [agreeTerms, setAgreeTerms] = useState(true);
+  const [agreeTerms, setAgreeTerms] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
@@ -345,14 +310,14 @@ function SignupForm() {
               </div>
 
               {/* Terms checkbox */}
-              <div className="flex items-start space-x-2 pt-2">
+              <div className="flex items-center space-x-2 pt-2">
                 <Checkbox
                   id="terms"
                   checked={agreeTerms}
                   onCheckedChange={(c) => setAgreeTerms(!!c)}
-                  className="rounded-md mt-0.5"
+                  className="rounded-md"
                 />
-                <Label htmlFor="terms" className="text-xs leading-tight text-muted-foreground cursor-pointer">
+                <Label htmlFor="terms" className="text-xs leading-snug text-muted-foreground cursor-pointer">
                   I agree to the{' '}
                   <Link href="/terms" className="text-primary hover:underline">Terms of Service</Link> and{' '}
                   <Link href="/privacy" className="text-primary hover:underline">Privacy Policy</Link>.
@@ -421,11 +386,11 @@ function SignupForm() {
               </h3>
             </div>
 
-            {/* 3 Step Pipeline Preview Cards with Bespoke SVGs */}
+            {/* 3 Step Pipeline Preview Cards */}
             <div className="space-y-3">
               <div className="flex items-center gap-3.5 p-3.5 rounded-lg bg-background/70 border border-border/60 shadow-sm">
-                <div className="w-10 h-10 rounded-md bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0">
-                  <IngestPipelineIcon className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-md bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0">
+                  <Database className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-foreground">1. Universal Data Ingestion</h4>
@@ -434,8 +399,8 @@ function SignupForm() {
               </div>
 
               <div className="flex items-center gap-3.5 p-3.5 rounded-lg bg-background/70 border border-border/60 shadow-sm">
-                <div className="w-10 h-10 rounded-md bg-violet-500/10 border border-violet-500/20 flex items-center justify-center shrink-0">
-                  <NeuralEnsembleIcon className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-md bg-sky-500/10 border border-sky-500/20 flex items-center justify-center shrink-0">
+                  <Cpu className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-foreground">2. Python AI Ensemble Forecast</h4>
@@ -444,8 +409,8 @@ function SignupForm() {
               </div>
 
               <div className="flex items-center gap-3.5 p-3.5 rounded-lg bg-background/70 border border-border/60 shadow-sm">
-                <div className="w-10 h-10 rounded-md bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
-                  <InventoryVelocityIcon className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-md bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
+                  <PackageCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-foreground">3. Automated Reorder Points</h4>

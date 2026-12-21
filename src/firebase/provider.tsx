@@ -86,8 +86,9 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     const syncAuthCookie = (isSignedIn: boolean) => {
       if (typeof document === 'undefined') return;
       const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+      const isSessionOnly = window.sessionStorage.getItem('cc_session_only') === '1';
       document.cookie = isSignedIn
-        ? `cc_auth=1; path=/; SameSite=Lax; max-age=2592000${secure}`
+        ? `cc_auth=1; path=/; SameSite=Lax${isSessionOnly ? '' : '; max-age=2592000'}${secure}`
         : `cc_auth=; path=/; SameSite=Lax; max-age=0${secure}`;
     };
 
