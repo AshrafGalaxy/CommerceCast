@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
 
 const DashboardGraphic = () => (
   <svg
-    className="absolute bottom-2 right-2 w-[14.5rem] h-[14.5rem] pointer-events-none"
+    className="absolute -bottom-3 -right-3 w-[15.5rem] h-[15.5rem] pointer-events-none"
     viewBox="0 0 200 200"
     fill="none"
   >
@@ -93,7 +93,7 @@ const DashboardGraphic = () => (
 
 const AlertsGraphic = () => (
   <svg
-    className="absolute bottom-2 right-2 w-48 h-48 pointer-events-none"
+    className="absolute -bottom-3 -right-3 w-56 h-56 pointer-events-none"
     viewBox="0 0 200 200"
     fill="none"
   >
@@ -124,7 +124,10 @@ const AlertsGraphic = () => (
         <motion.g
           animate={{ rotate: 360 }}
           transition={{ duration: 6, repeat: Infinity, ease: 'linear' }}
+          style={{ transformOrigin: '50% 50%' }}
         >
+          {/* Symmetric invisible circle forces fill-box center to exact (0, 0) */}
+          <circle cx="0" cy="0" r="76" fill="none" stroke="none" />
           <path d="M0 0 L0 -76 A76 76 0 0 1 76 0 Z" fill="url(#bento-radar-sweep)" />
           <line x1="0" y1="0" x2="0" y2="-76" stroke="#F59E0B" strokeWidth="1.2" strokeOpacity="0.5" />
         </motion.g>
@@ -172,7 +175,7 @@ const APIGraphic = () => {
 
   return (
     <svg
-      className="absolute bottom-2 right-2 w-44 h-52 pointer-events-none"
+      className="absolute -bottom-3 -right-2 w-48 h-56 pointer-events-none"
       viewBox="0 0 200 210"
       fill="none"
     >
@@ -215,7 +218,7 @@ const APIGraphic = () => {
 
 const PromoGraphic = () => (
   <svg
-    className="absolute bottom-2 right-2 w-52 h-52 pointer-events-none"
+    className="absolute -bottom-3 -right-3 w-56 h-56 pointer-events-none"
     viewBox="0 0 200 200"
     fill="none"
   >
@@ -301,7 +304,7 @@ const PromoGraphic = () => (
 
 const SecurityGraphic = () => (
   <svg
-    className="absolute bottom-2 right-2 w-48 h-48 pointer-events-none"
+    className="absolute -bottom-3 -right-3 w-56 h-56 pointer-events-none"
     viewBox="0 0 200 200"
     fill="none"
   >
@@ -375,7 +378,7 @@ const SecurityGraphic = () => (
 
 const ExportsGraphic = () => (
   <svg
-    className="absolute bottom-2 right-2 w-52 h-52 pointer-events-none"
+    className="absolute -bottom-3 -right-3 w-56 h-56 pointer-events-none"
     viewBox="0 0 200 200"
     fill="none"
   >
