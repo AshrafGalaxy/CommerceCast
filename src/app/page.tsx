@@ -31,7 +31,7 @@ const GRAIN = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'
 const NAV_LINKS = [
   { label: 'Features', href: '#features' },
   { label: 'How it works', href: '#how-it-works' },
-  { label: 'Capabilities', href: '#capabilities' },
+  { label: 'Platform', href: '#platform' },
   { label: 'FAQ', href: '#faq' },
 ];
 
@@ -218,7 +218,7 @@ const FOOTER_COLS = [
     links: [
       { label: 'Features', href: '#features' },
       { label: 'How it works', href: '#how-it-works' },
-      { label: 'Capabilities', href: '#capabilities' },
+      { label: 'Platform', href: '#platform' },
       { label: 'FAQ', href: '#faq' },
     ],
   },
@@ -361,7 +361,7 @@ function LandingPageContent() {
         </div>
 
         {/* 6. Everything included — bento */}
-        <div id="capabilities">
+        <div id="platform">
           <BentoGrid />
         </div>
 
