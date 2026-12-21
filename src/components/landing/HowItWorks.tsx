@@ -1,108 +1,132 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { LineChart, Zap, FileSpreadsheet, Cpu, TrendingUp } from 'lucide-react';
+import {
+  CheckCircle2,
+  Cpu,
+  FileSpreadsheet,
+  LineChart,
+  TrendingUp,
+  Zap,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
 
-// --- MINI PREVIEW: Station 1 — CSV Row Parsing ---
-const IngestPreview = () => {
-  const rows = [
-    { label: 'order_id', value: '#44821', color: 'text-blue-400' },
-    { label: 'product', value: 'SKU-9A3F', color: 'text-slate-400' },
-    { label: 'qty', value: '128', color: 'text-blue-400' },
-    { label: 'source', value: 'Google Sheets', color: 'text-blue-400' },
-    { label: 'timestamp', value: 'now', color: 'text-amber-400' },
+// --- STATION 1 PREVIEW: Schema Mapping & Normalization ---
+const IngestPreview = ({ isActive }: { isActive: boolean }) => {
+  const mappings = [
+    { source: 'order_date', target: 'date', sample: '2026-03-15' },
+    { source: 'sku_code', target: 'product_id', sample: 'SKU-9A3F' },
+    { source: 'qty_sold', target: 'sales', sample: '128 units' },
+    { source: 'gross_amt', target: 'revenue', sample: '$4,820' },
   ];
+
   return (
-    <div className="w-full rounded-lg bg-background/60 border border-border/60 p-3 font-sans text-[10px] space-y-1.5">
-      {rows.map((row, i) => (
-        <motion.div
-          key={row.label}
-          className="flex items-center gap-2 overflow-hidden"
-          initial={{ x: -20, opacity: 0 }}
-          whileInView={{ x: 0, opacity: 1 }}
-          viewport={{ once: false }}
-          transition={{ duration: 0.4, delay: i * 0.15, ease: 'easeOut' }}
-        >
-          <span className="text-muted-foreground/60 w-16 shrink-0">{row.label}</span>
-          <span className="text-border/60 shrink-0">→</span>
-          <motion.span
-            className={`${row.color} font-semibold`}
-            animate={{ opacity: [0.6, 1, 0.6] }}
-            transition={{ duration: 2, repeat: Infinity, delay: i * 0.3 }}
+    <div className="w-full min-h-[164px] rounded-md bg-background/70 border border-border/70 p-3.5 flex flex-col justify-between">
+      <div className="flex items-center justify-between border-b border-border/50 pb-2 mb-2">
+        <span className="text-[11px] font-medium text-muted-foreground">
+          CSV · JSON · Google Sheets
+        </span>
+        <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 text-[10px] font-semibold text-blue-600 dark:text-blue-400">
+          <span className={cn('h-1.5 w-1.5 rounded-full bg-blue-500', isActive && 'animate-pulse')} />
+          Normalized
+        </span>
+      </div>
+
+      <div className="space-y-2">
+        {mappings.map((row, idx) => (
+          <motion.div
+            key={row.source}
+            initial={false}
+            animate={{
+              opacity: isActive ? 1 : 0.78,
+              x: isActive ? 0 : -2,
+            }}
+            transition={{ duration: 0.25, delay: idx * 0.04 }}
+            className="flex items-center justify-between gap-2 text-xs font-mono"
           >
-            {row.value}
-          </motion.span>
-          <motion.span
-            className="ml-auto w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0"
-            animate={{ scale: [1, 1.5, 1], opacity: [0.5, 1, 0.5] }}
-            transition={{ duration: 1.5, repeat: Infinity, delay: i * 0.2 }}
-          />
-        </motion.div>
-      ))}
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="truncate text-muted-foreground">{row.source}</span>
+              <span className="text-border">→</span>
+              <span className="font-semibold text-blue-600 dark:text-blue-400">{row.target}</span>
+            </div>
+            <span className="shrink-0 text-[11px] text-foreground/80 tabular-nums">{row.sample}</span>
+          </motion.div>
+        ))}
+      </div>
     </div>
   );
 };
 
-// --- MINI PREVIEW: Station 2 — Neural Weight Matrix ---
-const AIPreview = () => {
-  const nodes = [
-    [0.3, 0.8, 0.1, 0.6],
-    [0.9, 0.2, 0.7, 0.4],
-    [0.5, 0.6, 0.3, 0.9],
+// --- STATION 2 PREVIEW: Multi-Engine ML & Conformal Calibration ---
+const AIPreview = ({ isActive }: { isActive: boolean }) => {
+  const engines = [
+    { name: 'Prophet', wmape: '4.2%', winner: true },
+    { name: 'XGBoost', wmape: '4.8%', winner: false },
+    { name: 'SARIMAX', wmape: '5.5%', winner: false },
   ];
+
   return (
-    <div className="w-full rounded-lg bg-background/60 border border-border/60 p-3 space-y-2">
-      <div className="flex justify-between items-center mb-1">
-        <span className="text-[9px] uppercase tracking-widest text-muted-foreground font-sans">Ensemble Model</span>
-        <motion.span
-          className="text-[9px] text-violet-400 font-sans font-bold"
-          animate={{ opacity: [0.4, 1, 0.4] }}
-          transition={{ duration: 1.5, repeat: Infinity }}
-        >
-          ● TRAINING
-        </motion.span>
+    <div className="w-full min-h-[164px] rounded-md bg-background/70 border border-border/70 p-3.5 flex flex-col justify-between">
+      <div className="flex items-center justify-between border-b border-border/50 pb-2 mb-2">
+        <span className="text-[11px] font-medium text-muted-foreground">
+          Backtest Tournament
+        </span>
+        <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/10 border border-violet-500/20 px-2 py-0.5 text-[10px] font-semibold text-violet-600 dark:text-violet-400">
+          <span className={cn('h-1.5 w-1.5 rounded-full bg-violet-500', isActive && 'animate-pulse')} />
+          P10–P90 Calibrated
+        </span>
       </div>
-      {nodes.map((row, ri) => (
-        <div key={ri} className="flex gap-1.5 items-center">
-          {row.map((val, ci) => (
-            <motion.div
-              key={ci}
-              className="flex-1 h-5 rounded-sm"
-              style={{ backgroundColor: `rgba(139, 92, 246, ${val})` }}
-              animate={{ opacity: [val * 0.7, val, val * 0.7] }}
-              transition={{ duration: 2, repeat: Infinity, delay: (ri + ci) * 0.15 }}
-            />
-          ))}
-          <span className="text-[8px] text-muted-foreground font-sans w-8 shrink-0">
-            {(row.reduce((a, b) => a + b, 0) / row.length).toFixed(2)}
-          </span>
-        </div>
-      ))}
+
+      <div className="space-y-1.5">
+        {engines.map((eng) => (
+          <div
+            key={eng.name}
+            className={cn(
+              'flex items-center justify-between rounded-md px-2.5 py-1.5 text-xs transition-colors',
+              eng.winner
+                ? 'bg-violet-500/10 border border-violet-500/30 text-foreground'
+                : 'bg-muted/30 border border-transparent text-muted-foreground'
+            )}
+          >
+            <div className="flex items-center gap-2">
+              <CheckCircle2
+                className={cn(
+                  'h-3.5 w-3.5 shrink-0',
+                  eng.winner ? 'text-violet-600 dark:text-violet-400' : 'text-muted-foreground/40'
+                )}
+              />
+              <span className={cn('font-medium', eng.winner && 'text-foreground')}>{eng.name}</span>
+              {eng.winner && (
+                <span className="rounded-sm bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-violet-600 dark:text-violet-300">
+                  Best
+                </span>
+              )}
+            </div>
+            <span className="font-mono text-[11px] tabular-nums">WMAPE {eng.wmape}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 };
 
-// --- MINI PREVIEW: Station 3 — Forecast Chart Ticking Up ---
-const OutputPreview = () => {
-  const bars = [40, 55, 48, 70, 62, 85, 78];
-  const maxBar = 85;
+// --- STATION 3 PREVIEW: Actionable Forecast & Playbooks ---
+const OutputPreview = ({ isActive }: { isActive: boolean }) => {
+  const bars = [42, 56, 50, 72, 66, 88, 82];
+  const maxBar = 88;
+
   return (
-    <div className="w-full rounded-lg bg-background/60 border border-border/60 p-3">
-      <div className="flex justify-between items-center mb-3">
-        <span className="text-[9px] uppercase tracking-widest text-muted-foreground font-sans">7-Day Forecast</span>
-        <div className="flex items-center gap-1">
-          <TrendingUp className="w-3 h-3 text-emerald-400" />
-          <motion.span
-            className="text-[9px] text-emerald-400 font-sans font-bold"
-            animate={{ opacity: [0.6, 1, 0.6] }}
-            transition={{ duration: 2, repeat: Infinity }}
-          >
-            +23.4%
-          </motion.span>
+    <div className="w-full min-h-[164px] rounded-md bg-background/70 border border-border/70 p-3.5 flex flex-col justify-between">
+      <div className="flex items-center justify-between border-b border-border/50 pb-2">
+        <span className="text-[11px] font-medium text-muted-foreground">7-Day Outlook</span>
+        <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+          <TrendingUp className="w-3.5 h-3.5" />
+          <span className="text-xs font-semibold tabular-nums">+23.4%</span>
         </div>
       </div>
-      <div className="flex items-end gap-1.5 h-12">
+
+      <div className="flex items-end gap-1.5 h-12 my-2">
         {bars.map((h, i) => (
           <motion.div
             key={i}
@@ -110,381 +134,242 @@ const OutputPreview = () => {
             style={{
               height: `${(h / maxBar) * 100}%`,
               transformOrigin: 'bottom',
-              background: i === bars.length - 1
-                ? 'linear-gradient(to top, #059669, #34d399)'
-                : 'rgba(52,211,153,0.35)',
+              background:
+                i >= bars.length - 2
+                  ? 'linear-gradient(to top, #059669, #34d399)'
+                  : 'rgba(16, 185, 129, 0.28)',
             }}
-            initial={{ scaleY: 0 }}
-            whileInView={{ scaleY: 1 }}
-            viewport={{ once: false }}
-            transition={{ duration: 0.6, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] }}
+            animate={{
+              scaleY: isActive ? 1 : 0.9,
+              opacity: isActive ? 1 : 0.75,
+            }}
+            transition={{ duration: 0.35, delay: i * 0.04, ease: [0.22, 1, 0.36, 1] }}
           />
         ))}
       </div>
-      <div className="flex justify-between mt-1.5">
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-          <span key={i} className="text-[8px] text-muted-foreground font-sans flex-1 text-center">{d}</span>
-        ))}
+
+      <div className="grid grid-cols-2 gap-2 pt-1">
+        <div className="rounded-md bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 truncate">
+          Reorder +320 units
+        </div>
+        <div className="rounded-md bg-muted/50 border border-border/60 px-2 py-1 text-[11px] font-medium text-foreground/90 truncate text-right tabular-nums">
+          Promo ROI 3.4x
+        </div>
       </div>
     </div>
   );
 };
 
-// --- PIPELINE SVG ---
-const PipelineSVG = () => {
-  // PCB Routing paths for a microprocessor look
-  const trackCenter1 = "M 200 70 H 600";
-  const trackCenter2 = "M 600 70 H 1000";
-  
-  const t1_top = "M 200 70 L 250 55 H 350 L 400 70 L 450 55 H 550 L 600 70";
-  const t1_bot = "M 200 70 L 250 85 H 350 L 400 70 L 450 85 H 550 L 600 70";
-  const t2_top = "M 600 70 L 650 55 H 750 L 800 70 L 850 55 H 950 L 1000 70";
-  const t2_bot = "M 600 70 L 650 85 H 750 L 800 70 L 850 85 H 950 L 1000 70";
-
-  return (
-    <svg className="w-full h-auto" viewBox="0 0 1200 140" preserveAspectRatio="xMidYMid meet" fill="none">
-      <defs>
-        <filter id="hw-glow" x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="8" result="blur" />
-          <feComposite in="SourceGraphic" in2="blur" operator="over" />
-        </filter>
-        <filter id="hw-glow-sm" x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur stdDeviation="4" result="blur" />
-          <feComposite in="SourceGraphic" in2="blur" operator="over" />
-        </filter>
-
-        <radialGradient id="node-glow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.4" />
-          <stop offset="100%" stopColor="#3B82F6" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-
-      {/* === BACKGROUND PCB === */}
-      {/* Track 1 (Blue zone: node 1 → node 2) */}
-      <g stroke="#93C5FD" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" opacity="0.25">
-        <path d={t1_top} />
-        <path d={t1_bot} />
-        <path d={trackCenter1} strokeWidth="1.5" />
-        <path d="M 200 140 V 70" strokeWidth="1" />
-        <path d="M 610 70 V 140" strokeWidth="1" />
-      </g>
-      {/* Track 2 (Violet zone: node 2 → node 3) */}
-      <g stroke="#C4B5FD" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" opacity="0.25">
-        <path d={t2_top} />
-        <path d={t2_bot} />
-        <path d={trackCenter2} strokeWidth="1.5" />
-        <path d="M 590 140 V 70" strokeWidth="1" />
-        <path d="M 1000 70 V 140" strokeWidth="1" />
-      </g>
-
-      {/* === 8-SECOND CONTINUOUS GLOBAL PULSE === */}
-      {/* --- BLUE segment: Card 1 → Node 2 --- */}
-      <g stroke="#60A5FA" strokeWidth="2" strokeLinecap="round" filter="url(#hw-glow-sm)">
-        {/* UP from Card 1 */}
-        <path d="M 200 140 V 70" strokeDasharray="40 200">
-          <animate attributeName="stroke-dashoffset" values="40; 40; -70; 40; 40" keyTimes="0; 0.125; 0.1875; 0.188; 1" dur="8s" repeatCount="indefinite" />
-        </path>
-        {/* Across Node1 → Node2 */}
-        <path d={t1_top} strokeWidth="1.5" strokeDasharray="60 1000">
-          <animate attributeName="stroke-dashoffset" values="60; 60; -400; 60; 60" keyTimes="0; 0.1875; 0.375; 0.376; 1" dur="8s" repeatCount="indefinite" />
-        </path>
-        <path d={trackCenter1} strokeWidth="2.5" stroke="#38bdf8" strokeDasharray="100 1000" filter="url(#hw-glow)">
-          <animate attributeName="stroke-dashoffset" values="100; 100; -400; 100; 100" keyTimes="0; 0.1875; 0.375; 0.376; 1" dur="8s" repeatCount="indefinite" />
-        </path>
-        <path d={t1_bot} strokeWidth="1.5" strokeDasharray="60 1000">
-          <animate attributeName="stroke-dashoffset" values="60; 60; -400; 60; 60" keyTimes="0; 0.1875; 0.375; 0.376; 1" dur="8s" repeatCount="indefinite" />
-        </path>
-        {/* DOWN to Card 2 */}
-        <path d="M 610 70 V 140" strokeDasharray="40 200">
-          <animate attributeName="stroke-dashoffset" values="40; 40; -70; 40; 40" keyTimes="0; 0.375; 0.4375; 0.438; 1" dur="8s" repeatCount="indefinite" />
-        </path>
-      </g>
-
-      {/* --- VIOLET segment: Card 2 → Node 3 --- */}
-      <g stroke="#A78BFA" strokeWidth="2" strokeLinecap="round" filter="url(#hw-glow-sm)">
-        {/* UP from Card 2 */}
-        <path d="M 590 140 V 70" strokeDasharray="40 200">
-          <animate attributeName="stroke-dashoffset" values="40; 40; -70; 40; 40" keyTimes="0; 0.625; 0.6875; 0.688; 1" dur="8s" repeatCount="indefinite" />
-        </path>
-        {/* Across Node2 → Node3 */}
-        <path d={t2_top} strokeWidth="1.5" strokeDasharray="60 1000">
-          <animate attributeName="stroke-dashoffset" values="60; 60; -400; 60; 60" keyTimes="0; 0.6875; 0.875; 0.876; 1" dur="8s" repeatCount="indefinite" />
-        </path>
-        <path d={trackCenter2} strokeWidth="2.5" stroke="#7C3AED" strokeDasharray="100 1000" filter="url(#hw-glow)">
-          <animate attributeName="stroke-dashoffset" values="100; 100; -400; 100; 100" keyTimes="0; 0.6875; 0.875; 0.876; 1" dur="8s" repeatCount="indefinite" />
-        </path>
-        <path d={t2_bot} strokeWidth="1.5" strokeDasharray="60 1000">
-          <animate attributeName="stroke-dashoffset" values="60; 60; -400; 60; 60" keyTimes="0; 0.6875; 0.875; 0.876; 1" dur="8s" repeatCount="indefinite" />
-        </path>
-        {/* DOWN to Card 3 */}
-        <path d="M 1000 70 V 140" strokeDasharray="40 200">
-          <animate attributeName="stroke-dashoffset" values="40; 40; -70; 40; 40" keyTimes="0; 0.875; 0.9375; 0.938; 1" dur="8s" repeatCount="indefinite" />
-        </path>
-      </g>
-
-      {/* === NODES === */}
-      {/* Node 1 — Blue */}
-      <g transform="translate(200, 70)">
-        <circle r="28" fill="#3B82F6" fillOpacity="0.08" />
-        <circle r="14" fill="none" stroke="#60A5FA" strokeWidth="1.5" filter="url(#hw-glow-sm)" className="fill-card" />
-        <circle r="5" fill="#60A5FA" filter="url(#hw-glow-sm)" />
-      </g>
-
-      {/* Node 1A — Intermediate connector pad (Blue → Violet transition) */}
-      <g transform="translate(400, 70) rotate(45)">
-        <rect x="-5" y="-5" width="10" height="10" fill="none" stroke="#60A5FA" strokeWidth="1.5" className="fill-card" rx="1"/>
-        <rect x="-2" y="-2" width="4" height="4" fill="#60A5FA" rx="0.5"/>
-      </g>
-
-      {/* Node 2 — Blue (central processor hub) */}
-      <g transform="translate(600, 70)">
-        <circle r="44" fill="#3B82F6" fillOpacity="0.06" />
-        <circle r="22" fill="none" stroke="#60A5FA" strokeWidth="2" filter="url(#hw-glow)" className="fill-card" />
-        <circle r="30" fill="none" stroke="#60A5FA" strokeWidth="1" strokeDasharray="2 5" opacity="0.4" />
-        <circle r="8" fill="#60A5FA" filter="url(#hw-glow)">
-          <animate attributeName="opacity" values="0.2; 0.2; 1; 1; 0.2; 0.2" keyTimes="0; 0.375; 0.4375; 0.625; 0.6875; 1" dur="8s" repeatCount="indefinite" />
-        </circle>
-      </g>
-
-      {/* Node 2A — Intermediate connector pad (Blue → Violet transition) */}
-      <g transform="translate(800, 70) rotate(45)">
-        <rect x="-5" y="-5" width="10" height="10" fill="none" stroke="#A78BFA" strokeWidth="1.5" className="fill-card" rx="1"/>
-        <rect x="-2" y="-2" width="4" height="4" fill="#A78BFA" rx="0.5"/>
-      </g>
-
-      {/* Node 3 — Emerald */}
-      <g transform="translate(1000, 70)">
-        <circle r="28" fill="#10B981" fillOpacity="0.08" />
-        <circle r="14" fill="none" stroke="#34D399" strokeWidth="1.5" filter="url(#hw-glow-sm)" className="fill-card" />
-        <circle r="5" fill="#34D399" filter="url(#hw-glow-sm)" />
-        <circle fill="none" stroke="#34D399" strokeWidth="1" r="14">
-          <animate attributeName="r" values="14; 14; 32; 14; 14" keyTimes="0; 0.875; 0.9375; 0.938; 1" dur="8s" repeatCount="indefinite" />
-          <animate attributeName="opacity" values="0; 0; 0.7; 0; 0" keyTimes="0; 0.875; 0.90; 0.938; 1" dur="8s" repeatCount="indefinite" />
-        </circle>
-      </g>
-    </svg>
-  );
-};
-
-// --- STATION CARD ---
+// --- STATION CONFIG ---
 const stations = [
   {
     step: '01',
     label: 'Ingest',
-    title: 'Sync Data Sources',
-    desc: 'Connect Google Sheets or upload CSVs directly. Our NoDatabase™ architecture securely ingests your historical data with zero latency.',
-    color: 'blue',
+    title: 'Sync & Normalize Data',
+    desc: 'Upload CSV/TSV/JSON files, paste spreadsheet rows, or connect Google Sheets with automatic column aliasing.',
     icon: FileSpreadsheet,
     preview: IngestPreview,
-    borderColor: 'border-blue-500/30',
-    glowColor: 'shadow-blue-500/10',
-    badgeBg: 'bg-blue-500/10',
-    badgeText: 'text-blue-400',
-    iconBg: 'bg-blue-500/10',
-    iconColor: 'text-blue-400',
-    traceColor: '#60A5FA',
-    traceGlow: 'drop-shadow(0 0 4px rgba(96,165,250,0.8))',
-    traceGuide: 'rgba(96,165,250,0.18)',
+    activeBorder: 'border-blue-500/60 shadow-lg shadow-blue-500/10',
+    idleBorder: 'border-border/70',
+    topBarClass: 'bg-blue-500',
+    nodeActiveClass: 'border-blue-500 bg-blue-500/15 text-blue-600 dark:text-blue-400 shadow-[0_0_16px_rgba(59,130,246,0.35)]',
+    badgeClass: 'bg-blue-500/10 border-blue-500/25 text-blue-600 dark:text-blue-400',
+    iconClass: 'bg-blue-500/10 border-blue-500/20 text-blue-600 dark:text-blue-400',
   },
   {
     step: '02',
     label: 'Process',
-    title: 'AI Ensemble Forecasting',
-    desc: 'Our Python FastAPI backend processes data through Prophet, XGBoost, and ARIMA to detect complex seasonal trends and anomalies.',
-    color: 'purple',
+    title: 'Run ML & Statistical Engines',
+    desc: 'Evaluate Prophet, XGBoost, SARIMAX, and Croston SBA via FastAPI with calibrated P10–P90 conformal intervals.',
     icon: Cpu,
     preview: AIPreview,
-    borderColor: 'border-violet-500/30',
-    glowColor: 'shadow-violet-500/10',
-    badgeBg: 'bg-violet-500/10',
-    badgeText: 'text-violet-400',
-    iconBg: 'bg-violet-500/10',
-    iconColor: 'text-violet-400',
-    traceColor: '#A78BFA',
-    traceGlow: 'drop-shadow(0 0 4px rgba(167,139,250,0.8))',
-    traceGuide: 'rgba(167,139,250,0.18)',
+    activeBorder: 'border-violet-500/60 shadow-lg shadow-violet-500/10',
+    idleBorder: 'border-border/70',
+    topBarClass: 'bg-violet-500',
+    nodeActiveClass: 'border-violet-500 bg-violet-500/15 text-violet-600 dark:text-violet-400 shadow-[0_0_16px_rgba(139,92,246,0.35)]',
+    badgeClass: 'bg-violet-500/10 border-violet-500/25 text-violet-600 dark:text-violet-400',
+    iconClass: 'bg-violet-500/10 border-violet-500/20 text-violet-600 dark:text-violet-400',
   },
   {
     step: '03',
     label: 'Decide',
-    title: 'Act on intelligence',
-    desc: 'Receive proactive alerts, precise restock recommendations, and promotional playbooks — delivered to your dashboard or API.',
-    color: 'emerald',
+    title: 'Act on Intelligence',
+    desc: 'Turn forecasts into exact SKU reorder quantities, promotion break-even plans, and executive PDF reports.',
     icon: LineChart,
     preview: OutputPreview,
-    borderColor: 'border-emerald-500/30',
-    glowColor: 'shadow-emerald-500/10',
-    badgeBg: 'bg-emerald-500/10',
-    badgeText: 'text-emerald-400',
-    iconBg: 'bg-emerald-500/10',
-    iconColor: 'text-emerald-400',
-    traceColor: '#34D399',
-    traceGlow: 'drop-shadow(0 0 4px rgba(52,211,153,0.8))',
-    traceGuide: 'rgba(52,211,153,0.18)',
+    activeBorder: 'border-emerald-500/60 shadow-lg shadow-emerald-500/10',
+    idleBorder: 'border-border/70',
+    topBarClass: 'bg-emerald-500',
+    nodeActiveClass: 'border-emerald-500 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shadow-[0_0_16px_rgba(16,185,129,0.35)]',
+    badgeClass: 'bg-emerald-500/10 border-emerald-500/25 text-emerald-600 dark:text-emerald-400',
+    iconClass: 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400',
   },
-];
+] as const;
 
 export function HowItWorks() {
-  const containerRef = useRef<HTMLDivElement>(null);
+  const [activeStep, setActiveStep] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+
+  useEffect(() => {
+    if (isPaused) return;
+    const timer = window.setInterval(() => {
+      setActiveStep((prev) => (prev + 1) % stations.length);
+    }, 3600);
+    return () => window.clearInterval(timer);
+  }, [isPaused]);
+
+  const progressWidth = activeStep === 0 ? '0%' : activeStep === 1 ? '50%' : '100%';
 
   return (
-    <section id="how-it-works" className="relative w-full py-24 md:py-32 bg-background overflow-hidden text-foreground">
-      {/* Minute / Raw Blueprint Grid Background */}
+    <section
+      id="how-it-works"
+      className="relative w-full py-24 md:py-32 bg-background overflow-hidden text-foreground"
+    >
+      {/* Subtle Blueprint Grid Background */}
       <div className="absolute inset-0 z-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_70%,transparent_100%)]" />
 
       <div className="w-full max-w-[1300px] mx-auto px-4 md:px-8 relative z-10">
-
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
-          className="text-center mb-16"
+          transition={{ duration: 0.55 }}
+          className="text-center mb-14"
         >
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 text-[11px] uppercase tracking-[0.3em] font-semibold mb-5 backdrop-blur-md">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 text-[11px] uppercase tracking-[0.25em] font-semibold mb-5">
             <Zap className="w-3.5 h-3.5" />
             Live Processing
           </div>
           <h2 className="text-3xl md:text-5xl font-extrabold tracking-tighter font-headline text-foreground">
-            From data to decisions <span className="text-foreground">in minutes</span>
+            From data to decisions in minutes
           </h2>
           <p className="mt-3 text-muted-foreground text-base max-w-xl mx-auto leading-relaxed">
-            A fully automated end-to-end intelligence pipeline from raw data ingestion to actionable insights.
+            A synchronized three-stage pipeline from raw store exports to calibrated demand forecasts and inventory action.
           </p>
         </motion.div>
 
-        {/* Pipeline Section */}
-        <div ref={containerRef}>
+        <div
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => setIsPaused(false)}
+        >
+          {/* Desktop 3-Node Synchronized Pipeline Rail (exact center alignment with cards) */}
+          <div className="hidden md:block relative mb-0">
+            <div className="relative grid grid-cols-3 gap-6 items-start">
+              {/* Continuous horizontal rail from center of Col 1 to center of Col 3 */}
+              <div
+                aria-hidden
+                className="absolute top-5 left-[calc(16.6667%)] right-[calc(16.6667%)] h-[2px] bg-border/70 rounded-full overflow-hidden"
+              >
+                <motion.div
+                  className="h-full bg-gradient-to-r from-blue-500 via-violet-500 to-emerald-500"
+                  initial={false}
+                  animate={{ width: progressWidth }}
+                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                />
+              </div>
 
-          {/* SVG Pipeline Track */}
-          <div className="w-full relative hidden md:block mb-0 pointer-events-none z-0">
-            <PipelineSVG />
+              {/* 3 Step Nodes + Vertical Stems */}
+              {stations.map((station, idx) => {
+                const isActive = idx === activeStep;
+                const isCompleted = idx < activeStep;
+                return (
+                  <div key={station.step} className="relative z-10 flex flex-col items-center">
+                    <button
+                      type="button"
+                      onClick={() => setActiveStep(idx)}
+                      aria-label={`Inspect Step ${station.step}: ${station.title}`}
+                      className={cn(
+                        'flex h-10 w-10 items-center justify-center rounded-full border-2 text-xs font-bold font-mono transition-all duration-300 bg-background cursor-pointer',
+                        isActive
+                          ? station.nodeActiveClass
+                          : isCompleted
+                            ? 'border-primary/50 bg-primary/10 text-primary'
+                            : 'border-border/80 text-muted-foreground hover:border-foreground/40 hover:text-foreground'
+                      )}
+                    >
+                      {station.step}
+                    </button>
+
+                    {/* Vertical stem connecting node cleanly into card top border */}
+                    <div className="relative h-7 w-[2px] bg-border/70 overflow-hidden">
+                      <motion.div
+                        className={cn('w-full', station.topBarClass)}
+                        initial={false}
+                        animate={{ height: isActive ? '100%' : '0%' }}
+                        transition={{ duration: 0.35, ease: 'easeOut' }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
-          {/* Station Cards */}
+          {/* 3 Station Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 md:gap-6 relative z-10">
-            {stations.map((station, i) => {
+            {stations.map((station, idx) => {
               const Icon = station.icon;
               const Preview = station.preview;
+              const isActive = idx === activeStep;
+
               return (
                 <motion.div
                   key={station.step}
-                  initial={{ opacity: 0, y: 32 }}
+                  initial={{ opacity: 0, y: 24 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
-                  transition={{ duration: 0.55, delay: i * 0.18, ease: [0.22, 1, 0.36, 1] }}
-                  className={`group relative flex flex-col rounded-lg border ${station.borderColor} bg-card/80 backdrop-blur-xl p-6 hover:-translate-y-1.5 transition-all duration-300 hover:shadow-xl ${station.glowColor} overflow-hidden`}
+                  transition={{ duration: 0.45, delay: idx * 0.1, ease: [0.22, 1, 0.36, 1] }}
+                  onMouseEnter={() => setActiveStep(idx)}
+                  onClick={() => setActiveStep(idx)}
+                  className={cn(
+                    'group relative flex flex-col justify-between rounded-lg border bg-card/85 backdrop-blur-xl p-6 transition-all duration-300 cursor-pointer overflow-hidden',
+                    isActive
+                      ? station.activeBorder
+                      : `${station.idleBorder} opacity-90 hover:opacity-100 hover:border-border`
+                  )}
                 >
-                  {/* SVG Border Overlays for complex routing flow */}
-                  <svg className="absolute inset-0 w-full h-full pointer-events-none hidden md:block" viewBox="0 0 100 100" preserveAspectRatio="none">
-                    <defs>
-                      {/* Fading guide trace gradients per card */}
-                      {station.step === '01' && (
-                        <>
-                          <linearGradient id="g01l" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stopColor={station.traceGuide} stopOpacity="0"/><stop offset="100%" stopColor={station.traceGuide}/></linearGradient>
-                          <linearGradient id="g01r" x1="1" y1="1" x2="1" y2="0"><stop offset="0%" stopColor={station.traceGuide} stopOpacity="0"/><stop offset="100%" stopColor={station.traceGuide}/></linearGradient>
-                        </>
-                      )}
-                      {station.step === '02' && (
-                        <>
-                          <linearGradient id="g02l" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stopColor={station.traceGuide} stopOpacity="0"/><stop offset="100%" stopColor={station.traceGuide}/></linearGradient>
-                          <linearGradient id="g02r" x1="1" y1="1" x2="1" y2="0"><stop offset="0%" stopColor={station.traceGuide} stopOpacity="0"/><stop offset="100%" stopColor={station.traceGuide}/></linearGradient>
-                        </>
-                      )}
-                      {station.step === '03' && (
-                        <>
-                          <linearGradient id="g03l" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stopColor={station.traceGuide} stopOpacity="0"/><stop offset="100%" stopColor={station.traceGuide}/></linearGradient>
-                          <linearGradient id="g03r" x1="1" y1="1" x2="1" y2="0"><stop offset="0%" stopColor={station.traceGuide} stopOpacity="0"/><stop offset="100%" stopColor={station.traceGuide}/></linearGradient>
-                        </>
-                      )}
-                    </defs>
+                  {/* Top illuminated active edge */}
+                  <div
+                    className={cn(
+                      'absolute inset-x-0 top-0 h-[2px] transition-opacity duration-300',
+                      station.topBarClass,
+                      isActive ? 'opacity-100' : 'opacity-0'
+                    )}
+                  />
 
-                    {station.step === '01' && (
-                      <>
-                        {/* Static fading guide traces */}
-                        <path d="M 0 50 L 0 0 L 50 0" stroke="url(#g01l)" strokeWidth="1.5" fill="none" vectorEffect="non-scaling-stroke" />
-                        <path d="M 100 50 L 100 0 L 50 0" stroke="url(#g01r)" strokeWidth="1.5" fill="none" vectorEffect="non-scaling-stroke" />
-                        {/* Animated pulse: dash grows from 0 → 100 creating a smooth build-up */}
-                        <g stroke={station.traceColor} strokeWidth="1.5" fill="none" vectorEffect="non-scaling-stroke" style={{ filter: station.traceGlow }}>
-                          <path d="M 0 50 L 0 0 L 50 0">
-                            <animate attributeName="stroke-dasharray" values="0 200; 0 200; 100 200; 0 200" keyTimes="0; 0.01; 0.125; 0.135" dur="8s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1; 0.2 0 0.8 1; 0 0 1 1" />
-                            <animate attributeName="stroke-dashoffset" values="0; 0; -100; -100" keyTimes="0; 0.01; 0.125; 0.135" dur="8s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1; 0.2 0 0.8 1; 0 0 1 1" />
-                          </path>
-                          <path d="M 100 50 L 100 0 L 50 0">
-                            <animate attributeName="stroke-dasharray" values="0 200; 0 200; 100 200; 0 200" keyTimes="0; 0.01; 0.125; 0.135" dur="8s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1; 0.2 0 0.8 1; 0 0 1 1" />
-                            <animate attributeName="stroke-dashoffset" values="0; 0; -100; -100" keyTimes="0; 0.01; 0.125; 0.135" dur="8s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1; 0.2 0 0.8 1; 0 0 1 1" />
-                          </path>
-                        </g>
-                      </>
-                    )}
-                    {station.step === '02' && (
-                      <>
-                        <path d="M 50 0 L 0 0 L 0 50" stroke="url(#g02l)" strokeWidth="1.5" fill="none" vectorEffect="non-scaling-stroke" />
-                        <path d="M 50 0 L 100 0 L 100 50" stroke="url(#g02r)" strokeWidth="1.5" fill="none" vectorEffect="non-scaling-stroke" />
-                        <g stroke={station.traceColor} strokeWidth="1.5" fill="none" vectorEffect="non-scaling-stroke" style={{ filter: station.traceGlow }}>
-                          {/* Incoming pulse (down into card) */}
-                          <path d="M 50 0 L 0 0 L 0 50">
-                            <animate attributeName="stroke-dasharray" values="0 200; 0 200; 100 200; 0 200; 0 200" keyTimes="0; 0.4375; 0.531; 0.535; 1" dur="8s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1; 0.2 0 0.8 1; 0 0 1 1; 0 0 1 1" />
-                            <animate attributeName="stroke-dashoffset" values="0; 0; -100; -100; 0" keyTimes="0; 0.4375; 0.531; 0.535; 1" dur="8s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1; 0.2 0 0.8 1; 0 0 1 1; 0 0 1 1" />
-                          </path>
-                          <path d="M 50 0 L 100 0 L 100 50">
-                            <animate attributeName="stroke-dasharray" values="0 200; 0 200; 100 200; 0 200; 0 200" keyTimes="0; 0.4375; 0.531; 0.535; 1" dur="8s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1; 0.2 0 0.8 1; 0 0 1 1; 0 0 1 1" />
-                            <animate attributeName="stroke-dashoffset" values="0; 0; -100; -100; 0" keyTimes="0; 0.4375; 0.531; 0.535; 1" dur="8s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1; 0.2 0 0.8 1; 0 0 1 1; 0 0 1 1" />
-                          </path>
-                          {/* Outgoing pulse (up out of card) */}
-                          <path d="M 0 50 L 0 0 L 50 0">
-                            <animate attributeName="stroke-dasharray" values="0 200; 0 200; 100 200; 0 200; 0 200" keyTimes="0; 0.531; 0.625; 0.63; 1" dur="8s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1; 0.2 0 0.8 1; 0 0 1 1; 0 0 1 1" />
-                            <animate attributeName="stroke-dashoffset" values="0; 0; -100; -100; 0" keyTimes="0; 0.531; 0.625; 0.63; 1" dur="8s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1; 0.2 0 0.8 1; 0 0 1 1; 0 0 1 1" />
-                          </path>
-                          <path d="M 100 50 L 100 0 L 50 0">
-                            <animate attributeName="stroke-dasharray" values="0 200; 0 200; 100 200; 0 200; 0 200" keyTimes="0; 0.531; 0.625; 0.63; 1" dur="8s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1; 0.2 0 0.8 1; 0 0 1 1; 0 0 1 1" />
-                            <animate attributeName="stroke-dashoffset" values="0; 0; -100; -100; 0" keyTimes="0; 0.531; 0.625; 0.63; 1" dur="8s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1; 0.2 0 0.8 1; 0 0 1 1; 0 0 1 1" />
-                          </path>
-                        </g>
-                      </>
-                    )}
-                    {station.step === '03' && (
-                      <>
-                        <path d="M 50 0 L 0 0 L 0 50" stroke="url(#g03l)" strokeWidth="1.5" fill="none" vectorEffect="non-scaling-stroke" />
-                        <path d="M 50 0 L 100 0 L 100 50" stroke="url(#g03r)" strokeWidth="1.5" fill="none" vectorEffect="non-scaling-stroke" />
-                        <g stroke={station.traceColor} strokeWidth="1.5" fill="none" vectorEffect="non-scaling-stroke" style={{ filter: station.traceGlow }}>
-                          <path d="M 50 0 L 0 0 L 0 50">
-                            <animate attributeName="stroke-dasharray" values="0 200; 0 200; 100 200; 0 200" keyTimes="0; 0.9375; 0.999; 1" dur="8s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1; 0.2 0 0.8 1; 0 0 1 1" />
-                            <animate attributeName="stroke-dashoffset" values="0; 0; -100; -100" keyTimes="0; 0.9375; 0.999; 1" dur="8s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1; 0.2 0 0.8 1; 0 0 1 1" />
-                          </path>
-                          <path d="M 50 0 L 100 0 L 100 50">
-                            <animate attributeName="stroke-dasharray" values="0 200; 0 200; 100 200; 0 200" keyTimes="0; 0.9375; 0.999; 1" dur="8s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1; 0.2 0 0.8 1; 0 0 1 1" />
-                            <animate attributeName="stroke-dashoffset" values="0; 0; -100; -100" keyTimes="0; 0.9375; 0.999; 1" dur="8s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1; 0.2 0 0.8 1; 0 0 1 1" />
-                          </path>
-                        </g>
-                      </>
-                    )}
-                  </svg>
-
-                  {/* Step badge */}
-                  <div className="flex items-center justify-between mb-5">
-                    <div className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full ${station.badgeBg} border ${station.borderColor}`}>
-                      <span className={`text-[10px] font-bold tracking-wider uppercase ${station.badgeText} font-sans`}>
-                        Step {station.step}
+                  <div>
+                    {/* Step Badge + Icon Pod */}
+                    <div className="flex items-center justify-between mb-5">
+                      <span
+                        className={cn(
+                          'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold uppercase tracking-wider',
+                          station.badgeClass
+                        )}
+                      >
+                        Step {station.step} · {station.label}
                       </span>
+                      <div
+                        className={cn(
+                          'flex h-8 w-8 items-center justify-center rounded-md border',
+                          station.iconClass
+                        )}
+                      >
+                        <Icon className="w-4 h-4" />
+                      </div>
                     </div>
-                    <div className={`p-2 rounded-md ${station.iconBg} ${station.iconColor} group-hover:scale-110 transition-transform`}>
-                      <Icon className="w-4 h-4" />
-                    </div>
+
+                    {/* Title & Description */}
+                    <h3 className="text-lg font-bold text-foreground mb-2 leading-snug">
+                      {station.title}
+                    </h3>
+                    <p className="text-sm text-muted-foreground leading-relaxed mb-5">
+                      {station.desc}
+                    </p>
                   </div>
 
-                  {/* Text */}
-                  <h3 className="text-xl font-bold text-foreground mb-2 leading-snug">{station.title}</h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed mb-5">{station.desc}</p>
-
-                  {/* Live Mini Preview */}
-                  <Preview />
-
-                  {/* Connector dot aligned to pipeline node above */}
-                  <div className={`absolute -top-[22px] left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full hidden md:block`}
-                    style={{ background: station.color === 'blue' ? '#3B82F6' : station.color === 'violet' ? '#8B5CF6' : '#10B981', boxShadow: `0 0 10px ${station.color === 'blue' ? '#3B82F6' : station.color === 'violet' ? '#8B5CF6' : '#10B981'}` }}
-                  />
+                  {/* Equal-height Live Preview */}
+                  <Preview isActive={isActive} />
                 </motion.div>
               );
             })}
